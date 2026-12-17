@@ -30,6 +30,21 @@ LangFuse), golden set evaluation, roles and row-level security.
 - GraphRAG: not in weeks 1 to 3; entity relationships live in PostgreSQL. A bounded
   trial in week 4 is kept only if it beats hybrid retrieval on the golden set.
 
+## Data coverage after migration 0005
+
+| Need | Where |
+|---|---|
+| Compare VND and USD figures | `ref.fx_rates`, `ref.fx_convert()` (returns NULL when no rate covers the date) |
+| One meaning and formula per metric | `ref.metric_definitions` (versioned, one approved version per code) |
+| Market size and share estimates | value in `obs.indicator_observations` with `is_estimate`; inputs in `obs.derivation_inputs`; method, range and assumptions in `obs.estimate_methods` |
+| Competitor agent, entity graph | `entity.company_relationships` (agents may only propose), `entity.competitor_sets` |
+| Customer agent | `obs.review_aggregates`; short scrubbed quotes in `doc.review_excerpts` |
+| Personal data record (Law 91/2025, Decree 356/2025) | `catalog.personal_data_register`, gaps in `catalog.v_personal_data_gaps` |
+| Golden set and RAGAS scores | schema `eval`: `golden_questions`, `eval_runs`, `eval_results`, `v_eval_summary` |
+| Provinces 2008 to 2025 and from 2025, crosswalk | `db/reference/*.csv` loaded by `db/seeds/load_reference_csv.sql` |
+
+Still open: sources for weeks 2 to 4 in the registry, HS and VSIC 2025 full lists, connectors and parsers, backup and restore, retention periods (proposal only).
+
 ## Rules
 
 - Data flows one way: connectors, ingestion, processing, intelligence and documents,

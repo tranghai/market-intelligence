@@ -1,0 +1,35 @@
+code,name_vi,name_en,unit_type
+01,Thành phố Hà Nội,Ha Noi,city
+04,Tỉnh Cao Bằng,Cao Bang,province
+08,Tỉnh Tuyên Quang,Tuyen Quang,province
+11,Tỉnh Điện Biên,Dien Bien,province
+12,Tỉnh Lai Châu,Lai Chau,province
+14,Tỉnh Sơn La,Son La,province
+15,Tỉnh Lào Cai,Lao Cai,province
+19,Tỉnh Thái Nguyên,Thai Nguyen,province
+20,Tỉnh Lạng Sơn,Lang Son,province
+22,Tỉnh Quảng Ninh,Quang Ninh,province
+24,Tỉnh Bắc Ninh,Bac Ninh,province
+25,Tỉnh Phú Thọ,Phu Tho,province
+31,Thành phố Hải Phòng,Hai Phong,city
+33,Tỉnh Hưng Yên,Hung Yen,province
+37,Tỉnh Ninh Bình,Ninh Binh,province
+38,Tỉnh Thanh Hóa,Thanh Hoa,province
+40,Tỉnh Nghệ An,Nghe An,province
+42,Tỉnh Hà Tĩnh,Ha Tinh,province
+44,Tỉnh Quảng Trị,Quang Tri,province
+46,Thành phố Huế,Hue,city
+48,Thành phố Đà Nẵng,Da Nang,city
+51,Tỉnh Quảng Ngãi,Quang Ngai,province
+52,Tỉnh Gia Lai,Gia Lai,province
+56,Tỉnh Khánh Hòa,Khanh Hoa,province
+66,Tỉnh Đắk Lắk,Dak Lak,province
+68,Tỉnh Lâm Đồng,Lam Dong,province
+75,Tỉnh Đồng Nai,Dong Nai,province
+79,Thành phố Hồ Chí Minh,Ho Chi Minh City,city
+80,Tỉnh Tây Ninh,Tay Ninh,province
+82,Tỉnh Đồng Tháp,Dong Thap,province
+86,Tỉnh Vĩnh Long,Vinh Long,province
+91,Tỉnh An Giang,An Giang,province
+92,Thành phố Cần Thơ,Can Tho,city
+96,Tỉnh Cà Mau,Ca Mau,province

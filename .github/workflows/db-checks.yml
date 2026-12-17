@@ -1,0 +1,55 @@
+# Build the database from scratch on every pull request and push to main,
+# run the 14 checks and compare the registry YAML with the catalog.
+# Draft by Claude, 2026-12-17.
+name: db-checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16.15
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: ci
+      PGPASSWORD: ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the PostgreSQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+
+      - name: Build the database and run the checks
+        run: bash db/build_db.sh mi_ci
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python tools
+        run: pip install -r infra/requirements-tools.txt
+
+      - name: Registry matches the catalog
+        env:
+          PGDATABASE: mi_ci
+        run: python scripts/registry_diff.py registry/w1_export.yaml
+
+      - name: Python files compile
+        run: python -m compileall -q src scripts infra
