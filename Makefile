@@ -6,12 +6,12 @@ DB      ?= $(shell grep -E '^MI_DB=' .env 2>/dev/null | cut -d= -f2 || echo mi)
 DB      := $(if $(DB),$(DB),mi)
 PSQL    := $(COMPOSE) exec -T postgres sh -c 'psql -X -U "$$POSTGRES_USER" -d $(DB)'
 
-.PHONY: help env up init db buckets qdrant check gaps registry-diff psql ps logs down destroy
+.PHONY: help env up init db qdrant check gaps registry-diff psql ps logs down destroy
 
 help:
 	@echo "make env            copy .env.example to .env (then edit the passwords)"
-	@echo "make up             start everything and run the three setup jobs"
-	@echo "make init           run the three setup jobs again (they skip what exists)"
+	@echo "make up             start everything and run the two setup jobs"
+	@echo "make init           run the two setup jobs again (they skip what exists)"
 	@echo "make check          run db/checks/check_db.sql again (rolls back)"
 	@echo "make gaps           show what each dataset still lacks before it may be fetched"
 	@echo "make registry-diff  compare registry/w1_export.yaml with the catalog"
@@ -26,13 +26,10 @@ up:
 	$(COMPOSE) up -d
 	$(COMPOSE) ps -a
 
-init: db buckets qdrant
+init: db qdrant
 
 db:
 	$(COMPOSE) run --rm db-init
-
-buckets:
-	$(COMPOSE) run --rm minio-init
 
 qdrant:
 	$(COMPOSE) run --rm --build qdrant-init

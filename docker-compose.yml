@@ -4,10 +4,11 @@
 #
 #   docker compose up -d
 #
-# starts postgres, qdrant and minio, then runs three one-off jobs that exit
-# when done: db-init (builds the database and runs the 14 checks),
-# minio-init (creates the buckets) and qdrant-init (creates the collection).
-# Every job is safe to run again: it skips what already exists.
+# starts postgres, qdrant and minio, then runs two one-off jobs that exit
+# when done: db-init (builds the database and runs the 14 checks) and
+# qdrant-init (creates the collection). Both are safe to run again: they skip
+# what already exists. The MinIO buckets are created once by hand in the MinIO
+# console (docs/RUN.md, "Create the buckets").
 # Check the result with:  docker compose ps -a   and   docker compose logs db-init
 #
 # Every port is bound to 127.0.0.1, so nothing is reachable from your network.
@@ -44,7 +45,9 @@ services:
     # MinIO no longer publishes images on Docker Hub (checked 17 Dec 2026).
     # MinIO AIStor (free tier). Needs a license file at infra/minio.license:
     # request the free tier at https://min.io/pricing. Never commit that file.
-    # Set MINIO_IMAGE in .env to use another image, and pin a digest after first pull.
+    # If infra/minio.license is missing, Docker creates an empty folder there and
+    # MinIO will not start: delete that folder, add the file, then up -d again.
+    # Pin the image after the first pull (docs/RUN.md, "Pin the MinIO image").
     image: ${MINIO_IMAGE:-quay.io/minio/aistor/minio:latest}
     command: ["server", "/data", "--license", "/minio.license", "--console-address", ":9001"]
     environment:
@@ -76,21 +79,6 @@ services:
     volumes:
       - ./:/work:ro
     entrypoint: ["bash", "/work/infra/db_init.sh"]
-
-  minio-init:
-    image: amazon/aws-cli:2.44.2
-    restart: "no"    # plain S3 calls, works with any S3-compatible store
-    depends_on:
-      - minio
-    environment:
-      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
-      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
-      AWS_DEFAULT_REGION: us-east-1
-      S3_ENDPOINT: http://minio:9000
-      MI_BUCKET_PREFIX: ${MI_BUCKET_PREFIX:-mi}
-    volumes:
-      - ./infra:/infra:ro
-    entrypoint: ["bash", "/infra/minio_init.sh"]
 
   qdrant-init:
     restart: "no"
