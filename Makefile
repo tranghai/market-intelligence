@@ -10,8 +10,8 @@ PSQL    := $(COMPOSE) exec -T postgres sh -c 'psql -X -U "$$POSTGRES_USER" -d $(
 
 help:
 	@echo "make env            copy .env.example to .env (then edit the passwords)"
-	@echo "make up             start postgres, qdrant, minio"
-	@echo "make init           build the database, create buckets and the Qdrant collection"
+	@echo "make up             start everything and run the three setup jobs"
+	@echo "make init           run the three setup jobs again (they skip what exists)"
 	@echo "make check          run db/checks/check_db.sql again (rolls back)"
 	@echo "make gaps           show what each dataset still lacks before it may be fetched"
 	@echo "make registry-diff  compare registry/w1_export.yaml with the catalog"
@@ -23,19 +23,19 @@ env:
 	@test -f .env && echo ".env exists, left as is" || (cp .env.example .env && echo "created .env: set the passwords now")
 
 up:
-	$(COMPOSE) up -d postgres qdrant minio
-	$(COMPOSE) ps
+	$(COMPOSE) up -d
+	$(COMPOSE) ps -a
 
 init: db buckets qdrant
 
 db:
-	$(COMPOSE) --profile init run --rm db-init
+	$(COMPOSE) run --rm db-init
 
 buckets:
-	$(COMPOSE) --profile init run --rm minio-init
+	$(COMPOSE) run --rm minio-init
 
 qdrant:
-	$(COMPOSE) --profile init run --rm --build qdrant-init
+	$(COMPOSE) run --rm --build qdrant-init
 
 check:
 	$(COMPOSE) exec -T postgres sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d $(DB)' < db/checks/check_db.sql
@@ -61,4 +61,4 @@ down:
 destroy:
 	@echo "This deletes the local database, vectors and objects. Ctrl-C within 5 seconds to stop."
 	@sleep 5
-	$(COMPOSE) --profile init --profile tools down -v
+	$(COMPOSE) --profile tools down -v

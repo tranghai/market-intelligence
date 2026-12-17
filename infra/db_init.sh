@@ -8,7 +8,7 @@ DB="${MI_DB:-mi}"
 
 if psql -XtAc "SELECT 1 FROM pg_database WHERE datname = '${DB}'" postgres | grep -q 1; then
   echo "Database ${DB} already exists, so the build is skipped."
-  echo "To rebuild from scratch: make destroy, then make up and make init."
+  echo "To rebuild from scratch: docker compose down -v, then docker compose up -d."
 else
   bash "${HERE}/../db/build_db.sh" "${DB}"
 fi

@@ -11,18 +11,21 @@ for the layers and [docs/RUN.md](docs/RUN.md) to run it.
 
 ## Quick start
 
-Linux or macOS with Docker:
+Everything in Docker (PostgreSQL, Qdrant, MinIO, all set up by one command):
 
-```bash
-make env && make up && make init
+```powershell
+Copy-Item .env.example .env    # then set the passwords in .env
+docker compose up -d
+docker compose ps -a           # the three *-init jobs should show exited (0)
 ```
 
-Windows with PostgreSQL 16 installed natively:
+PostgreSQL 16 installed on Windows, SQL files only:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\db\build_db.ps1
-docker compose up -d qdrant minio
 ```
+
+Both paths, step by step, with checks and fixes: [docs/RUN.md](docs/RUN.md).
 
 ## Layout
 
