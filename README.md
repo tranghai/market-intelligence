@@ -11,12 +11,14 @@ for the layers and [docs/RUN.md](docs/RUN.md) to run it.
 
 ## Quick start
 
-Everything in Docker (PostgreSQL, Qdrant, MinIO, all set up by one command):
+Everything in Docker (PostgreSQL, Qdrant, MinIO). MinIO AIStor needs your own free
+license file at `infra/minio.license` (https://min.io/pricing), and the four buckets
+are created once by hand (see docs/RUN.md):
 
 ```powershell
 Copy-Item .env.example .env    # then set the passwords in .env
 docker compose up -d
-docker compose ps -a           # the three *-init jobs should show exited (0)
+docker compose ps -a           # db-init and qdrant-init should show exited (0)
 ```
 
 PostgreSQL 16 installed on Windows, SQL files only:

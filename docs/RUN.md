@@ -5,7 +5,7 @@ Draft by Claude, 2026-12-17. Two ways to get a working database, written for Win
 
 | | Path 1: Docker Compose | Path 2: SQL files on your own PostgreSQL |
 |---|---|---|
-| What you get | PostgreSQL 16, Qdrant and MinIO, all set up by one command | the PostgreSQL database only; Qdrant and storage come from Docker or elsewhere |
+| What you get | PostgreSQL 16, Qdrant and MinIO from one command; you create the 4 buckets once by hand | the PostgreSQL database only; Qdrant and storage come from Docker or elsewhere |
 | You need | Docker Desktop | PostgreSQL 16 for Windows (psql on PATH) |
 | Use it when | you want the whole stack, or a clean rebuild in a minute | you already run PostgreSQL on Windows, or want to see each file run |
 
@@ -59,12 +59,11 @@ docker compose up -d
 That one command:
 
 1. starts `postgres` (16.15), `qdrant` (v1.12.6) and `minio`, with every port bound to 127.0.0.1;
-2. runs three setup jobs, each of which exits when it is done:
+2. runs two setup jobs, each of which exits when it is done:
 
 | Job | Runs | Result |
 |---|---|---|
 | `db-init` | `infra/db_init.sh`, which calls `db/build_db.sh` | database `mi` built from the 10 files, 14 checks, then the logins you set in `.env` |
-| `minio-init` | `infra/minio_init.sh` | private buckets `mi-raw`, `mi-parsed`, `mi-archive`, `mi-tenant`; versioning on raw, archive and tenant |
 | `qdrant-init` | `infra/qdrant_init.py` (builds a small Python image the first time) | collection `mi_chunks_v1`, alias `mi_chunks`, payload indexes |
 
 The first run downloads about 2 GB of images, so it takes a few minutes.
@@ -75,12 +74,11 @@ The first run downloads about 2 GB of images, so it takes a few minutes.
 docker compose ps -a
 ```
 
-`postgres`, `qdrant` and `minio` should be `running`; `db-init`, `minio-init` and
-`qdrant-init` should be `exited (0)`. Then:
+`postgres`, `qdrant` and `minio` should be `running`; `db-init` and `qdrant-init`
+should be `exited (0)`. Then:
 
 ```powershell
 docker compose logs db-init       # ends with 14 rows that say PASS
-docker compose logs minio-init    # "Buckets ready."
 docker compose logs qdrant-init   # "alias mi_chunks -> mi_chunks_v1"
 ```
 
@@ -98,6 +96,35 @@ docker compose exec postgres psql -U mi_owner -d mi
 | Qdrant | http://localhost:6333/dashboard (or your `QDRANT_HTTP_PORT`) |
 | MinIO console | http://localhost:9001 (sign in with `MINIO_ROOT_USER`) |
 | MinIO S3 API | http://localhost:9000 |
+
+### Create the buckets (once, by hand)
+
+Nothing creates the object-storage buckets for you. Do this once, and again only after
+`docker compose down -v` (which deletes the MinIO data volume):
+
+1. Open the MinIO console at http://localhost:9001 and sign in with `MINIO_ROOT_USER`
+   and `MINIO_ROOT_PASSWORD` from `.env`.
+2. Create four buckets: `mi-raw`, `mi-parsed`, `mi-archive` and `mi-tenant`
+   (if you changed `MI_BUCKET_PREFIX`, use that prefix instead of `mi`).
+3. Turn on **Versioning** for `mi-raw`, `mi-archive` and `mi-tenant`, either when you
+   create each one or in its settings afterwards. Versioning keeps the original file
+   when the same object is written again, which the evidence trail relies on.
+   `mi-parsed` does not need it, because parser output is rebuilt by parser version.
+4. Leave every bucket private: set no access policy and no anonymous access.
+
+Until `mi-raw` exists, the first fetch fails with a "bucket does not exist" error.
+
+### Pin the MinIO image
+
+`.env.example` uses `quay.io/minio/aistor/minio:latest`, which can change with each
+release. After your first `docker compose up -d`, look up the digest you pulled:
+
+```powershell
+docker images --digests quay.io/minio/aistor/minio
+```
+
+Then set `MINIO_IMAGE=quay.io/minio/aistor/minio@sha256:<digest>` in `.env`, so a new
+release only arrives when you change that line.
 
 ### Later
 
@@ -121,7 +148,8 @@ On Linux and macOS, `make up`, `make check`, `make registry-diff` and `make dest
 | `port is already allocated` on 5432 | PostgreSQL for Windows is running: set `POSTGRES_PORT=5433` in `.env` |
 | `set POSTGRES_USER in .env` | `.env` is missing or not in the repo root |
 | MinIO exits at start with a license error | put your AIStor free-tier license (https://min.io/pricing) at `infra/minio.license`, then `docker compose up -d` |
-| MinIO logs a permission error on `/data` | add `user: "0:0"` under the `minio` service, or set `MINIO_IMAGE` in `.env` to another S3-compatible image |
+| MinIO does not start, and `infra\minio.license` is a folder | the license file was missing at the first `up`, so Docker created a folder there: `docker compose down`, delete the folder, put the license file there, then `docker compose up -d` |
+| a fetch fails with "bucket does not exist" | create the buckets once (see "Create the buckets") |
 | a check says FAIL | send the `docker compose logs db-init` output; the database is left as built so you can look |
 
 ---
@@ -200,10 +228,11 @@ An empty value skips that login.
 
 ### Qdrant and object storage with Path 2
 
-PostgreSQL for Windows already uses port 5432, so start only the other two from Docker:
+PostgreSQL for Windows already uses port 5432, so start only the other two from Docker,
+then create the buckets as in Path 1 ("Create the buckets"):
 
 ```powershell
-docker compose up -d qdrant minio qdrant-init minio-init
+docker compose up -d qdrant minio qdrant-init
 ```
 
 ---
@@ -235,7 +264,6 @@ SELECT catalog.approve_dataset('WB_WDI_TRADE_VN', '<your app_users id>', 'APPROV
 | `db/build_db.sh`, `db/build_db.ps1` | build the database in order, then run the checks |
 | `db/migrations/`, `db/seeds/`, `db/reference/`, `db/roles_and_grants.sql`, `db/checks/check_db.sql` | schema, data, roles and the 14 checks |
 | `infra/db_init.sh`, `infra/dev_logins.sql` | build once, then optional logins |
-| `infra/minio_init.sh` | buckets for the raw, parsed, archive and tenant zones |
 | `infra/qdrant_init.py`, `infra/qdrant_collections.py`, `infra/tools.Dockerfile` | Qdrant collection and the small Python image |
 | `registry/w1_export.yaml`, `scripts/registry_diff.py` | reviewed registry of the week 1 datasets and its check |
 | `src/mi/connectors/contract.py` | connector protocol, raw object key, retention trim, `can_fetch` helper |
@@ -248,7 +276,7 @@ loader ran twice with the same result; the registry diff reported 0 differences;
 GitHub Actions workflow passed on pull request 2. `docker compose config` passed.
 
 Not tested yet: starting the containers (no Docker engine where this was written),
-`minio_init.sh` and `qdrant_init.py` against live services, and `build_db.ps1` on Windows.
+the MinIO AIStor image, `qdrant_init.py` against a live service, and `build_db.ps1` on Windows.
 Please send any error line back.
 
 ## Reference data (`db/reference/`)
