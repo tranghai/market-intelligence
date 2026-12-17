@@ -2,10 +2,13 @@
 # Draft by Claude, 2026-12-17. Stack as decided: PostgreSQL 16, Qdrant, MinIO.
 # Copy .env.example to .env and set your own passwords first. See docs/RUN.md.
 #
-#   docker compose up -d                      # postgres, qdrant, minio
-#   docker compose --profile init run --rm db-init      # build the database once
-#   docker compose --profile init run --rm minio-init   # create buckets once
-#   docker compose --profile init run --rm qdrant-init  # create the collection once
+#   docker compose up -d
+#
+# starts postgres, qdrant and minio, then runs three one-off jobs that exit
+# when done: db-init (builds the database and runs the 14 checks),
+# minio-init (creates the buckets) and qdrant-init (creates the collection).
+# Every job is safe to run again: it skips what already exists.
+# Check the result with:  docker compose ps -a   and   docker compose logs db-init
 #
 # Every port is bound to 127.0.0.1, so nothing is reachable from your network.
 
@@ -52,10 +55,10 @@ services:
     volumes:
       - minio_data:/data
 
-  # ---- one-off jobs (profile "init") -------------------------------------
+  # ---- one-off jobs: run on every `up`, exit 0 when done ------------------
   db-init:
-    profiles: ["init"]
     image: postgres:16.15
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,8 +76,8 @@ services:
     entrypoint: ["bash", "/work/infra/db_init.sh"]
 
   minio-init:
-    profiles: ["init"]
-    image: amazon/aws-cli:2.44.2    # plain S3 calls, works with any S3-compatible store
+    image: amazon/aws-cli:2.44.2
+    restart: "no"    # plain S3 calls, works with any S3-compatible store
     depends_on:
       - minio
     environment:
@@ -88,7 +91,7 @@ services:
     entrypoint: ["bash", "/infra/minio_init.sh"]
 
   qdrant-init:
-    profiles: ["init"]
+    restart: "no"
     build:
       context: .
       dockerfile: infra/tools.Dockerfile
