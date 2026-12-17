@@ -1,0 +1,98 @@
+<#
+  Build the Market Intelligence database on PostgreSQL 16 for Windows.
+  Draft by Claude, 2026-12-17. Windows version of db/build_db.sh plus infra/db_init.sh.
+  Not run on Windows yet: please report any error line back.
+
+  Usage (from any folder):
+    powershell -ExecutionPolicy Bypass -File .\db\build_db.ps1            # database "mi"
+    powershell -ExecutionPolicy Bypass -File .\db\build_db.ps1 -Db mi_dev
+
+  Needs: psql.exe and createdb.exe on PATH (for example
+  C:\Program Files\PostgreSQL\16\bin). Connection settings come from the usual
+  libpq variables (PGHOST, PGPORT, PGUSER, PGPASSWORD) or %APPDATA%\postgresql\pgpass.conf.
+  The user that runs it owns the tables; the app must log in with another role
+  (see roles_and_grants.sql), or row-level security does not apply.
+
+  Login users: if a .env file sits in the repo root, MI_APP_PASSWORD,
+  MI_INGEST_PASSWORD, MI_REVIEWER_PASSWORD and MI_READONLY_PASSWORD are read
+  from it, and infra\dev_logins.sql creates mi_app_login and the others.
+  An empty password skips that login. Keep .env out of git.
+#>
+param(
+  [string]$Db = "mi",
+  [switch]$SkipLogins
+)
+
+$ErrorActionPreference = "Stop"
+Set-Location -Path $PSScriptRoot
+
+# The SQL files are UTF-8 and hold Vietnamese text; without this, psql on
+# Windows reads them in the console code page and the text is garbled.
+$env:PGCLIENTENCODING = "UTF8"
+
+foreach ($tool in @("psql", "createdb")) {
+  if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+    throw "$tool not found. Add the PostgreSQL bin folder to PATH, for example C:\Program Files\PostgreSQL\16\bin"
+  }
+}
+
+function Invoke-Psql {
+  param([string[]]$PsqlArgs)
+  & psql @PsqlArgs
+  if ($LASTEXITCODE -ne 0) { throw "psql failed (exit $LASTEXITCODE): $($PsqlArgs -join ' ')" }
+}
+
+$exists = & psql -X -t -A -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '$Db'"
+if ($LASTEXITCODE -ne 0) { throw "Could not connect to PostgreSQL. Check PGHOST, PGPORT, PGUSER and the password." }
+
+if ("$exists".Trim() -eq "1") {
+  Write-Host "Database $Db already exists; skipping the build (drop it first to rebuild)."
+} else {
+  # template0 + UTF8 so the encoding does not follow the Windows code page.
+  & createdb --encoding=UTF8 --template=template0 $Db
+  if ($LASTEXITCODE -ne 0) { throw "createdb failed for $Db" }
+
+  $files = @(
+    "migrations\0001_schema.sql",                 # 10 schemas
+    "seeds\seed_reference.sql",                   # units, HS/VSIC, provinces, licences
+    "migrations\0002_multi_sector.sql",           # 4 industries, facilities, multi-source grain
+    "seeds\seed_sectors.sql",                     # sectors, units, 12 indicators
+    "migrations\0003_collection_governance.sql",  # rights, retention, RLS, outbox, pins, lineage
+    "migrations\0004_registry_checks.sql",        # registry gaps, can_fetch, approve_dataset
+    "seeds\seed_w1_export_catalog.sql",           # week 1 export sources, pending review
+    "roles_and_grants.sql"                         # mi_app, mi_ingest, mi_reviewer, mi_readonly
+  )
+  foreach ($f in $files) {
+    Write-Host "== $f"
+    Invoke-Psql @("-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", $Db, "-f", $f)
+  }
+
+  Write-Host "== checks\check_db.sql (runs in a transaction and rolls back)"
+  Invoke-Psql @("-X", "-v", "ON_ERROR_STOP=1", "-d", $Db, "-f", "checks\check_db.sql")
+}
+
+if (-not $SkipLogins) {
+  $pw = @{ MI_APP_PASSWORD = ""; MI_INGEST_PASSWORD = ""; MI_REVIEWER_PASSWORD = ""; MI_READONLY_PASSWORD = "" }
+  $envFile = Join-Path (Split-Path $PSScriptRoot -Parent) ".env"
+  if (Test-Path $envFile) {
+    foreach ($line in Get-Content -Path $envFile -Encoding UTF8) {
+      if ($line -match '^\s*(MI_(APP|INGEST|REVIEWER|READONLY)_PASSWORD)\s*=\s*(.*)\s*$') {
+        $pw[$Matches[1]] = $Matches[3].Trim().Trim('"').Trim("'")
+      }
+    }
+  }
+  $any = ($pw.Values | Where-Object { $_ -ne "" }).Count -gt 0
+  if ($any) {
+    Write-Host "== ..\infra\dev_logins.sql"
+    Invoke-Psql @("-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", $Db,
+      "-v", "app_pw=$($pw.MI_APP_PASSWORD)",
+      "-v", "ingest_pw=$($pw.MI_INGEST_PASSWORD)",
+      "-v", "reviewer_pw=$($pw.MI_REVIEWER_PASSWORD)",
+      "-v", "readonly_pw=$($pw.MI_READONLY_PASSWORD)",
+      "-f", "..\infra\dev_logins.sql")
+  } else {
+    Write-Host "No MI_*_PASSWORD values in .env; no login users created."
+  }
+}
+
+Write-Host "Done. Next: approve each week 1 dataset with catalog.approve_dataset(...) after reading its terms."

@@ -1,0 +1,20 @@
+# secrets and local settings
+.env
+*.local
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+# data and notebooks output
+data/
+*.parquet
+*.duckdb
+.ipynb_checkpoints/
+# editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

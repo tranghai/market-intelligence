@@ -1,0 +1,125 @@
+# Week 1 (export) source registry. Draft by Claude, 2026-12-17.
+#
+# One entry per dataset. This file is the reviewed record of what we intend to
+# collect; changes go through a pull request. It mirrors seed_w1_export_catalog.sql,
+# and scripts/registry_diff.py reports any difference with the catalog tables.
+#
+# Approval is NOT set here. Every dataset stays PENDING_REVIEW until a person
+# reads the source's terms and runs catalog.approve_dataset(...), which records
+# who reviewed it and when. VERIFY marks my assumptions to check in week 0.
+
+sources:
+  - source_code: VN_CUSTOMS
+    name: Vietnam Customs statistics
+    publisher: Cuc Hai quan            # VERIFY current name after the 2025 changes
+    homepage_url: https://www.customs.gov.vn
+  - source_code: VN_NSO
+    name: National Statistics Office
+    publisher: Cuc Thong ke            # VERIFY current name
+    homepage_url: https://www.nso.gov.vn
+  - source_code: UNCOMTRADE
+    name: UN Comtrade
+    publisher: United Nations Statistics Division
+    homepage_url: https://comtradeplus.un.org
+  - source_code: WORLDBANK
+    name: World Bank Open Data
+    publisher: World Bank
+    homepage_url: https://data.worldbank.org
+  - source_code: VN_LEGAL_DB
+    name: National legal document database
+    publisher: Bo Tu phap              # VERIFY
+    homepage_url: https://vbpl.vn
+
+datasets:
+  - dataset_code: VN_CUSTOMS_TRADE_MONTHLY
+    source_code: VN_CUSTOMS
+    access_method: file
+    endpoint: https://www.customs.gov.vn (statistics section, VERIFY path)
+    frequency: monthly
+    schedule_cron: "0 7 * * *"
+    license: null                      # read the site terms in week 0
+    content_retention: full_text
+    release_lag_days: 15               # VERIFY: the by-country table (020.T) was seen about 5 months late
+    freshness_sla_days: 45
+    policy: {allow_domains: [www.customs.gov.vn, customs.gov.vn], min_interval_s: 10, daily_quota: 200}
+    rights: {may_embed: true, excerpt_max_chars: 300, cite_only: false}
+    connector: mi.connectors.customs:CustomsWorkbookConnector
+
+  - dataset_code: VN_CUSTOMS_TRADE_HALFMONTH
+    source_code: VN_CUSTOMS
+    access_method: file
+    endpoint: https://www.customs.gov.vn (statistics section, VERIFY path)
+    frequency: monthly
+    schedule_cron: "0 7 * * *"
+    license: null
+    content_retention: full_text
+    release_lag_days: 5                # half-month preliminary table (014.K); no partner breakdown
+    freshness_sla_days: 20
+    policy: {allow_domains: [www.customs.gov.vn, customs.gov.vn], min_interval_s: 10, daily_quota: 200}
+    rights: {may_embed: true, excerpt_max_chars: 300, cite_only: false}
+    connector: mi.connectors.customs:CustomsWorkbookConnector
+
+  - dataset_code: VN_NSO_SOCIOECON_MONTHLY
+    source_code: VN_NSO
+    access_method: file
+    endpoint: https://www.nso.gov.vn (monthly report, VERIFY path)
+    frequency: monthly
+    schedule_cron: "0 8 * * *"
+    license: NSO-cite-source
+    content_retention: full_text
+    release_lag_days: 6
+    freshness_sla_days: 40
+    policy: {allow_domains: [www.nso.gov.vn, nso.gov.vn], min_interval_s: 10, daily_quota: 200}
+    rights: {may_embed: true, excerpt_max_chars: 300, cite_only: false}
+    connector: mi.connectors.nso:MonthlyReportConnector
+
+  - dataset_code: UNCOMTRADE_VN_REPORTED
+    source_code: UNCOMTRADE
+    access_method: api
+    endpoint: https://comtradeapi.un.org/public/v1/preview/C/M/HS   # with a free key, the Basic plan allows more per call
+    frequency: monthly
+    schedule_cron: "0 9 * * 1"
+    license: null
+    content_retention: full_text
+    release_lag_days: 60
+    freshness_sla_days: 120
+    policy: {allow_domains: [comtradeapi.un.org], min_interval_s: 2, daily_quota: 400}
+    rights: {may_embed: false, excerpt_max_chars: 300, cite_only: false}
+    connector: mi.connectors.comtrade:PreviewConnector
+
+  - dataset_code: UNCOMTRADE_PARTNER_MIRROR
+    source_code: UNCOMTRADE
+    access_method: api
+    endpoint: https://comtradeapi.un.org/public/v1/preview/C/M/HS
+    frequency: monthly
+    schedule_cron: "0 9 * * 1"
+    license: null
+    content_retention: full_text
+    release_lag_days: 90
+    freshness_sla_days: 150
+    policy: {allow_domains: [comtradeapi.un.org], min_interval_s: 2, daily_quota: 400}
+    rights: {may_embed: false, excerpt_max_chars: 300, cite_only: false}
+    connector: mi.connectors.comtrade:PreviewConnector
+
+  - dataset_code: WB_WDI_TRADE_VN
+    source_code: WORLDBANK
+    access_method: api
+    endpoint: https://api.worldbank.org/v2/country/VNM/indicator/TX.VAL.MRCH.CD.WT?format=json
+    frequency: annual
+    schedule_cron: "0 6 1 * *"
+    license: CC-BY-4.0
+    content_retention: full_text
+    release_lag_days: 180
+    freshness_sla_days: 400
+    policy: {allow_domains: [api.worldbank.org], min_interval_s: 1, daily_quota: 1000}
+    rights: {may_embed: false, excerpt_max_chars: 300, cite_only: false}
+    connector: mi.connectors.worldbank:IndicatorConnector
+
+  - dataset_code: VN_LEGAL_FTA_TEXTS
+    source_code: VN_LEGAL_DB
+    access_method: manual_upload
+    frequency: irregular
+    license: null
+    content_retention: full_text
+    freshness_sla_days: 120
+    rights: {may_embed: true, excerpt_max_chars: 1000, cite_only: false}

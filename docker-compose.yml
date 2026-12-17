@@ -1,0 +1,125 @@
+# Local stack for the Market Intelligence data foundation.
+# Draft by Claude, 2026-12-17. Stack as decided: PostgreSQL 16, Qdrant, MinIO.
+# Copy .env.example to .env and set your own passwords first. See docs/RUN.md.
+#
+#   docker compose up -d                      # postgres, qdrant, minio
+#   docker compose --profile init run --rm db-init      # build the database once
+#   docker compose --profile init run --rm minio-init   # create buckets once
+#   docker compose --profile init run --rm qdrant-init  # create the collection once
+#
+# Every port is bound to 127.0.0.1, so nothing is reachable from your network.
+
+name: mi-data-foundation
+
+services:
+  postgres:
+    image: postgres:16.15          # build was tested on 16.15
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.6    # matches qdrant-client 1.12.1 used by infra/qdrant_collections.py
+    ports:
+      - "127.0.0.1:${QDRANT_HTTP_PORT:-6333}:6333"
+      - "127.0.0.1:${QDRANT_GRPC_PORT:-6334}:6334"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+      - qdrant_snapshots:/qdrant/snapshots
+
+  minio:
+    # MinIO no longer publishes images on Docker Hub (checked 17 Dec 2026).
+    # Default below is Chainguard's MinIO build; set MINIO_IMAGE in .env to
+    # another S3-compatible image if you prefer, and pin a digest after first pull.
+    image: ${MINIO_IMAGE:-chainguard/minio:latest}
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+
+  # ---- one-off jobs (profile "init") -------------------------------------
+  db-init:
+    profiles: ["init"]
+    image: postgres:16.15
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      MI_DB: ${MI_DB:-mi}
+      MI_APP_PASSWORD: ${MI_APP_PASSWORD:-}
+      MI_INGEST_PASSWORD: ${MI_INGEST_PASSWORD:-}
+      MI_REVIEWER_PASSWORD: ${MI_REVIEWER_PASSWORD:-}
+      MI_READONLY_PASSWORD: ${MI_READONLY_PASSWORD:-}
+    volumes:
+      - ./:/work:ro
+    entrypoint: ["bash", "/work/infra/db_init.sh"]
+
+  minio-init:
+    profiles: ["init"]
+    image: amazon/aws-cli:2.44.2    # plain S3 calls, works with any S3-compatible store
+    depends_on:
+      - minio
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+      AWS_DEFAULT_REGION: us-east-1
+      S3_ENDPOINT: http://minio:9000
+      MI_BUCKET_PREFIX: ${MI_BUCKET_PREFIX:-mi}
+    volumes:
+      - ./infra:/infra:ro
+    entrypoint: ["bash", "/infra/minio_init.sh"]
+
+  qdrant-init:
+    profiles: ["init"]
+    build:
+      context: .
+      dockerfile: infra/tools.Dockerfile
+    depends_on:
+      - qdrant
+    # Shares Qdrant's network so that infra/qdrant_collections.py can reach localhost:6333.
+    network_mode: "service:qdrant"
+    volumes:
+      - ./:/work:ro
+    command: ["python", "/work/infra/qdrant_init.py"]
+
+  # ---- helper container for the Python scripts (profile "tools") ----------
+  tools:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: infra/tools.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${MI_DB:-mi}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./:/work:ro
+    working_dir: /work
+
+volumes:
+  pgdata:
+  qdrant_storage:
+  qdrant_snapshots:
+  minio_data:

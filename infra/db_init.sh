@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Build the database once, then create optional local logins.
+# Draft by Claude, 2026-12-17. Run by the db-init service; also works on a
+# host with psql if PGHOST, PGUSER and PGPASSWORD are set.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+DB="${MI_DB:-mi}"
+
+if psql -XtAc "SELECT 1 FROM pg_database WHERE datname = '${DB}'" postgres | grep -q 1; then
+  echo "Database ${DB} already exists, so the build is skipped."
+  echo "To rebuild from scratch: make destroy, then make up and make init."
+else
+  bash "${HERE}/../db/build_db.sh" "${DB}"
+fi
+
+# Optional login users. Each joins one group role and switches to it on login,
+# because BYPASSRLS (mi_ingest) is not inherited through role membership.
+psql -X -q -v ON_ERROR_STOP=1 -d "${DB}" \
+  -v app_pw="${MI_APP_PASSWORD:-}" \
+  -v ingest_pw="${MI_INGEST_PASSWORD:-}" \
+  -v reviewer_pw="${MI_REVIEWER_PASSWORD:-}" \
+  -v readonly_pw="${MI_READONLY_PASSWORD:-}" \
+  -f "${HERE}/dev_logins.sql"
