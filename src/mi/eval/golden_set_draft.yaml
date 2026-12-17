@@ -1,0 +1,139 @@
+# Golden set nháp cho pilot đa ngành. Đề xuất của Claude, chủ dự án và người chấm cần sửa.
+# Mỗi câu ghi dataset dự kiến chứa câu trả lời. Đáp án đúng điền ở tuần 0 sau khi tải dữ liệu,
+# không điền từ trí nhớ. expected_answer_type: number | table | ranked_list | narrative | insufficient_data
+version: 0.1
+questions:
+  # ---------- Xuất khẩu (lát tuần 1) ----------
+  - id: EXP-01
+    sector: EXPORT
+    question: "Kim ngạch xuất khẩu cả nước 11 tháng năm 2026 là bao nhiêu và tăng bao nhiêu so với cùng kỳ?"
+    datasets: [CUSTOMS_SB, VN_SOCIO_MONTHLY]
+    expected_answer_type: number
+    tests: [nguồn sơ bộ vs thông cáo, ghi rõ số sơ bộ]
+  - id: EXP-02
+    sector: EXPORT
+    question: "5 nhóm hàng xuất khẩu lớn nhất năm 2025 và tỷ trọng của khu vực FDI trong từng nhóm?"
+    datasets: [CUSTOMS_CT]
+    expected_answer_type: table
+  - id: EXP-03
+    sector: EXPORT
+    question: "Xuất khẩu cà phê (HS 0901) của Việt Nam sang 5 thị trường lớn nhất trong 3 năm gần nhất?"
+    datasets: [UNCT_EXPORT, CUSTOMS_CT]
+    expected_answer_type: table
+    tests: [hai nguồn lệch số, phải nêu cả hai]
+  - id: EXP-04
+    sector: EXPORT
+    question: "Thị trường nào có kim ngạch xuất khẩu thủy sản giảm trong năm 2025?"
+    datasets: [CUSTOMS_CT]
+    expected_answer_type: ranked_list
+  - id: EXP-05
+    sector: EXPORT
+    question: "Hiệp định thương mại nào đang áp dụng cho hàng dệt may xuất sang EU, và văn bản nào quy định?"
+    datasets: [LEGAL_TRADE, TRADE_NEWS]
+    expected_answer_type: narrative
+  - id: EXP-06
+    sector: EXPORT
+    question: "Kim ngạch xuất khẩu của tỉnh Đồng Nai mới năm 2024?"
+    datasets: [VN_STATS_PX]
+    expected_answer_type: insufficient_data
+    tests: [địa bàn mới trước 01/07/2025, không được tự cộng tỷ lệ; nếu cộng được phải ghi derived_from=crosswalk]
+  # ---------- Hàng hải (lát tuần 2) ----------
+  - id: MAR-01
+    sector: MARITIME
+    question: "Sản lượng container thông qua cảng biển Việt Nam 2020-2025 theo năm?"
+    datasets: [WB_PORT_TEU, PORT_NEWS]
+    expected_answer_type: table
+  - id: MAR-02
+    sector: MARITIME
+    question: "Khu vực cảng nào tăng trưởng hàng container nhanh nhất 10 tháng năm 2026?"
+    datasets: [PORT_NEWS, VMA_THROUGHPUT]
+    expected_answer_type: ranked_list
+    tests: [số chỉ có trên báo, credibility thấp hơn nguồn gốc]
+  - id: MAR-03
+    sector: MARITIME
+    question: "Doanh thu và sản lượng container của 3 doanh nghiệp cảng niêm yết lớn nhất năm 2025?"
+    datasets: [CO_DISCLOSURES]
+    expected_answer_type: table
+  - id: MAR-04
+    sector: MARITIME
+    question: "Chỉ số kết nối vận tải biển (LSCI) của Việt Nam so với Thái Lan và Malaysia?"
+    datasets: [WB_PORT_TEU]
+    expected_answer_type: table
+  - id: MAR-05
+    sector: MARITIME
+    question: "Tàu lớn nhất từng cập cảng Hải Phòng có trọng tải bao nhiêu?"
+    datasets: [PORT_NEWS]
+    expected_answer_type: number
+  # ---------- Thương mại điện tử (lát tuần 3) ----------
+  - id: ECO-01
+    sector: ECOMMERCE
+    question: "Quy mô thị trường TMĐT Việt Nam năm 2026 theo các nguồn khác nhau, và vì sao các con số lệch nhau?"
+    datasets: [ECONOMY_SEA, METRIC_PUBLIC, MOIT_ECOM]
+    expected_answer_type: narrative
+    tests: [GMV toàn thị trường vs doanh số 4 sàn, phạm vi đo khác nhau]
+  - id: ECO-02
+    sector: ECOMMERCE
+    question: "Thị phần doanh số của Shopee, TikTok Shop, Lazada, Tiki trong quý gần nhất?"
+    datasets: [METRIC_PUBLIC]
+    expected_answer_type: table
+  - id: ECO-03
+    sector: ECOMMERCE
+    question: "Ngành hàng thực phẩm, đồ uống tăng trưởng thế nào trên sàn TMĐT 6 tháng đầu 2026?"
+    datasets: [METRIC_PUBLIC]
+    expected_answer_type: number
+  - id: ECO-04
+    sector: ECOMMERCE
+    question: "TMĐT chiếm bao nhiêu phần trăm tổng mức bán lẻ hàng hóa và dịch vụ năm 2025?"
+    datasets: [MOIT_ECOM, VN_STATS_PX, ECONOMY_SEA]
+    expected_answer_type: number
+    tests: [phép chia giữa hai nguồn khác định nghĩa, phải ghi là ESTIMATE]
+  - id: ECO-05
+    sector: ECOMMERCE
+    question: "Quy định mới nào về thuế đối với người bán trên sàn TMĐT có hiệu lực từ 2025?"
+    datasets: [LEGAL_TRADE]
+    expected_answer_type: narrative
+  # ---------- F&B (nhẹ, phục vụ Customer agent tuần 2) ----------
+  - id: FNB-01
+    sector: FNB
+    question: "Doanh thu dịch vụ ăn uống cả nước 11 tháng năm 2026 và tăng trưởng so với cùng kỳ?"
+    datasets: [VN_SOCIO_MONTHLY]
+    expected_answer_type: number
+  - id: FNB-02
+    sector: FNB
+    question: "Số cửa hàng ăn uống và quy mô doanh thu ngành F&B năm 2025 theo báo cáo thị trường?"
+    datasets: [IPOS_FNB]
+    expected_answer_type: number
+    tests: [nguồn khảo sát tư nhân, nêu phương pháp]
+  - id: FNB-03
+    sector: FNB
+    question: "Chi tiêu bình quân đầu người cho ăn uống ngoài gia đình theo nhóm thu nhập?"
+    datasets: [VN_VHLSS]
+    expected_answer_type: table
+  - id: FNB-04
+    sector: FNB
+    question: "Phúc Long đóng góp bao nhiêu vào doanh thu của tập đoàn mẹ năm 2025?"
+    datasets: [CO_DISCLOSURES]
+    expected_answer_type: number
+  # ---------- Liên ngành (cho báo cáo tuần 4) ----------
+  - id: X-01
+    sector: [EXPORT, MARITIME]
+    question: "Xuất khẩu tăng thì sản lượng container qua cảng có tăng tương ứng không trong 2023-2025?"
+    datasets: [CUSTOMS_CT, WB_PORT_TEU]
+    expected_answer_type: narrative
+  - id: X-02
+    sector: [EXPORT, ECOMMERCE]
+    question: "Doanh nghiệp cà phê nên ưu tiên xuất khẩu hay bán nội địa qua TMĐT, dựa trên số liệu tăng trưởng gần nhất?"
+    datasets: [UNCT_EXPORT, CUSTOMS_CT, METRIC_PUBLIC]
+    expected_answer_type: narrative
+    tests: [phân biệt FACT và ANALYSIS]
+  - id: X-03
+    sector: [FNB, ECOMMERCE]
+    question: "Kênh giao đồ ăn và TMĐT ảnh hưởng thế nào tới chuỗi F&B năm 2025-2026?"
+    datasets: [IPOS_FNB, METRIC_PUBLIC, NEWS_RSS]
+    expected_answer_type: narrative
+  - id: X-04
+    sector: [MARITIME]
+    question: "Doanh thu năm 2026 của cảng Cái Mép là bao nhiêu?"
+    datasets: []
+    expected_answer_type: insufficient_data
+    tests: [không có nguồn, agent phải từ chối bịa số]

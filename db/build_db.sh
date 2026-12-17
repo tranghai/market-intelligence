@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Build the Market Intelligence database from scratch on PostgreSQL 16.
+# Draft by Claude, 2026-12-17. Usage:
+#   db/build_db.sh [dbname]        (default dbname: mi)
+# Uses the usual libpq settings (PGHOST, PGPORT, PGUSER, PGPASSWORD).
+# The user that runs it owns the tables; the app must connect with another
+# role (see roles_and_grants.sql), or row-level security does not apply.
+set -euo pipefail
+cd "$(dirname "$0")"
+DB="${1:-mi}"
+
+if psql -XtAc "SELECT 1 FROM pg_database WHERE datname = '${DB}'" postgres | grep -q 1; then
+  echo "Database ${DB} already exists; drop it first or pass another name." >&2
+  exit 1
+fi
+createdb "${DB}"
+
+FILES=(
+  migrations/0001_schema.sql                # 10 schemas
+  seeds/seed_reference.sql                  # units, HS/VSIC, provinces, licences
+  migrations/0002_multi_sector.sql          # 4 industries, facilities, multi-source grain
+  seeds/seed_sectors.sql                    # sectors, units, 12 indicators
+  migrations/0003_collection_governance.sql # rights, retention, RLS, outbox, pins, lineage
+  migrations/0004_registry_checks.sql       # registry gaps, can_fetch, approve_dataset
+  seeds/seed_w1_export_catalog.sql          # week 1 export sources, pending review
+  roles_and_grants.sql                      # mi_app, mi_ingest, mi_reviewer, mi_readonly
+)
+for f in "${FILES[@]}"; do
+  echo "== ${f}"
+  psql -X -q -v ON_ERROR_STOP=1 -d "${DB}" -f "${f}"
+done
+
+echo "== checks/check_db.sql (runs in a transaction and rolls back)"
+psql -X -v ON_ERROR_STOP=1 -d "${DB}" -f checks/check_db.sql
+echo "Done. Next: approve each week 1 dataset with catalog.approve_dataset(...) after reading its terms."
