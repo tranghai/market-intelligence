@@ -23,6 +23,8 @@ FILES=(
   migrations/0003_collection_governance.sql # rights, retention, RLS, outbox, pins, lineage
   migrations/0004_registry_checks.sql       # registry gaps, can_fetch, approve_dataset
   seeds/seed_w1_export_catalog.sql          # week 1 export sources, pending review
+  migrations/0005_coverage_gaps.sql         # FX, metrics, estimates, relationships, reviews, PDP register, eval
+  seeds/load_reference_csv.sql              # 34 + 63 provinces, crosswalk, HS, VSIC 2025 from db/reference/*.csv
   roles_and_grants.sql                      # mi_app, mi_ingest, mi_reviewer, mi_readonly
 )
 for f in "${FILES[@]}"; do

@@ -24,7 +24,7 @@ END $$;
 -- Nobody gets default rights on new functions; grant them one by one.
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA catalog, research FROM PUBLIC;
 
-GRANT USAGE ON SCHEMA core, catalog, ingest, ref, entity, obs, doc, evidence, research, ops
+GRANT USAGE ON SCHEMA core, catalog, ingest, ref, entity, obs, doc, evidence, research, ops, eval
   TO mi_app, mi_ingest, mi_reviewer, mi_readonly;
 GRANT EXECUTE ON FUNCTION core.current_tenant() TO mi_app, mi_ingest, mi_reviewer, mi_readonly;
 
@@ -61,7 +61,23 @@ GRANT UPDATE (license_status, owner_user_id, updated_at) ON catalog.source_datas
 GRANT INSERT ON ops.audit_events TO mi_reviewer;
 GRANT EXECUTE ON FUNCTION catalog.approve_dataset(text, uuid, catalog.license_status, text, text, int) TO mi_reviewer;
 
+-- Added with migration 0005 ------------------------------------------------
+-- Evaluation: the eval runner logs in as mi_app; reviewers curate the golden set.
+GRANT SELECT ON ALL TABLES IN SCHEMA eval TO mi_app, mi_reviewer, mi_readonly;
+GRANT INSERT, UPDATE ON eval.eval_runs, eval.eval_results TO mi_app;
+GRANT INSERT, UPDATE ON eval.golden_questions TO mi_reviewer, mi_ingest;
+-- Agents may only PROPOSE a company relationship; a reviewer approves it.
+GRANT INSERT ON entity.company_relationships TO mi_app;
+CREATE POLICY company_rel_app_proposes ON entity.company_relationships AS RESTRICTIVE
+  FOR INSERT TO mi_app
+  WITH CHECK (status = 'proposed' AND basis = 'agent_inferred');
+GRANT UPDATE (status, evidence_id) ON entity.company_relationships TO mi_reviewer;
+GRANT UPDATE (status, reviewed_by) ON obs.estimate_methods TO mi_reviewer;
+GRANT INSERT, UPDATE ON catalog.personal_data_register TO mi_reviewer;
+GRANT EXECUTE ON FUNCTION ref.fx_convert(numeric, text, text, date, text, text)
+  TO mi_app, mi_ingest, mi_reviewer, mi_readonly;
+
 -- Tables created later by the same owner get the same read rights.
-ALTER DEFAULT PRIVILEGES IN SCHEMA catalog, ref, entity, obs, doc, evidence
+ALTER DEFAULT PRIVILEGES IN SCHEMA catalog, ref, entity, obs, doc, evidence, eval
   GRANT SELECT ON TABLES TO mi_app, mi_ingest, mi_reviewer, mi_readonly;
 ALTER DEFAULT PRIVILEGES IN SCHEMA research GRANT SELECT, INSERT, UPDATE ON TABLES TO mi_app;

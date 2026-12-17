@@ -1,0 +1,64 @@
+code,name_vi,name_en,unit_type
+01,Thành phố Hà Nội,Ha Noi,city
+02,Tỉnh Hà Giang,Ha Giang,province
+04,Tỉnh Cao Bằng,Cao Bang,province
+06,Tỉnh Bắc Kạn,Bac Kan,province
+08,Tỉnh Tuyên Quang,Tuyen Quang,province
+10,Tỉnh Lào Cai,Lao Cai,province
+11,Tỉnh Điện Biên,Dien Bien,province
+12,Tỉnh Lai Châu,Lai Chau,province
+14,Tỉnh Sơn La,Son La,province
+15,Tỉnh Yên Bái,Yen Bai,province
+17,Tỉnh Hòa Bình,Hoa Binh,province
+19,Tỉnh Thái Nguyên,Thai Nguyen,province
+20,Tỉnh Lạng Sơn,Lang Son,province
+22,Tỉnh Quảng Ninh,Quang Ninh,province
+24,Tỉnh Bắc Giang,Bac Giang,province
+25,Tỉnh Phú Thọ,Phu Tho,province
+26,Tỉnh Vĩnh Phúc,Vinh Phuc,province
+27,Tỉnh Bắc Ninh,Bac Ninh,province
+30,Tỉnh Hải Dương,Hai Duong,province
+31,Thành phố Hải Phòng,Hai Phong,city
+33,Tỉnh Hưng Yên,Hung Yen,province
+34,Tỉnh Thái Bình,Thai Binh,province
+35,Tỉnh Hà Nam,Ha Nam,province
+36,Tỉnh Nam Định,Nam Dinh,province
+37,Tỉnh Ninh Bình,Ninh Binh,province
+38,Tỉnh Thanh Hóa,Thanh Hoa,province
+40,Tỉnh Nghệ An,Nghe An,province
+42,Tỉnh Hà Tĩnh,Ha Tinh,province
+44,Tỉnh Quảng Bình,Quang Binh,province
+45,Tỉnh Quảng Trị,Quang Tri,province
+46,Tỉnh Thừa Thiên Huế,Thua Thien Hue,province
+48,Thành phố Đà Nẵng,Da Nang,city
+49,Tỉnh Quảng Nam,Quang Nam,province
+51,Tỉnh Quảng Ngãi,Quang Ngai,province
+52,Tỉnh Bình Định,Binh Dinh,province
+54,Tỉnh Phú Yên,Phu Yen,province
+56,Tỉnh Khánh Hòa,Khanh Hoa,province
+58,Tỉnh Ninh Thuận,Ninh Thuan,province
+60,Tỉnh Bình Thuận,Binh Thuan,province
+62,Tỉnh Kon Tum,Kon Tum,province
+64,Tỉnh Gia Lai,Gia Lai,province
+66,Tỉnh Đắk Lắk,Dak Lak,province
+67,Tỉnh Đắk Nông,Dak Nong,province
+68,Tỉnh Lâm Đồng,Lam Dong,province
+70,Tỉnh Bình Phước,Binh Phuoc,province
+72,Tỉnh Tây Ninh,Tay Ninh,province
+74,Tỉnh Bình Dương,Binh Duong,province
+75,Tỉnh Đồng Nai,Dong Nai,province
+77,Tỉnh Bà Rịa - Vũng Tàu,Ba Ria - Vung Tau,province
+79,Thành phố Hồ Chí Minh,Ho Chi Minh City,city
+80,Tỉnh Long An,Long An,province
+82,Tỉnh Tiền Giang,Tien Giang,province
+83,Tỉnh Bến Tre,Ben Tre,province
+84,Tỉnh Trà Vinh,Tra Vinh,province
+86,Tỉnh Vĩnh Long,Vinh Long,province
+87,Tỉnh Đồng Tháp,Dong Thap,province
+89,Tỉnh An Giang,An Giang,province
+91,Tỉnh Kiên Giang,Kien Giang,province
+92,Thành phố Cần Thơ,Can Tho,city
+93,Tỉnh Hậu Giang,Hau Giang,province
+94,Tỉnh Sóc Trăng,Soc Trang,province
+95,Tỉnh Bạc Liêu,Bac Lieu,province
+96,Tỉnh Cà Mau,Ca Mau,province

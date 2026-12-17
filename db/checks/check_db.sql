@@ -6,7 +6,7 @@ BEGIN;
 
 CREATE TEMP TABLE _r (n int, check_name text, ok boolean) ON COMMIT DROP;
 
--- 1. Objects from every migration exist
+-- 1. Objects from 0001 to 0004 exist
 INSERT INTO _r SELECT 1, 'objects from 0001 to 0004 exist',
   to_regclass('research.claims') IS NOT NULL AND to_regclass('ref.facilities') IS NOT NULL
   AND to_regclass('catalog.dataset_rights') IS NOT NULL AND to_regclass('catalog.v_registry_gaps') IS NOT NULL;
@@ -103,6 +103,73 @@ SELECT set_config('app.tenant_id', gen_random_uuid()::text, true) \g /dev/null
 SELECT count(*) AS seen FROM obs.v_latest_observations WHERE dimensions ? 'chk' \gset
 RESET ROLE;
 INSERT INTO _r SELECT 9, 'other tenant sees shared row only, through the view', :seen = 1;
+-- 10. Objects from 0005 exist
+INSERT INTO _r SELECT 10, 'objects from 0005 exist (FX, metrics, estimates, relationships, reviews, PDP register, eval)',
+  to_regclass('ref.fx_rates') IS NOT NULL AND to_regclass('ref.metric_definitions') IS NOT NULL
+  AND to_regclass('obs.estimate_methods') IS NOT NULL AND to_regclass('entity.company_relationships') IS NOT NULL
+  AND to_regclass('obs.review_aggregates') IS NOT NULL AND to_regclass('doc.review_excerpts') IS NOT NULL
+  AND to_regclass('catalog.personal_data_register') IS NOT NULL AND to_regclass('eval.v_eval_summary') IS NOT NULL;
+
+-- 11. Provinces: 34 current, 63 old, every old one maps to exactly one current one
+INSERT INTO _r SELECT 11, '34 current provinces, 63 old, each old one mapped once',
+  (SELECT count(*) FROM ref.geographies WHERE code_system = 'VN_ADMIN_2025' AND admin_level = 1 AND valid_to IS NULL) = 34
+  AND (SELECT count(*) FROM ref.geographies WHERE code_system = 'VN_ADMIN_2004' AND valid_to = '2025-06-30') = 63
+  AND (SELECT count(*) FROM (SELECT o.geo_id FROM ref.geographies o
+         JOIN ref.geography_crosswalk x ON x.from_geo_id = o.geo_id
+         JOIN ref.geographies n ON n.geo_id = x.to_geo_id AND n.code_system = 'VN_ADMIN_2025'
+         WHERE o.code_system = 'VN_ADMIN_2004' GROUP BY o.geo_id HAVING count(*) = 1 AND sum(x.weight) = 1) q) = 63
+  AND (SELECT n.code FROM ref.geography_crosswalk x
+         JOIN ref.geographies o ON o.geo_id = x.from_geo_id AND o.code_system = 'VN_ADMIN_2004' AND o.code = '74'
+         JOIN ref.geographies n ON n.geo_id = x.to_geo_id) = '79';   -- Bình Dương is now part of HCMC
+
+-- 12. FX: conversion both ways, NULL when no rate covers the date
+SAVEPOINT s12;
+INSERT INTO ref.fx_rates (base_currency, quote_currency, rate_type, frequency, period_start, period_end, rate, dataset_id)
+SELECT 'USD', 'VND', 'period_average', 'Y', '2025-01-01', '2025-12-31', 25000, dataset_id
+FROM catalog.source_datasets WHERE dataset_code = 'WB_WDI_TRADE_VN';
+SELECT ref.fx_convert(2, 'USD', 'VND', '2025-06-30') = 50000
+   AND ref.fx_convert(50000, 'VND', 'USD', '2025-06-30') = 2
+   AND ref.fx_convert(2, 'USD', 'VND', '2019-06-30') IS NULL AS fx_ok \gset
+ROLLBACK TO SAVEPOINT s12;
+INSERT INTO _r SELECT 12, 'FX converts both ways and never guesses a missing rate', :'fx_ok'::boolean;
+
+-- 13. Guards: no self-relationship, agents only propose, review excerpts short and scrubbed
+SAVEPOINT s13;
+DO $$
+DECLARE a uuid; b uuid; ds uuid; ra uuid; agg uuid; ok int := 0;
+BEGIN
+  INSERT INTO entity.companies (canonical_name) VALUES ('Check A') RETURNING company_id INTO a;
+  INSERT INTO entity.companies (canonical_name) VALUES ('Check B') RETURNING company_id INTO b;
+  BEGIN
+    INSERT INTO entity.company_relationships (from_company_id, to_company_id, relation_type, basis) VALUES (a, a, 'competitor', 'analyst');
+  EXCEPTION WHEN check_violation THEN ok := ok + 1; END;
+  BEGIN
+    INSERT INTO entity.company_relationships (from_company_id, to_company_id, relation_type, basis, status) VALUES (a, b, 'competitor', 'agent_inferred', 'approved');
+  EXCEPTION WHEN check_violation THEN ok := ok + 1; END;
+  INSERT INTO catalog.source_datasets (source_id, dataset_code, name, access_method, content_retention)
+  SELECT source_id, 'CHECK_REVIEWS', 'check', 'rss', 'excerpt_only' FROM catalog.data_sources LIMIT 1 RETURNING dataset_id INTO ds;
+  INSERT INTO ingest.raw_assets (dataset_id, object_key, sha256, fetched_at) VALUES (ds, 'raw/check/r', repeat('f',64), now()) RETURNING raw_asset_id INTO ra;
+  INSERT INTO obs.review_aggregates (dataset_id, raw_asset_id, platform, subject_kind, company_id, period_start, period_end, review_count, rating_avg)
+  VALUES (ds, ra, 'check', 'company', a, '2026-01-01', '2026-06-30', 10, 4.2) RETURNING aggregate_id INTO agg;
+  INSERT INTO doc.review_excerpts (aggregate_id, text, pii_scrubbed, posted_month) VALUES (agg, 'Cà phê ngon, giá hơi cao', true, '2026-03-01');
+  BEGIN
+    INSERT INTO doc.review_excerpts (aggregate_id, text, pii_scrubbed) VALUES (agg, 'Gọi tôi 0912 345 678 nhé', true);
+  EXCEPTION WHEN check_violation THEN ok := ok + 1; END;
+  BEGIN
+    INSERT INTO doc.review_excerpts (aggregate_id, text, pii_scrubbed) VALUES (agg, repeat('x', 301), true);
+  EXCEPTION WHEN check_violation THEN ok := ok + 1; END;
+  IF ok <> 4 THEN RAISE EXCEPTION 'only % of 4 guards fired', ok; END IF;
+END $$;
+ROLLBACK TO SAVEPOINT s13;
+INSERT INTO _r VALUES (13, 'self-link, agent approval, phone number and long excerpt refused', true);  -- reached only if the DO block passed
+
+-- 14. Personal data: a dataset flagged as holding personal data shows a gap until registered
+SAVEPOINT s14;
+UPDATE catalog.source_datasets SET contains_personal_data = true WHERE dataset_code = 'WB_WDI_TRADE_VN';
+SELECT EXISTS (SELECT 1 FROM catalog.v_personal_data_gaps WHERE dataset_code = 'WB_WDI_TRADE_VN' AND gap = 'no_register_entry') AS pdp_ok \gset
+ROLLBACK TO SAVEPOINT s14;
+INSERT INTO _r SELECT 14, 'personal data gap shown until the dataset is registered', :'pdp_ok'::boolean;
+
 SELECT n, check_name, CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result FROM _r ORDER BY n;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM _r WHERE NOT ok) THEN RAISE EXCEPTION 'some checks failed'; END IF; END $$;
 ROLLBACK;
