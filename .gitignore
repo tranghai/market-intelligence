@@ -1,5 +1,6 @@
 # secrets and local settings
 .env
+infra/minio.license
 *.local
 # Python
 __pycache__/

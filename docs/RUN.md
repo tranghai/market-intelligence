@@ -37,7 +37,10 @@ all say PASS.
    | `POSTGRES_USER`, `POSTGRES_PASSWORD` | owner of the tables (Path 1 creates it; Path 2 uses your own superuser instead) |
    | `POSTGRES_PORT` | `5432`, or `5433` if PostgreSQL for Windows already uses 5432 |
    | `MI_APP_PASSWORD` and the other three `MI_*_PASSWORD` | fill the ones you want a login for; an empty one is skipped |
+   | `QDRANT_HTTP_PORT`, `QDRANT_GRPC_PORT` | `6333` and `6334`, or other free ports (for example `6343`, `6344`) if another Qdrant already uses them |
    | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | object storage admin; the password needs at least 8 characters |
+   | `MINIO_IMAGE` | leave as is (MinIO AIStor); it needs the free license file at `infra/minio.license` (request it at https://min.io/pricing) |
+   | passwords with `$` | wrap the value in single quotes, for example `'abc$def'`, or Compose drops the `$` part |
 
    `.env` is in `.gitignore`. Never commit it.
 
@@ -92,7 +95,7 @@ docker compose exec postgres psql -U mi_owner -d mi
 | Service | Address from Windows |
 |---|---|
 | PostgreSQL | `localhost:5432` (or your `POSTGRES_PORT`), database `mi` |
-| Qdrant | http://localhost:6333/dashboard |
+| Qdrant | http://localhost:6333/dashboard (or your `QDRANT_HTTP_PORT`) |
 | MinIO console | http://localhost:9001 (sign in with `MINIO_ROOT_USER`) |
 | MinIO S3 API | http://localhost:9000 |
 
@@ -114,8 +117,10 @@ On Linux and macOS, `make up`, `make check`, `make registry-diff` and `make dest
 | You see | Cause and fix |
 |---|---|
 | `db-init exited (1)`, log shows `$'\r': command not found` | Windows line endings: do step 1 of "Before either path", then rebuild |
+| `ports are not available` or `driver failed programming external connectivity` for Qdrant | another container already uses 6333 or 6334 (`docker ps --filter publish=6333`): set `QDRANT_HTTP_PORT` and `QDRANT_GRPC_PORT` in `.env` to free ports, then `docker compose up -d` |
 | `port is already allocated` on 5432 | PostgreSQL for Windows is running: set `POSTGRES_PORT=5433` in `.env` |
 | `set POSTGRES_USER in .env` | `.env` is missing or not in the repo root |
+| MinIO exits at start with a license error | put your AIStor free-tier license (https://min.io/pricing) at `infra/minio.license`, then `docker compose up -d` |
 | MinIO logs a permission error on `/data` | add `user: "0:0"` under the `minio` service, or set `MINIO_IMAGE` in `.env` to another S3-compatible image |
 | a check says FAIL | send the `docker compose logs db-init` output; the database is left as built so you can look |
 
