@@ -1,23 +1,26 @@
 # Run the data foundation locally
 
-Draft by Claude, 2026-12-17. Two ways to get a working database, written for Windows
-(PowerShell). The commands are the same on Linux and macOS, except where noted.
+Draft by Claude, 2026-12-17. Written for Windows (PowerShell); the commands are the same
+on Linux and macOS, except where noted.
 
-| | Path 1: Docker Compose | Path 2: SQL files on your own PostgreSQL |
+The setup has two parts:
+
+| Part | Runs on | Built by |
 |---|---|---|
-| What you get | PostgreSQL 16, Qdrant and MinIO from one command; you create the 4 buckets once by hand | the PostgreSQL database only; Qdrant and storage come from Docker or elsewhere |
-| You need | Docker Desktop | PostgreSQL 16 for Windows (psql on PATH) |
-| Use it when | you want the whole stack, or a clean rebuild in a minute | you already run PostgreSQL on Windows, or want to see each file run |
+| PostgreSQL database `mi` | the PostgreSQL installed on your machine (16 or 17) | `db\build_db.ps1`, or the 10 SQL files run by hand |
+| Qdrant and MinIO | Docker | `docker compose up -d` |
 
-Both paths build the same database: 10 files in a fixed order, then 14 checks that must
-all say PASS.
+PostgreSQL is not in `docker-compose.yml`, so Docker never starts a second PostgreSQL
+or competes for port 5432. The database is built from 10 files in a fixed order, then 14
+checks that must all say PASS. The checks run in CI on PostgreSQL 16.15; PostgreSQL 17
+is expected to work but has not been tested yet.
 
-## Before either path
+## Before you start
 
 1. Clone the repo. The file `.gitattributes` keeps Linux line endings in the `.sh`, `.sql`
-   and `.csv` files, which the containers need. If you cloned before this file was added,
-   the simplest fix is a fresh clone. Or, inside the repo, with no uncommitted changes
-   you want to keep (the reset throws them away; `.env` is not touched):
+   and `.csv` files. If you cloned before this file was added, the simplest fix is a fresh
+   clone. Or, inside the repo, with no uncommitted changes you want to keep (the reset
+   throws them away; `.env` is not touched):
 
    ```powershell
    git pull
@@ -25,7 +28,7 @@ all say PASS.
    git reset --hard
    ```
 
-2. Create `.env` from the template and set the passwords:
+2. Create `.env` from the template and set the values:
 
    ```powershell
    Copy-Item .env.example .env
@@ -34,9 +37,9 @@ all say PASS.
 
    | Setting | What to put |
    |---|---|
-   | `POSTGRES_USER`, `POSTGRES_PASSWORD` | owner of the tables (Path 1 creates it; Path 2 uses your own superuser instead) |
-   | `POSTGRES_PORT` | `5432`, or `5433` if PostgreSQL for Windows already uses 5432 |
+   | `MI_DB` | name of the database, `mi` unless you want another |
    | `MI_APP_PASSWORD` and the other three `MI_*_PASSWORD` | fill the ones you want a login for; an empty one is skipped |
+   | `PG_PORT`, `PG_USER`, `PG_PASSWORD` | your PostgreSQL, used only by the optional registry check in Docker |
    | `QDRANT_HTTP_PORT`, `QDRANT_GRPC_PORT` | `6333` and `6334`, or other free ports (for example `6343`, `6344`) if another Qdrant already uses them |
    | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | object storage admin; the password needs at least 8 characters |
    | `MINIO_IMAGE` | leave as is (MinIO AIStor); it needs the free license file at `infra/minio.license` (request it at https://min.io/pricing) |
@@ -44,139 +47,43 @@ all say PASS.
 
    `.env` is in `.gitignore`. Never commit it.
 
----
+3. Put `psql` on PATH for this PowerShell window. Find your version folder first:
 
-## Path 1: one Docker Compose command
+   ```powershell
+   Get-ChildItem "C:\Program Files\PostgreSQL"          # shows 16, 17, ...
+   $env:Path = "C:\Program Files\PostgreSQL\17\bin;$env:Path"   # use the number you saw
+   psql --version
+   ```
 
-### Run
+   This lasts for this window only. To keep it, add the same `bin` folder to Path under
+   System Properties > Environment Variables, then open a new PowerShell.
 
-From the repo root:
+4. Set the connection for this window:
 
-```powershell
-docker compose up -d
-```
-
-That one command:
-
-1. starts `postgres` (16.15), `qdrant` (v1.12.6) and `minio`, with every port bound to 127.0.0.1;
-2. runs two setup jobs, each of which exits when it is done:
-
-| Job | Runs | Result |
-|---|---|---|
-| `db-init` | `infra/db_init.sh`, which calls `db/build_db.sh` | database `mi` built from the 10 files, 14 checks, then the logins you set in `.env` |
-| `qdrant-init` | `infra/qdrant_init.py` (builds a small Python image the first time) | collection `mi_chunks_v1`, alias `mi_chunks`, payload indexes |
-
-The first run downloads about 2 GB of images, so it takes a few minutes.
-
-### Check that it worked
-
-```powershell
-docker compose ps -a
-```
-
-`postgres`, `qdrant` and `minio` should be `running`; `db-init` and `qdrant-init`
-should be `exited (0)`. Then:
-
-```powershell
-docker compose logs db-init       # ends with 14 rows that say PASS
-docker compose logs qdrant-init   # "alias mi_chunks -> mi_chunks_v1"
-```
-
-Open a SQL prompt inside the container:
-
-```powershell
-docker compose exec postgres psql -U mi_owner -d mi
-```
-
-(use your `POSTGRES_USER` if you changed it). Try `SELECT dataset_code, gaps FROM catalog.v_registry_gaps;`.
-
-| Service | Address from Windows |
-|---|---|
-| PostgreSQL | `localhost:5432` (or your `POSTGRES_PORT`), database `mi` |
-| Qdrant | http://localhost:6333/dashboard (or your `QDRANT_HTTP_PORT`) |
-| MinIO console | http://localhost:9001 (sign in with `MINIO_ROOT_USER`) |
-| MinIO S3 API | http://localhost:9000 |
-
-### Create the buckets (once, by hand)
-
-Nothing creates the object-storage buckets for you. Do this once, and again only after
-`docker compose down -v` (which deletes the MinIO data volume):
-
-1. Open the MinIO console at http://localhost:9001 and sign in with `MINIO_ROOT_USER`
-   and `MINIO_ROOT_PASSWORD` from `.env`.
-2. Create four buckets: `mi-raw`, `mi-parsed`, `mi-archive` and `mi-tenant`
-   (if you changed `MI_BUCKET_PREFIX`, use that prefix instead of `mi`).
-3. Turn on **Versioning** for `mi-raw`, `mi-archive` and `mi-tenant`, either when you
-   create each one or in its settings afterwards. Versioning keeps the original file
-   when the same object is written again, which the evidence trail relies on.
-   `mi-parsed` does not need it, because parser output is rebuilt by parser version.
-4. Leave every bucket private: set no access policy and no anonymous access.
-
-Until `mi-raw` exists, the first fetch fails with a "bucket does not exist" error.
-
-### Pin the MinIO image
-
-`.env.example` uses `quay.io/minio/aistor/minio:latest`, which can change with each
-release. After your first `docker compose up -d`, look up the digest you pulled:
-
-```powershell
-docker images --digests quay.io/minio/aistor/minio
-```
-
-Then set `MINIO_IMAGE=quay.io/minio/aistor/minio@sha256:<digest>` in `.env`, so a new
-release only arrives when you change that line.
-
-### Later
-
-| To | Run |
-|---|---|
-| stop, keep the data | `docker compose down` |
-| start again | `docker compose up -d` (the setup jobs run again and skip what exists) |
-| run the 14 checks again | `docker compose run --rm --entrypoint psql db-init -X -v ON_ERROR_STOP=1 -d mi -f /work/db/checks/check_db.sql` |
-| compare the registry with the catalog | `docker compose run --rm --build tools python scripts/registry_diff.py registry/w1_export.yaml` |
-| rebuild from nothing (deletes all local data) | `docker compose down -v`, then `docker compose up -d` |
-| apply a new migration to an existing database | rebuild from nothing for now; there is no migration runner yet |
-
-On Linux and macOS, `make up`, `make check`, `make registry-diff` and `make destroy` do the same.
-
-### If something fails
-
-| You see | Cause and fix |
-|---|---|
-| `db-init exited (1)`, log shows `$'\r': command not found` | Windows line endings: do step 1 of "Before either path", then rebuild |
-| `ports are not available` or `driver failed programming external connectivity` for Qdrant | another container already uses 6333 or 6334 (`docker ps --filter publish=6333`): set `QDRANT_HTTP_PORT` and `QDRANT_GRPC_PORT` in `.env` to free ports, then `docker compose up -d` |
-| `port is already allocated` on 5432 | PostgreSQL for Windows is running: set `POSTGRES_PORT=5433` in `.env` |
-| `set POSTGRES_USER in .env` | `.env` is missing or not in the repo root |
-| MinIO exits at start with a license error | put your AIStor free-tier license (https://min.io/pricing) at `infra/minio.license`, then `docker compose up -d` |
-| MinIO does not start, and `infra\minio.license` is a folder | the license file was missing at the first `up`, so Docker created a folder there: `docker compose down`, delete the folder, put the license file there, then `docker compose up -d` |
-| a fetch fails with "bucket does not exist" | create the buckets once (see "Create the buckets") |
-| a check says FAIL | send the `docker compose logs db-init` output; the database is left as built so you can look |
+   ```powershell
+   $env:PGHOST = "localhost"
+   $env:PGPORT = "5432"
+   $env:PGUSER = "postgres"
+   $env:PGPASSWORD = Read-Host "postgres password"   # or use %APPDATA%\postgresql\pgpass.conf
+   ```
 
 ---
 
-## Path 2: run the SQL files yourself
+## Step 1: build the database
 
 ### Option A: the build script (recommended)
 
-Needs PostgreSQL 16 for Windows with `C:\Program Files\PostgreSQL\16\bin` on PATH, and a
-superuser login (for example `postgres`). Set the connection for this PowerShell window:
-
 ```powershell
-$env:PGHOST = "localhost"
-$env:PGPORT = "5432"
-$env:PGUSER = "postgres"
-$env:PGPASSWORD = "<your postgres password>"   # or use %APPDATA%\postgresql\pgpass.conf
 powershell -ExecutionPolicy Bypass -File .\db\build_db.ps1            # builds database "mi"
 ```
 
 `build_db.ps1` creates the database in UTF-8, runs the 10 files in order, stops at the
 first error, runs the 14 checks, then creates the logins from the `MI_*_PASSWORD` values
 in `.env`. Use `-Db mi_dev` for another name and `-SkipLogins` to skip the logins. If the
-database already exists it skips the build, so drop it first to rebuild:
-`dropdb mi`.
+database already exists it skips the build, so drop it first to rebuild: `dropdb mi`.
 
 On Linux or macOS: export the `PG*` settings and any `MI_*_PASSWORD` values, then
-`MI_DB=mi bash infra/db_init.sh` does the build, the checks and the logins.
+`MI_DB=mi bash infra/db_init.sh` (or `make db`) does the build, the checks and the logins.
 
 ### Option B: one file at a time with psql
 
@@ -226,14 +133,99 @@ psql -X -v ON_ERROR_STOP=1 -d mi -v app_pw=<pw> -v ingest_pw=<pw> -v reviewer_pw
 
 An empty value skips that login.
 
-### Qdrant and object storage with Path 2
+---
 
-PostgreSQL for Windows already uses port 5432, so start only the other two from Docker,
-then create the buckets as in Path 1 ("Create the buckets"):
+## Step 2: start Qdrant and MinIO
+
+From the repo root:
 
 ```powershell
-docker compose up -d qdrant minio qdrant-init
+docker compose up -d
 ```
+
+That starts `qdrant` (v1.12.6) and `minio`, with every port bound to 127.0.0.1, then runs
+one setup job, `qdrant-init` (`infra/qdrant_init.py`), which creates the collection
+`mi_chunks_v1`, the alias `mi_chunks` and the payload indexes, then exits. The first run
+builds a small Python image, so it takes a few minutes.
+
+### Check that it worked
+
+```powershell
+docker compose ps -a              # qdrant and minio running, qdrant-init exited (0)
+docker compose logs qdrant-init   # "alias mi_chunks -> mi_chunks_v1"
+```
+
+| Service | Address from Windows |
+|---|---|
+| PostgreSQL (your own) | `localhost:5432`, database `mi` |
+| Qdrant | http://localhost:6333/dashboard (or your `QDRANT_HTTP_PORT`) |
+| MinIO console | http://localhost:9001 (sign in with `MINIO_ROOT_USER`) |
+| MinIO S3 API | http://localhost:9000 |
+
+### Create the buckets (once, by hand)
+
+Nothing creates the object-storage buckets for you. Do this once, and again only after
+`docker compose down -v` (which deletes the MinIO data volume):
+
+1. Open the MinIO console at http://localhost:9001 and sign in with `MINIO_ROOT_USER`
+   and `MINIO_ROOT_PASSWORD` from `.env`.
+2. Create four buckets: `mi-raw`, `mi-parsed`, `mi-archive` and `mi-tenant`
+   (if you changed `MI_BUCKET_PREFIX`, use that prefix instead of `mi`).
+3. Turn on **Versioning** for `mi-raw`, `mi-archive` and `mi-tenant`, either when you
+   create each one or in its settings afterwards. Versioning keeps the original file
+   when the same object is written again, which the evidence trail relies on.
+   `mi-parsed` does not need it, because parser output is rebuilt by parser version.
+4. Leave every bucket private: set no access policy and no anonymous access.
+
+Until `mi-raw` exists, the first fetch fails with a "bucket does not exist" error.
+
+### Pin the MinIO image
+
+`.env.example` uses `quay.io/minio/aistor/minio:latest`, which can change with each
+release. After your first `docker compose up -d`, look up the digest you pulled:
+
+```powershell
+docker images --digests quay.io/minio/aistor/minio
+```
+
+Then set `MINIO_IMAGE=quay.io/minio/aistor/minio@sha256:<digest>` in `.env`, so a new
+release only arrives when you change that line.
+
+---
+
+## Later
+
+| To | Run |
+|---|---|
+| run the 14 checks again | `psql -X -v ON_ERROR_STOP=1 -d mi -f db\checks\check_db.sql` |
+| rebuild the database from nothing | `dropdb mi`, then Step 1 again |
+| stop Qdrant and MinIO, keep the data | `docker compose down` |
+| start them again | `docker compose up -d` (the setup job runs again and skips what exists) |
+| delete the Qdrant and MinIO data | `docker compose down -v` (the database is not touched) |
+| compare the registry with the catalog | `docker compose run --rm --build tools python scripts/registry_diff.py registry/w1_export.yaml` |
+| apply a new migration to an existing database | rebuild from nothing for now; there is no migration runner yet |
+
+The registry check runs in Docker and reaches your PostgreSQL at `host.docker.internal`
+with `PG_PORT`, `PG_USER` and `PG_PASSWORD` from `.env`. If it can't connect, run it with
+Python on Windows instead, in the window where you set the `PG*` values:
+`pip install -r infra\requirements-tools.txt`, then
+`python scripts\registry_diff.py registry\w1_export.yaml` (set `$env:PGDATABASE = "mi"` first).
+
+On Linux and macOS, `make db`, `make up`, `make check`, `make registry-diff` and
+`make destroy` do the same.
+
+## If something fails
+
+| You see | Cause and fix |
+|---|---|
+| `psql not found. Add the PostgreSQL bin folder to PATH` | do step 3 of "Before you start", with your version folder (16, 17, ...) |
+| `Could not connect to PostgreSQL` | check `PGHOST`, `PGPORT`, `PGUSER` and the password from step 4, and that the PostgreSQL service is running (`Get-Service postgresql*`) |
+| a check says FAIL | send the whole output of the build; the database is left as built so you can look |
+| `ports are not available` or `driver failed programming external connectivity` for Qdrant | another container already uses 6333 or 6334 (`docker ps --filter publish=6333`): set `QDRANT_HTTP_PORT` and `QDRANT_GRPC_PORT` in `.env` to free ports, then `docker compose up -d` |
+| MinIO exits at start with a license error | put your AIStor free-tier license (https://min.io/pricing) at `infra/minio.license`, then `docker compose up -d` |
+| MinIO does not start, and `infra\minio.license` is a folder | the license file was missing at the first `up`, so Docker created a folder there: `docker compose down`, delete the folder, put the license file there, then `docker compose up -d` |
+| a fetch fails with "bucket does not exist" | create the buckets once (see "Create the buckets") |
+| the registry check says `connection refused` or `no pg_hba.conf entry` | run it with Python on Windows instead (see "Later") |
 
 ---
 
@@ -260,10 +252,10 @@ SELECT catalog.approve_dataset('WB_WDI_TRADE_VN', '<your app_users id>', 'APPROV
 
 | Path | Purpose |
 | --- | --- |
-| `docker-compose.yml`, `.env.example`, `Makefile` | the local stack and its commands |
+| `docker-compose.yml`, `.env.example`, `Makefile` | Qdrant and MinIO in Docker, settings and commands |
 | `db/build_db.sh`, `db/build_db.ps1` | build the database in order, then run the checks |
 | `db/migrations/`, `db/seeds/`, `db/reference/`, `db/roles_and_grants.sql`, `db/checks/check_db.sql` | schema, data, roles and the 14 checks |
-| `infra/db_init.sh`, `infra/dev_logins.sql` | build once, then optional logins |
+| `infra/db_init.sh`, `infra/dev_logins.sql` | Linux and macOS build, then optional logins |
 | `infra/qdrant_init.py`, `infra/qdrant_collections.py`, `infra/tools.Dockerfile` | Qdrant collection and the small Python image |
 | `registry/w1_export.yaml`, `scripts/registry_diff.py` | reviewed registry of the week 1 datasets and its check |
 | `src/mi/connectors/contract.py` | connector protocol, raw object key, retention trim, `can_fetch` helper |
