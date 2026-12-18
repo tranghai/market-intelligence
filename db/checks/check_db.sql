@@ -25,7 +25,7 @@ CREATE TEMP TABLE _u ON COMMIT DROP AS
   WITH u AS (INSERT INTO core.app_users (email, display_name) VALUES ('reviewer@example.invalid','Test reviewer') RETURNING user_id)
   SELECT user_id FROM u;
 SELECT catalog.approve_dataset('WB_WDI_TRADE_VN', (SELECT user_id FROM _u), 'APPROVED',
-       'https://datacatalog.worldbank.org/public-licenses', 'test approval') \g /dev/null
+       'https://datacatalog.worldbank.org/public-licenses', 'test approval') AS approved \gset ignore_
 INSERT INTO _r SELECT 4, 'approval records a review and opens fetching',
   catalog.can_fetch((SELECT dataset_id FROM catalog.source_datasets WHERE dataset_code = 'WB_WDI_TRADE_VN'))
   AND EXISTS (SELECT 1 FROM catalog.license_reviews)
@@ -99,7 +99,7 @@ BEGIN
          (ind, geo, '2025-01-01', '2025-12-31', 'Y', 2, 'USD', rel, ra, ds, NULL, '{"chk":"shared"}');
 END $$;
 SET LOCAL ROLE mi_app;
-SELECT set_config('app.tenant_id', gen_random_uuid()::text, true) \g /dev/null
+SELECT set_config('app.tenant_id', gen_random_uuid()::text, true) AS tenant \gset ignore_
 SELECT count(*) AS seen FROM obs.v_latest_observations WHERE dimensions ? 'chk' \gset
 RESET ROLE;
 INSERT INTO _r SELECT 9, 'other tenant sees shared row only, through the view', :seen = 1;
