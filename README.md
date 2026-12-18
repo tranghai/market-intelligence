@@ -6,28 +6,24 @@ foundation.
 
 This branch holds the data foundation: the PostgreSQL 16 schema and migrations, the
 week 1 export source registry, roles for tenant security, and a local stack with
-Qdrant and S3-compatible object storage. See [docs/architecture.md](docs/architecture.md)
+Qdrant and S3-compatible object storage in Docker. See [docs/architecture.md](docs/architecture.md)
 for the layers and [docs/RUN.md](docs/RUN.md) to run it.
 
 ## Quick start
 
-Everything in Docker (PostgreSQL, Qdrant, MinIO). MinIO AIStor needs your own free
-license file at `infra/minio.license` (https://min.io/pricing), and the four buckets
-are created once by hand (see docs/RUN.md):
+PostgreSQL runs on your own machine (16 or 17); Docker runs only Qdrant and MinIO.
+MinIO AIStor needs your own free license file at `infra/minio.license`
+(https://min.io/pricing), and the four buckets are created once by hand.
 
 ```powershell
-Copy-Item .env.example .env    # then set the passwords in .env
-docker compose up -d
-docker compose ps -a           # db-init and qdrant-init should show exited (0)
+Copy-Item .env.example .env    # then set the values in .env
+$env:Path = "C:\Program Files\PostgreSQL\17\bin;$env:Path"   # your version folder
+$env:PGHOST = "localhost"; $env:PGUSER = "postgres"; $env:PGPASSWORD = Read-Host "postgres password"
+powershell -ExecutionPolicy Bypass -File .\db\build_db.ps1   # database "mi", ends with 14 PASS
+docker compose up -d                                           # Qdrant and MinIO
 ```
 
-PostgreSQL 16 installed on Windows, SQL files only:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\db\build_db.ps1
-```
-
-Both paths, step by step, with checks and fixes: [docs/RUN.md](docs/RUN.md).
+Every step, with checks and fixes: [docs/RUN.md](docs/RUN.md).
 
 ## Layout
 

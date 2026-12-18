@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Build the database once, then create optional local logins.
-# Draft by Claude, 2026-12-17. Run by the db-init service; also works on a
-# host with psql if PGHOST, PGUSER and PGPASSWORD are set.
+# Draft by Claude, 2026-12-17. Linux and macOS version of db/build_db.ps1: run it
+# on a host with psql, with PGHOST, PGPORT, PGUSER and PGPASSWORD set.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DB="${MI_DB:-mi}"
 
 if psql -XtAc "SELECT 1 FROM pg_database WHERE datname = '${DB}'" postgres | grep -q 1; then
   echo "Database ${DB} already exists, so the build is skipped."
-  echo "To rebuild from scratch: docker compose down -v, then docker compose up -d."
+  echo "To rebuild from scratch: dropdb ${DB}, then run this again."
 else
   bash "${HERE}/../db/build_db.sh" "${DB}"
 fi

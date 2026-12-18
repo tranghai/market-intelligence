@@ -1,37 +1,22 @@
 # Local stack for the Market Intelligence data foundation.
-# Draft by Claude, 2026-12-17. Stack as decided: PostgreSQL 16, Qdrant, MinIO.
+# Draft by Claude, 2026-12-17. Stack as decided: PostgreSQL, Qdrant, MinIO.
+# PostgreSQL is NOT in this file: it runs on your own machine (PostgreSQL 16 or
+# 17), and db/build_db.ps1 (or db/build_db.sh) builds the database there.
 # Copy .env.example to .env and set your own passwords first. See docs/RUN.md.
 #
 #   docker compose up -d
 #
-# starts postgres, qdrant and minio, then runs two one-off jobs that exit
-# when done: db-init (builds the database and runs the 14 checks) and
-# qdrant-init (creates the collection). Both are safe to run again: they skip
-# what already exists. The MinIO buckets are created once by hand in the MinIO
-# console (docs/RUN.md, "Create the buckets").
-# Check the result with:  docker compose ps -a   and   docker compose logs db-init
+# starts qdrant and minio, then runs one one-off job that exits when done:
+# qdrant-init (creates the collection; safe to run again, it skips what
+# exists). The MinIO buckets are created once by hand in the MinIO console
+# (docs/RUN.md, "Create the buckets").
+# Check the result with:  docker compose ps -a   and   docker compose logs qdrant-init
 #
 # Every port is bound to 127.0.0.1, so nothing is reachable from your network.
 
 name: mi-data-foundation
 
 services:
-  postgres:
-    image: postgres:16.15          # build was tested on 16.15
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: postgres
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
   qdrant:
     image: qdrant/qdrant:v1.12.6    # matches qdrant-client 1.12.1 used by infra/qdrant_collections.py; v1.9.2 fails (needs is_tenant and UUID indexes, 1.11+)
     ports:
@@ -60,26 +45,7 @@ services:
       - minio_data:/data
       - ./infra/minio.license:/minio.license:ro
 
-  # ---- one-off jobs: run on every `up`, exit 0 when done ------------------
-  db-init:
-    image: postgres:16.15
-    restart: "no"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      PGHOST: postgres
-      PGUSER: ${POSTGRES_USER}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      MI_DB: ${MI_DB:-mi}
-      MI_APP_PASSWORD: ${MI_APP_PASSWORD:-}
-      MI_INGEST_PASSWORD: ${MI_INGEST_PASSWORD:-}
-      MI_REVIEWER_PASSWORD: ${MI_REVIEWER_PASSWORD:-}
-      MI_READONLY_PASSWORD: ${MI_READONLY_PASSWORD:-}
-    volumes:
-      - ./:/work:ro
-    entrypoint: ["bash", "/work/infra/db_init.sh"]
-
+  # ---- one-off job: runs on every `up`, exits 0 when done ------------------
   qdrant-init:
     restart: "no"
     build:
@@ -94,25 +60,25 @@ services:
     command: ["python", "/work/infra/qdrant_init.py"]
 
   # ---- helper container for the Python scripts (profile "tools") ----------
+  # Reaches the PostgreSQL on your machine through host.docker.internal.
   tools:
     profiles: ["tools"]
     build:
       context: .
       dockerfile: infra/tools.Dockerfile
-    depends_on:
-      postgres:
-        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # needed on Linux; Docker Desktop has it already
     environment:
-      PGHOST: postgres
+      PGHOST: host.docker.internal
+      PGPORT: ${PG_PORT:-5432}
       PGDATABASE: ${MI_DB:-mi}
-      PGUSER: ${POSTGRES_USER}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGUSER: ${PG_USER:-postgres}
+      PGPASSWORD: ${PG_PASSWORD:-}
     volumes:
       - ./:/work:ro
     working_dir: /work
 
 volumes:
-  pgdata:
   qdrant_storage:
   qdrant_snapshots:
   minio_data:
