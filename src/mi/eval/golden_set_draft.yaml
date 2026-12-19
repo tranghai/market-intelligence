@@ -1,40 +1,42 @@
 # Golden set nháp cho pilot đa ngành. Đề xuất của Claude, chủ dự án và người chấm cần sửa.
 # Mỗi câu ghi dataset dự kiến chứa câu trả lời. Đáp án đúng điền ở tuần 0 sau khi tải dữ liệu,
 # không điền từ trí nhớ. expected_answer_type: number | table | ranked_list | narrative | insufficient_data
-version: 0.1
+# Từ 0.2 (19/12/2026): câu xuất khẩu dùng đúng mã dataset trong catalog (registry/w1_export.yaml).
+# Các mã của tuần 2-4 (WB_PORT_TEU, METRIC_PUBLIC...) còn là tên tạm cho tới khi dataset được đăng ký.
+version: 0.2
 questions:
   # ---------- Xuất khẩu (lát tuần 1) ----------
   - id: EXP-01
     sector: EXPORT
     question: "Kim ngạch xuất khẩu cả nước 11 tháng năm 2026 là bao nhiêu và tăng bao nhiêu so với cùng kỳ?"
-    datasets: [CUSTOMS_SB, VN_SOCIO_MONTHLY]
+    datasets: [VN_CUSTOMS_TRADE_HALFMONTH, VN_NSO_SOCIOECON_MONTHLY]
     expected_answer_type: number
     tests: [nguồn sơ bộ vs thông cáo, ghi rõ số sơ bộ]
   - id: EXP-02
     sector: EXPORT
     question: "5 nhóm hàng xuất khẩu lớn nhất năm 2025 và tỷ trọng của khu vực FDI trong từng nhóm?"
-    datasets: [CUSTOMS_CT]
+    datasets: [VN_CUSTOMS_TRADE_MONTHLY]
     expected_answer_type: table
   - id: EXP-03
     sector: EXPORT
     question: "Xuất khẩu cà phê (HS 0901) của Việt Nam sang 5 thị trường lớn nhất trong 3 năm gần nhất?"
-    datasets: [UNCT_EXPORT, CUSTOMS_CT]
+    datasets: [UNCOMTRADE_PARTNER_MIRROR, UNCOMTRADE_VN_REPORTED, VN_CUSTOMS_TRADE_MONTHLY]
     expected_answer_type: table
     tests: [hai nguồn lệch số, phải nêu cả hai]
   - id: EXP-04
     sector: EXPORT
     question: "Thị trường nào có kim ngạch xuất khẩu thủy sản giảm trong năm 2025?"
-    datasets: [CUSTOMS_CT]
+    datasets: [VN_CUSTOMS_TRADE_MONTHLY]
     expected_answer_type: ranked_list
   - id: EXP-05
     sector: EXPORT
     question: "Hiệp định thương mại nào đang áp dụng cho hàng dệt may xuất sang EU, và văn bản nào quy định?"
-    datasets: [LEGAL_TRADE, TRADE_NEWS]
+    datasets: [VN_LEGAL_FTA_TEXTS, TRADE_NEWS]
     expected_answer_type: narrative
   - id: EXP-06
     sector: EXPORT
     question: "Kim ngạch xuất khẩu của tỉnh Đồng Nai mới năm 2024?"
-    datasets: [VN_STATS_PX]
+    datasets: [VN_STATS_PX]   # provincial statistics: not registered yet; the expected answer is insufficient_data anyway
     expected_answer_type: insufficient_data
     tests: [địa bàn mới trước 01/07/2025, không được tự cộng tỷ lệ; nếu cộng được phải ghi derived_from=crosswalk]
   # ---------- Hàng hải (lát tuần 2) ----------
@@ -90,13 +92,13 @@ questions:
   - id: ECO-05
     sector: ECOMMERCE
     question: "Quy định mới nào về thuế đối với người bán trên sàn TMĐT có hiệu lực từ 2025?"
-    datasets: [LEGAL_TRADE]
+    datasets: [LEGAL_TRADE]   # e-commerce tax law: not in VN_LEGAL_FTA_TEXTS; register in week 3
     expected_answer_type: narrative
   # ---------- F&B (nhẹ, phục vụ Customer agent tuần 2) ----------
   - id: FNB-01
     sector: FNB
     question: "Doanh thu dịch vụ ăn uống cả nước 11 tháng năm 2026 và tăng trưởng so với cùng kỳ?"
-    datasets: [VN_SOCIO_MONTHLY]
+    datasets: [VN_NSO_SOCIOECON_MONTHLY]
     expected_answer_type: number
   - id: FNB-02
     sector: FNB
@@ -118,12 +120,12 @@ questions:
   - id: X-01
     sector: [EXPORT, MARITIME]
     question: "Xuất khẩu tăng thì sản lượng container qua cảng có tăng tương ứng không trong 2023-2025?"
-    datasets: [CUSTOMS_CT, WB_PORT_TEU]
+    datasets: [VN_CUSTOMS_TRADE_MONTHLY, WB_PORT_TEU]
     expected_answer_type: narrative
   - id: X-02
     sector: [EXPORT, ECOMMERCE]
     question: "Doanh nghiệp cà phê nên ưu tiên xuất khẩu hay bán nội địa qua TMĐT, dựa trên số liệu tăng trưởng gần nhất?"
-    datasets: [UNCT_EXPORT, CUSTOMS_CT, METRIC_PUBLIC]
+    datasets: [UNCOMTRADE_PARTNER_MIRROR, UNCOMTRADE_VN_REPORTED, VN_CUSTOMS_TRADE_MONTHLY, METRIC_PUBLIC]
     expected_answer_type: narrative
     tests: [phân biệt FACT và ANALYSIS]
   - id: X-03

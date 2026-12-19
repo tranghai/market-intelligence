@@ -11,10 +11,10 @@ INSERT INTO _r SELECT 1, 'objects from 0001 to 0004 exist',
   to_regclass('research.claims') IS NOT NULL AND to_regclass('ref.facilities') IS NOT NULL
   AND to_regclass('catalog.dataset_rights') IS NOT NULL AND to_regclass('catalog.v_registry_gaps') IS NOT NULL;
 
--- 2. Week 1 registry: 7 datasets, all pending, all with a rights row
+-- 2. Week 1 registry: 8 datasets (7 + TRADE_NEWS from 0006), all pending, all with a rights row
 INSERT INTO _r SELECT 2, 'week 1 datasets registered, pending review, rights proposed',
   (SELECT count(*) FROM catalog.source_datasets d JOIN catalog.dataset_rights r USING (dataset_id)
-    WHERE d.license_status = 'PENDING_REVIEW') = 7;
+    WHERE d.license_status = 'PENDING_REVIEW') = 8;
 
 -- 3. Nothing may be fetched before approval
 INSERT INTO _r SELECT 3, 'no dataset can be fetched before approval',
