@@ -51,5 +51,8 @@ jobs:
           PGDATABASE: mi_ci
         run: python scripts/registry_diff.py registry/w1_export.yaml
 
+      - name: Export baseline loader works
+        run: bash db/loaders/vn_export_baseline/test/test_loader.sh mi_ci
+
       - name: Python files compile
         run: python -m compileall -q src scripts infra

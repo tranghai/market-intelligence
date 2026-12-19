@@ -1,0 +1,9 @@
+year,layer,source_key,partner_iso3,partner_vi,product_code,product_label,value_usd,net_weight_kg,valuation,status,source,source_url,retrieved,note
+2023,VN_CUSTOMS,CUS23,USA,Hoa Kỳ,G_CAFE,Nhóm Hải quan: Cà phê,1000000,,FOB,so_bo,TEST FIXTURE,,,synthetic value
+2025,VN_CUSTOMS,CUS25,USA,Hoa Kỳ,TOTAL,Tổng tất cả hàng hóa,2000000,,FOB,chinh_thuc,TEST FIXTURE,,,synthetic value
+2025,VN_CUSTOMS,CUSART25,WLD,Thế giới,TOTAL,Tổng tất cả hàng hóa,3000000,,FOB,so_bo,TEST FIXTURE,,,synthetic value
+2024,MOIT_REPORT,MOIT24,DEU,Đức,G_GO,Nhóm Hải quan: Gỗ và sản phẩm gỗ,4000000,,FOB,bao_cao,TEST FIXTURE,,,synthetic value
+2024,NSO,NSO24,KOR,Hàn Quốc,TOTAL,Tổng tất cả hàng hóa,5000000,,FOB,so_bo,TEST FIXTURE,,,synthetic value
+2023,COMTRADE_VN_REPORTED,CTVN,JPN,Nhật Bản,0901,HS 0901 Cà phê,6000000,2000000,FOB,reported_to_UN,TEST FIXTURE,,,synthetic value
+2025,COMTRADE_MIRROR,CTMIR,THA,Thái Lan,080132,HS 080132 Hạt điều đã bóc vỏ,7000000,,CIF,reported_to_UN,TEST FIXTURE,,,synthetic value
+2024,COMTRADE_MIRROR,CTMIR,HKG,Hồng Kông (TQ),TOTAL,Tổng tất cả hàng hóa,8000000,,CIF,reported_to_UN,TEST FIXTURE,,,synthetic value
