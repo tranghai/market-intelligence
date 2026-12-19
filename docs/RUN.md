@@ -262,6 +262,28 @@ datasets; that is expected and says nothing is wrong.
 domain in `catalog.access_policies.allow_domains` and its feed URL in the connector config,
 then approve the dataset.
 
+## Models for the agents and the judge
+
+Every setting is in `.env`; no code changes. NVIDIA NIM is the default.
+
+| To do this | Change in `.env` |
+| --- | --- |
+| Use Claude for every role | `MI_LLM_PROVIDER=anthropic` and fill `ANTHROPIC_API_KEY` (then `pip install anthropic`) |
+| Go back to NIM | `MI_LLM_PROVIDER=nim` |
+| Put only the judge on Claude | `MI_JUDGE_PROVIDER=anthropic` (same for `MI_AGENT_PROVIDER`, `MI_WORKER_PROVIDER`) |
+| Use another NIM model | edit `NIM_AGENT_MODEL`, `NIM_WORKER_MODEL` or `NIM_JUDGE_MODEL` |
+
+Then check that each role answers with your key:
+
+```powershell
+python scripts\llm_check.py
+```
+
+It prints each role's provider and model, then `OK` or `FAIL` with the error for each.
+NIM does not offer every catalog model to every key; if a model returns 404, pick another
+from build.nvidia.com and run the check again. Keep the judge model the same between eval
+runs, or the scores can't be compared.
+
 ## Before the first fetch
 
 All 8 week 1 datasets (7 + `TRADE_NEWS`) are `PENDING_REVIEW`, and `catalog.can_fetch()` is false for each.
