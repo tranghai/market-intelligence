@@ -290,6 +290,14 @@ psql -X -v ON_ERROR_STOP=1 -d mi -f seeds/load_reference_csv.sql
 
 Commune-level units (3,321 from 1 Jul 2025) are not loaded; add them only if a source reports below province level. Check the province files against the official text once in week 0; the build refuses to load anything other than 34 current and 63 old provinces.
 
+## Viet Nam export baseline (2022–2025)
+
+`vn_export_long.csv` (1,588 figures from Customs, MOIT, NSO and UN Comtrade) loads into
+`obs.trade_flows` with `db\load_vn_export_baseline.ps1 -Csv <path>` on Windows or
+`db/load_vn_export_baseline.sh <path>` elsewhere. It stops until the sources are approved unless
+you pass `-AllowPending` or `ALLOW_PENDING=1`. Details, mapping and an example query are in
+`db/loaders/vn_export_baseline/README.md`.
+
 ## CI
 
-`.github/workflows/db-checks.yml` builds the database on PostgreSQL 16.15 for every pull request and push to `main`, runs the 14 checks and the registry diff, and compiles the Python files. A red check means a migration, seed or registry entry broke something; fix it before merging.
+`.github/workflows/db-checks.yml` builds the database on PostgreSQL 16.15 for every pull request and push to `main`, runs the 14 checks, the registry diff and the export baseline loader test, and compiles the Python files. A red check means a migration, seed or registry entry broke something; fix it before merging.
