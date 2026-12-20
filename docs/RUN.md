@@ -280,8 +280,16 @@ python scripts\llm_check.py
 ```
 
 It prints each role's provider and model, then `OK` or `FAIL` with the error for each.
-NIM does not offer every catalog model to every key; if a model returns 404, pick another
-from build.nvidia.com and run the check again. Keep the judge model the same between eval
+NIM does not offer every catalog model to every key, and it retires models often (HTTP 410
+Gone). To see which models answer for your key right now:
+
+```powershell
+python scripts\llm_check.py --probe
+```
+
+It lists the models your key can see, sends each chat model one short question about 2 s apart,
+and prints the ones that answered, fastest first. Put the ones you choose in `NIM_AGENT_MODEL`,
+`NIM_WORKER_MODEL` and `NIM_JUDGE_MODEL`, then run `python scripts\llm_check.py` again. Keep the judge model the same between eval
 runs, or the scores can't be compared.
 
 ## Before the first fetch
