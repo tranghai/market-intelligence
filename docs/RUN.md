@@ -302,7 +302,36 @@ SELECT catalog.approve_dataset('WB_WDI_TRADE_VN', '<your app_users id>', 'APPROV
        '<terms page you read>', 'Read on <date>');
 ```
 
-## Where things are
+## Run the API connectors (World Bank, UN Comtrade)
+
+The runner fetches through the dataset's access policy, keeps each original file once in
+the `mi-raw` bucket and in `ingest.raw_assets`, loads `obs.*` with releases and revisions,
+runs the DQ rules from `catalog.dq_rules`, and records the run in `ingest.ingestion_runs`.
+A dataset that is not approved is refused before any request.
+
+Before the first run: create the `mi_ingest_login` login (Logins, above), and set
+`MI_INGEST_DSN`, `COMTRADE_API_KEY` and the MinIO lines in `.env`. Without a Comtrade key
+the connector uses the public preview, which stops at 500 rows per call.
+
+```powershell
+python -m pip install -e .
+python -m mi.ingest.run --dataset WB_WDI_TRADE_VN --dataset UNCOMTRADE_PARTNER_MIRROR --dataset UNCOMTRADE_VN_REPORTED
+psql -X -d mi -c "SELECT d.dataset_code, r.state, r.records_fetched, r.records_loaded, r.records_quarantined, r.error_code FROM ingest.ingestion_runs r JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) ORDER BY r.started_at DESC LIMIT 5;"
+```
+
+Each dataset prints one line: the run state, how many files were fetched and how many rows
+were new, revised, unchanged or skipped. A run ends as:
+
+- `SUCCEEDED`: everything loaded and every DQ rule passed.
+- `PARTIAL_SUCCESS`: loaded, but some rows had codes that are not in `ref.*` (a country or
+  HS code); they are listed in `ingest.quarantine_records`.
+- `QUARANTINED`: a DQ rule with severity `fail` failed, so nothing from this run was kept;
+  see `ingest.dq_results` for the rule and examples.
+- `FAILED`: not approved, blocked by the access policy, or an HTTP error; see `error_code`.
+
+Running it again is safe: unchanged files and values add nothing, and a changed value
+becomes revision 1 with the old row kept.
+
 
 | Path | Purpose |
 | --- | --- |

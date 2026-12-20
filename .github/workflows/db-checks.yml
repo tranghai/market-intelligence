@@ -57,5 +57,7 @@ jobs:
       - name: Python files compile
         run: python -m compileall -q src scripts infra
 
-      - name: Model settings tests
+      - name: Python tests (model settings, ingestion runner on the built database)
+        env:
+          PGDATABASE: mi_ci
         run: python -m unittest discover -s tests -v
