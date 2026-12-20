@@ -85,6 +85,7 @@ def run_checks(conn: Any, dataset_id: UUID, run_id: UUID, kind: str, result: Loa
             add(code, sev, len(hits), written, {"calls_cut_off": hits[:5]})
         elif code == "partner_code_known":
             miss = [s for s in result.skipped if s["reason"] in ("unknown_reporter", "unknown_partner")]
+            miss += [s for s in skipped_by_connector if s.get("reason") == "missing_iso"]
             add(code, sev, len(miss), written + len(miss), {"examples": miss[:5]})
         elif code == "single_country":
             geo = params.get("geo", "VNM")
