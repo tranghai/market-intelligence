@@ -12,7 +12,7 @@ its path to the loader.
 Windows (PowerShell, from the repo root):
 
 ```
-powershell -ExecutionPolicy Bypass -File .\db\load_vn_export_baseline.ps1 -Csv C:\path\to\vn_export_long.csv -Db mi
+powershell -ExecutionPolicy Bypass -File .\db\load_vn_export_baseline.ps1 -Csv D:\SourceCode\market-intelligence\db\data\vn_export_long.csv -Db mi -AllowPending
 ```
 
 Linux or macOS:

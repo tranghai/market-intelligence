@@ -12,13 +12,16 @@
   Runs loaders\vn_export_baseline\prepare.sql, then load_1_stage.sql, the CSV rows and
   load_2_apply.sql in one psql session and one transaction.
 #>
+# No [Parameter()] or [CmdletBinding()] here: either one adds -Debug, whose alias
+# "db" clashes with -Db and stops the script before it runs.
 param(
-  [Parameter(Mandatory = $true)][string]$Csv,
+  [string]$Csv,
   [string]$Db = "mi",
   [switch]$AllowPending
 )
 
 $ErrorActionPreference = "Stop"
+if (-not $Csv) { throw "Missing -Csv <path to vn_export_long.csv>" }
 $env:PGCLIENTENCODING = "UTF8"
 
 if (-not (Get-Command psql -ErrorAction SilentlyContinue)) {
