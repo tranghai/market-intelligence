@@ -1,1 +1,34 @@
 system_code,code,name_en,name_vi,level,parent_code
+HS2022,TOTAL,All commodities,Tất cả hàng hóa,0,
+HS2022,03,"Fish and crustaceans, molluscs and other aquatic invertebrates","Cá và động vật giáp xác, động vật thân mềm và động vật thủy sinh không xương sống khác",1,
+HS2022,07,Edible vegetables and certain roots and tubers,Rau và một số loại củ thân củ rễ ăn được,1,
+HS2022,08,Edible fruit and nuts; peel of citrus fruit or melons,Quả và quả hạch ăn được; vỏ quả thuộc họ cam quýt hoặc các loại dưa,1,
+HS2022,09,"Coffee, tea, maté and spices","Cà phê, chè, chè Paragoay và các loại gia vị",1,
+HS2022,10,Cereals,Ngũ cốc,1,
+HS2022,16,"Preparations of meat, of fish, crustaceans, molluscs or other aquatic invertebrates","Các chế phẩm từ thịt, cá, động vật giáp xác, động vật thân mềm hoặc động vật thủy sinh không xương sống khác",1,
+HS2022,21,Miscellaneous edible preparations,Các chế phẩm ăn được khác,1,
+HS2022,44,Wood and articles of wood; wood charcoal,Gỗ và các mặt hàng bằng gỗ; than từ gỗ,1,
+HS2022,61,"Articles of apparel and clothing accessories, knitted or crocheted","Quần áo và hàng may mặc phụ trợ, dệt kim hoặc móc",1,
+HS2022,62,"Articles of apparel and clothing accessories, not knitted or crocheted","Quần áo và hàng may mặc phụ trợ, không dệt kim hoặc móc",1,
+HS2022,64,Footwear and parts of such articles,Giày dép và các bộ phận của chúng,1,
+HS2022,84,"Nuclear reactors, boilers, machinery and mechanical appliances; parts thereof","Lò phản ứng hạt nhân, nồi hơi, máy và thiết bị cơ khí; các bộ phận của chúng",1,
+HS2022,85,Electrical machinery and equipment and parts thereof,Máy điện và thiết bị điện và các bộ phận của chúng,1,
+HS2022,94,"Furniture; bedding, mattresses, cushions; lamps; prefabricated buildings","Đồ nội thất; bộ đồ giường, đệm; đèn; nhà lắp ghép",1,
+HS2022,0304,Fish fillets and other fish meat,Phi-lê cá và các loại thịt cá khác,2,03
+HS2022,0306,Crustaceans,Động vật giáp xác,2,03
+HS2022,0801,"Coconuts, Brazil nuts and cashew nuts","Dừa, quả hạch Brazil và hạt điều",2,08
+HS2022,080131,"Cashew nuts, in shell",Hạt điều chưa bóc vỏ,3,0801
+HS2022,080132,"Cashew nuts, shelled",Hạt điều đã bóc vỏ,3,0801
+HS2022,0901,Coffee,"Cà phê, rang hoặc chưa rang",2,09
+HS2022,0904,Pepper of the genus Piper; dried or crushed capsicum or pimenta,"Hạt tiêu thuộc chi Piper; quả ớt chi Capsicum hoặc Pimenta, khô hoặc xay",2,09
+HS2022,1006,Rice,Lúa gạo,2,10
+HS2022,1604,Prepared or preserved fish; caviar,Cá đã được chế biến hay bảo quản; trứng cá muối,2,16
+HS2022,1605,"Crustaceans, molluscs and other aquatic invertebrates, prepared or preserved","Động vật giáp xác, động vật thân mềm và động vật thủy sinh không xương sống khác, đã được chế biến hoặc bảo quản",2,16
+HS2022,2101,"Extracts, essences and concentrates of coffee, tea or maté","Chất chiết xuất, tinh chất và chất cô đặc từ cà phê, chè",2,21
+HS2022,6109,"T-shirts, singlets and other vests, knitted or crocheted","Áo phông, áo ba lỗ và các loại áo lót khác, dệt kim hoặc móc",2,61
+HS2022,6203,"Men's or boys' suits, jackets, trousers and shorts, not knitted","Bộ com-lê, áo jacket, quần dài và quần soóc nam, không dệt kim",2,62
+HS2022,8471,Automatic data processing machines (computers),Máy xử lý dữ liệu tự động (máy tính),2,84
+HS2022,8473,Parts and accessories of computers and office machines,Bộ phận và phụ kiện của máy tính và máy văn phòng,2,84
+HS2022,8517,"Telephone sets, including smartphones; other apparatus for transmission of voice or data","Bộ điện thoại, kể cả điện thoại thông minh; thiết bị truyền hoặc nhận tiếng, dữ liệu",2,85
+HS2022,8542,Electronic integrated circuits,Mạch điện tử tích hợp,2,85
+HS2022,9403,Other furniture and parts thereof,Đồ nội thất khác và các bộ phận của chúng,2,94

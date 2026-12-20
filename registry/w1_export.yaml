@@ -1,7 +1,8 @@
-# Week 1 (export) source registry. Draft by Claude, 2026-12-17.
+# Week 1 (export) source registry. Draft by Claude, 2026-12-17; updated 2026-12-19 for migration 0006.
 #
 # One entry per dataset. This file is the reviewed record of what we intend to
-# collect; changes go through a pull request. It mirrors seed_w1_export_catalog.sql,
+# collect; changes go through a pull request. It mirrors seed_w1_export_catalog.sql
+# plus migration 0006_w1_registry_fixes.sql,
 # and scripts/registry_diff.py reports any difference with the catalog tables.
 #
 # Approval is NOT set here. Every dataset stays PENDING_REVIEW until a person
@@ -29,6 +30,10 @@ sources:
     name: National legal document database
     publisher: Bo Tu phap              # VERIFY
     homepage_url: https://vbpl.vn
+  - source_code: VN_TRADE_PRESS
+    name: Vietnamese trade and business press
+    publisher: Several publishers      # feeds chosen in week 0, after reading each site's terms
+    homepage_url: null
 
 datasets:
   - dataset_code: VN_CUSTOMS_TRADE_MONTHLY
@@ -39,8 +44,8 @@ datasets:
     schedule_cron: "0 7 * * *"
     license: null                      # read the site terms in week 0
     content_retention: full_text
-    release_lag_days: 15               # VERIFY: the by-country table (020.T) was seen about 5 months late
-    freshness_sla_days: 45
+    release_lag_days: 150              # 020.T for 12/2025 was printed 18/05/2026, about 140 days after year end
+    freshness_sla_days: 180
     policy: {allow_domains: [www.customs.gov.vn, customs.gov.vn], min_interval_s: 10, daily_quota: 200}
     rights: {may_embed: true, excerpt_max_chars: 300, cite_only: false}
     connector: mi.connectors.customs:CustomsWorkbookConnector
@@ -76,13 +81,13 @@ datasets:
   - dataset_code: UNCOMTRADE_VN_REPORTED
     source_code: UNCOMTRADE
     access_method: api
-    endpoint: https://comtradeapi.un.org/public/v1/preview/C/M/HS   # with a free key, the Basic plan allows more per call
-    frequency: monthly
-    schedule_cron: "0 9 * * 1"
+    endpoint: https://comtradeapi.un.org/public/v1/preview/C/A/HS   # with a free key, the Basic plan allows more per call
+    frequency: annual                  # history 2022-2023 and cross-checks; Comtrade had no Viet Nam 2024 data in 10/2026
+    schedule_cron: "0 9 1 * *"
     license: null
     content_retention: full_text
-    release_lag_days: 60
-    freshness_sla_days: 120
+    release_lag_days: 480              # 2023 annual set came out 15/04/2025
+    freshness_sla_days: 730
     policy: {allow_domains: [comtradeapi.un.org], min_interval_s: 2, daily_quota: 400}
     rights: {may_embed: false, excerpt_max_chars: 300, cite_only: false}
     connector: mi.connectors.comtrade:PreviewConnector
@@ -90,13 +95,13 @@ datasets:
   - dataset_code: UNCOMTRADE_PARTNER_MIRROR
     source_code: UNCOMTRADE
     access_method: api
-    endpoint: https://comtradeapi.un.org/public/v1/preview/C/M/HS
-    frequency: monthly
+    endpoint: https://comtradeapi.un.org/public/v1/preview/C/A/HS
+    frequency: annual                  # 10 partners: 842 156 392 410 528 276 380 724 56 826
     schedule_cron: "0 9 * * 1"
     license: null
     content_retention: full_text
-    release_lag_days: 90
-    freshness_sla_days: 150
+    release_lag_days: 150              # 2025 annual sets came out 28/04/2026 (USA) to 22/09/2026 (China)
+    freshness_sla_days: 300
     policy: {allow_domains: [comtradeapi.un.org], min_interval_s: 2, daily_quota: 400}
     rights: {may_embed: false, excerpt_max_chars: 300, cite_only: false}
     connector: mi.connectors.comtrade:PreviewConnector
@@ -121,5 +126,19 @@ datasets:
     frequency: irregular
     license: null
     content_retention: full_text
-    freshness_sla_days: 120
+    freshness_sla_days: 120            # MVP scope: FTAs (EVFTA, CPTPP, RCEP, UKVFTA...) and rules of origin only
     rights: {may_embed: true, excerpt_max_chars: 1000, cite_only: false}
+
+  - dataset_code: TRADE_NEWS
+    source_code: VN_TRADE_PRESS
+    access_method: rss
+    endpoint: null                     # one feed per site, listed in the connector config after review
+    frequency: daily
+    schedule_cron: "0 */6 * * *"
+    license: null                      # read each site's terms before its feed is added
+    content_retention: excerpt_only
+    release_lag_days: 0
+    freshness_sla_days: 7
+    policy: {allow_domains: [], min_interval_s: 30, daily_quota: 100}
+    rights: {may_embed: true, excerpt_max_chars: 300, cite_only: false}
+    connector: mi.connectors.rss:FeedConnector

@@ -109,8 +109,9 @@ Then run each file, in this order, with
 | 6 | `migrations/0004_registry_checks.sql` | registry gaps, `can_fetch`, `approve_dataset` |
 | 7 | `seeds/seed_w1_export_catalog.sql` | the 7 week 1 export datasets, all pending review |
 | 8 | `migrations/0005_coverage_gaps.sql` | FX, metric definitions, estimates, company relationships, reviews, personal data register, eval |
-| 9 | `seeds/load_reference_csv.sql` | 34 + 63 provinces and the crosswalk from `reference/*.csv` |
-| 10 | `roles_and_grants.sql` | the four group roles and their rights; must run last |
+| 9 | `migrations/0006_w1_registry_fixes.sql` | week 1 release lags, 10 mirror partners, `TRADE_NEWS`, legal set narrowed to FTAs |
+| 10 | `seeds/load_reference_csv.sql` | 34 + 63 provinces, the crosswalk, and the pilot HS codes from `reference/*.csv` |
+| 11 | `roles_and_grants.sql` | the four group roles and their rights; must run last |
 
 The order matters: each file uses tables from the ones before it, and the grants must
 come after every table exists. Every file must finish with no `ERROR`; if one fails, drop
@@ -238,9 +239,54 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
+## Update a database you already built (migration 0006)
+
+A database built before 0006 needs two files, from the `db` folder. Both are safe to run
+again and leave your loaded data as it is:
+
+```powershell
+cd db
+$env:PGCLIENTENCODING = "UTF8"
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0006_w1_registry_fixes.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
+```
+
+The first prints the five changed datasets with their new lags; the second adds the
+pilot HS codes. 0006 adds rows only, no tables, so the grants need no rerun.
+
+`checks/check_db.sql` is written for a fresh build. On a database where you already ran
+the export loader, check 2 stops with an error because the loader registered three more
+datasets; that is expected and says nothing is wrong.
+
+`TRADE_NEWS` has no feeds yet. Add a feed only after reading that site's terms: put its
+domain in `catalog.access_policies.allow_domains` and its feed URL in the connector config,
+then approve the dataset.
+
+## Models for the agents and the judge
+
+Every setting is in `.env`; no code changes. NVIDIA NIM is the default.
+
+| To do this | Change in `.env` |
+| --- | --- |
+| Use Claude for every role | `MI_LLM_PROVIDER=anthropic` and fill `ANTHROPIC_API_KEY` (then `pip install anthropic`) |
+| Go back to NIM | `MI_LLM_PROVIDER=nim` |
+| Put only the judge on Claude | `MI_JUDGE_PROVIDER=anthropic` (same for `MI_AGENT_PROVIDER`, `MI_WORKER_PROVIDER`) |
+| Use another NIM model | edit `NIM_AGENT_MODEL`, `NIM_WORKER_MODEL` or `NIM_JUDGE_MODEL` |
+
+Then check that each role answers with your key:
+
+```powershell
+python scripts\llm_check.py
+```
+
+It prints each role's provider and model, then `OK` or `FAIL` with the error for each.
+NIM does not offer every catalog model to every key; if a model returns 404, pick another
+from build.nvidia.com and run the check again. Keep the judge model the same between eval
+runs, or the scores can't be compared.
+
 ## Before the first fetch
 
-All 7 week 1 datasets are `PENDING_REVIEW`, and `catalog.can_fetch()` is false for each.
+All 8 week 1 datasets (7 + `TRADE_NEWS`) are `PENDING_REVIEW`, and `catalog.can_fetch()` is false for each.
 For each dataset, read the source's terms, then as the reviewer:
 
 ```sql

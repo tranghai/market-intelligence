@@ -8,7 +8,7 @@
 --   vn_provinces_2008.csv          63 provinces, 1 Aug 2008 to 30 Jun 2025
 --   vn_province_crosswalk_2025.csv old code -> new code (NQ 202/2025/QH15).
 --                                  Provinces merged whole, so each weight is 1.
---   hs_codes.csv                   HS codes (header only until filled from the official list)
+--   hs_codes.csv                   HS2022 chapters and headings for the pilot sectors (not the full list)
 --   vsic_2025.csv                  VSIC 2025 codes (header only until filled from QĐ 36/2025/QĐ-TTg)
 -- =====================================================================
 \set ON_ERROR_STOP 1
