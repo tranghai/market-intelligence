@@ -416,7 +416,7 @@ class RunnerTest(unittest.TestCase):
                                      AND NOT t.is_preliminary"""), 0)
         self.assertEqual(self.q("""SELECT count(*) FROM evidence.evidence_items e JOIN catalog.source_datasets d
                                    USING (dataset_id) WHERE d.dataset_code = 'VN_NSO_SOCIOECON_MONTHLY'
-                                     AND e.kind = 'trade_flow' AND e.quote_excerpt LIKE '%tỷ USD%'"""), 20)
+                                     AND e.kind = 'trade_flow' AND e.quote_excerpt LIKE %s""", "%tỷ USD%"), 20)
         self.assertEqual(self.q("""SELECT count(*) FROM obs.dataset_releases r JOIN catalog.source_datasets d
                                    USING (dataset_id) WHERE d.dataset_code = 'VN_NSO_SOCIOECON_MONTHLY'
                                      AND r.release_date = '2026-12-03' AND r.reference_period = '2026-11'"""), 1)
