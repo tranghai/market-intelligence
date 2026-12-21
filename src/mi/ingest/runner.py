@@ -6,7 +6,8 @@
   4. Fetch through PoliteFetcher; keep each file in the raw bucket and in ingest.raw_assets
      (same content twice is stored once), and log ingest.raw_fetch_events.
   5. Parse and load into obs.* in one transaction, run the DQ rules, and roll back if a
-     'fail' rule fails (run state QUARANTINED). Rows the loader could not map go to
+     'fail' rule fails (run state QUARANTINED, DQ_FAIL). A run that skipped rows and kept
+     none is QUARANTINED too (NOTHING_LOADED), never PARTIAL_SUCCESS. Skipped rows go to
      ingest.quarantine_records.
   6. Save the cursor in ingest.run_checkpoints and finish the run.
 """
@@ -176,7 +177,9 @@ def run_dataset(conn: Any, dataset_code: str, store: ObjectStore, transport: Tra
         for kind, res in (("indicator", res_i), ("trade", res_t)):
             if kind == "indicator" and not ind_items:
                 continue
-            if kind == "trade" and not trade_items:
+            # A trade connector whose rows were all skipped still gets its checks run, so a
+            # rule such as partner_code_known can fail the run.
+            if kind == "trade" and not trade_items and (ind_items or not connector_skips):
                 continue
             c, u = dq.run_checks(conn, dataset_id, run_id, kind, res, connector_skips)
             checks += c
@@ -192,7 +195,9 @@ def run_dataset(conn: Any, dataset_code: str, store: ObjectStore, transport: Tra
     summary.checks = [c.__dict__ for c in checks]
     summary.checks_not_implemented = unknown
     failed = [c for c in checks if c.outcome == "fail"]
-    if failed:
+    written = summary.rows_new + summary.rows_revised + summary.rows_unchanged
+    nothing_loaded = not failed and written == 0 and summary.rows_skipped > 0
+    if failed or nothing_loaded:
         conn.rollback()
         summary.rows_new = summary.rows_revised = 0
         state = "QUARANTINED"
@@ -219,6 +224,8 @@ def run_dataset(conn: Any, dataset_code: str, store: ObjectStore, transport: Tra
     if failed:
         detail = "; ".join(f"{c.check_code} failed on {c.rows_failed} rows" for c in failed)
         return finish(state, "DQ_FAIL", detail)
+    if nothing_loaded:
+        return finish(state, "NOTHING_LOADED", f"all {summary.rows_skipped} rows were skipped; see quarantine_records")
     return _done(conn, run_id, summary, state)
 
 

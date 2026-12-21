@@ -31,6 +31,8 @@ class FakeApis:
         self.wb = {"TX.VAL.MRCH.CD.WT": {"2023": 354e9, "2024": 405e9, "2022": None},
                    "TM.VAL.MRCH.CD.WT": {"2023": 326e9, "2024": 380e9}}
         self.wb_country = "VNM"
+        self.comtrade_iso_off = False
+        self.comtrade_only_unknown = False
         self.calls: list[tuple[str, dict]] = []
 
     def __call__(self, url, headers, timeout):
@@ -57,6 +59,14 @@ class FakeApis:
                                  "customsCode": "C00", "motCode": 0, "partner2Code": 0})
             # A breakdown row that must be ignored (not the C00 total).
             data.append({**data[0], "customsCode": "C01", "primaryValue": 1.0})
+            if q.get("includeDesc") != "true":   # like the real API: no ISO codes without descriptions
+                for d in data:
+                    d["reporterISO"] = d["partnerISO"] = None
+            if self.comtrade_iso_off:            # ISO fields missing anyway: the connector maps M49 codes
+                for d in data:
+                    d["reporterISO"] = d["partnerISO"] = None
+            if self.comtrade_only_unknown:
+                data = [d for d in data if d["reporterCode"] == 999]
             return Response(url, 200, json.dumps({"elements": len(data), "count": len(data), "data": data}).encode(), {})
         raise FetchFailed(url, 404, "unexpected url in test")
 
@@ -89,6 +99,36 @@ class PoliteFetcherTest(unittest.TestCase):
         f = PoliteFetcher(self.policy(), transport=flaky, sleep=lambda s: None)
         self.assertEqual(f.get("https://api.worldbank.org/v2/x").status, 200)
         self.assertEqual(len(calls), 2)
+
+
+class ComtradeParseTest(unittest.TestCase):
+    def parse(self, rows):
+        from datetime import date, datetime, timezone
+        from mi.connectors.comtrade import PreviewConnector
+        from mi.connectors.contract import RawRecord, Release
+        rec = RawRecord(source_url="https://comtradeapi.un.org/x", fetched_at=datetime.now(timezone.utc),
+                        content_type="application/json", payload=json.dumps({"data": rows}).encode(),
+                        file_name="x.json", http_status=200, release=Release(date.today(), "2023"),
+                        meta={"period": 2023, "preview": True, "max_records": 500})
+        return PreviewConnector().parse(rec)
+
+    def row(self, **kw):
+        base = {"reporterCode": 704, "reporterISO": None, "partnerCode": 699, "partnerISO": None,
+                "flowCode": "X", "cmdCode": "0901", "period": "2023", "primaryValue": 10.0,
+                "customsCode": "C00", "motCode": 0, "partner2Code": 0}
+        return {**base, **kw}
+
+    def test_numeric_codes_map_to_iso(self):
+        b = self.parse([self.row(), self.row(partnerCode=0), self.row(partnerCode=490),
+                        self.row(partnerISO="S19", partnerCode=490), self.row(partnerCode=999)])
+        self.assertEqual([t.partner for t in b.trades],
+                         [("ISO3166", "IND"), ("MI_AGG", "WLD"), ("ISO3166", "TWN"), ("ISO3166", "TWN")])
+        self.assertEqual({t.reporter for t in b.trades}, {("ISO3166", "VNM")})
+        self.assertEqual([x["reason"] for x in b.skipped], ["missing_iso"])
+
+    def test_iso_field_wins(self):
+        b = self.parse([self.row(reporterISO="VNM", partnerISO="USA", partnerCode=842)])
+        self.assertEqual(b.trades[0].partner, ("ISO3166", "USA"))
 
 
 @unittest.skipUnless(DB_READY, "needs psycopg and PGDATABASE (a built database)")
@@ -217,6 +257,44 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(s.rows_new + s.rows_revised + s.rows_unchanged, 2 * len(cfg["cmdCode"]) * years)
         # Preview fallback: without a key the public preview is used.
         self.assertTrue(any("/public/v1/preview/C/A/HS" in u for u, _ in self.apis.calls))
+        self.assertTrue(all("includeDesc=true" in u for u, _ in self.apis.calls if "comtradeapi" in u))
+
+    def test_8_comtrade_maps_numeric_codes(self):
+        """No ISO fields at all: reporters 842 and 276 are mapped from their numeric codes."""
+        self.apis.comtrade_iso_off = True
+        try:
+            s = self.go("UNCOMTRADE_PARTNER_MIRROR")
+        finally:
+            self.apis.comtrade_iso_off = False
+        self.assertEqual(s.state, "QUARANTINED", s)  # 999 still has no code: partner_code_known fails
+        reasons = [r for (r,) in self.admin.execute(
+            "SELECT reason_code FROM ingest.quarantine_records WHERE run_id = %s", (s.run_id,)).fetchall()]
+        self.admin.commit()
+        from datetime import date
+        cfg = self.q("""SELECT config FROM catalog.connector_configs c JOIN catalog.source_datasets d USING (dataset_id)
+                        WHERE d.dataset_code = 'UNCOMTRADE_PARTNER_MIRROR'""")
+        # Only reporter 999's rows are skipped; USA and Germany were mapped.
+        self.assertEqual(len(reasons), len(cfg["cmdCode"]) * (date.today().year - 2022))
+        self.assertEqual(set(reasons), {"missing_iso"})
+
+    def test_9_nothing_loaded_is_quarantined(self):
+        """Every row skipped and no rule to catch it: the run must not read as a partial success."""
+        self.approve("UNCOMTRADE_VN_REPORTED")
+        before = self.q("SELECT count(*) FROM obs.trade_flows")
+        self.apis.comtrade_only_unknown = True
+        try:
+            s = self.go("UNCOMTRADE_VN_REPORTED")
+        finally:
+            self.apis.comtrade_only_unknown = False
+        self.assertEqual(s.state, "QUARANTINED", s)
+        self.assertIn("NOTHING_LOADED", s.error)
+        self.assertEqual(self.q("SELECT count(*) FROM obs.trade_flows"), before)
+        self.assertEqual(self.q("SELECT error_code FROM ingest.ingestion_runs WHERE run_id = %s", s.run_id),
+                         "NOTHING_LOADED")
+        cfg = self.q("""SELECT config FROM catalog.connector_configs c JOIN catalog.source_datasets d USING (dataset_id)
+                        WHERE d.dataset_code = 'UNCOMTRADE_VN_REPORTED'""")
+        self.assertEqual(len(cfg["partnerCode"].split(",")), 20)
+        self.assertTrue(any("partnerCode=0%2C842" in u for u, _ in self.apis.calls))
 
 
 if __name__ == "__main__":
