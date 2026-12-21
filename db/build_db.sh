@@ -26,6 +26,7 @@ FILES=(
   migrations/0005_coverage_gaps.sql         # FX, metrics, estimates, relationships, reviews, PDP register, eval
   migrations/0006_w1_registry_fixes.sql     # week 1 lags, mirror partners, TRADE_NEWS, narrower legal set
   migrations/0007_comtrade_vn_partners.sql  # Comtrade VN-reported: tracked markets only
+  migrations/0008_nso_monthly_report.sql    # NSO monthly report: listing page
   seeds/load_reference_csv.sql              # 34 + 63 provinces, crosswalk, HS, VSIC 2025 from db/reference/*.csv
   roles_and_grants.sql                      # mi_app, mi_ingest, mi_reviewer, mi_readonly
 )

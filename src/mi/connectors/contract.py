@@ -107,7 +107,9 @@ class TradePoint:
     value_usd: Decimal | None
     reference_period: str
     net_weight_kg: Decimal | None = None
-    locator: dict[str, Any] = field(default_factory=dict)
+    locator: dict[str, Any] = field(default_factory=dict)   # a "quote" here becomes evidence
+    dimensions: dict[str, Any] = field(default_factory=dict)  # part of the grain, e.g. {"ytd_months": 11}
+    is_preliminary: bool = False
 
 
 @dataclass
