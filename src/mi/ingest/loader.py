@@ -75,7 +75,7 @@ WHERE f.cur_id IS NULL OR f.cur_value IS DISTINCT FROM f.value;
 _TRADE_SQL = """
 CREATE TEMP TABLE _tr ON COMMIT DROP AS
 SELECT DISTINCT ON (p.rep_sys, p.rep_code, p.par_sys, p.par_code, p.flow_code, p.cmd_sys, p.cmd_code,
-                    p.period_start, p.frequency)
+                    p.dims, p.period_start, p.frequency)
        p.*, rg.geo_id AS reporter_geo_id, pg.geo_id AS partner_geo_id, c.class_id
 FROM _tp p
 LEFT JOIN LATERAL (SELECT geo_id FROM ref.geographies WHERE code_system = p.rep_sys AND code = p.rep_code
@@ -84,7 +84,7 @@ LEFT JOIN LATERAL (SELECT geo_id FROM ref.geographies WHERE code_system = p.par_
                    ORDER BY valid_from DESC LIMIT 1) pg ON true
 LEFT JOIN ref.classification_codes c ON c.system_code = p.cmd_sys AND c.code = p.cmd_code
 ORDER BY p.rep_sys, p.rep_code, p.par_sys, p.par_code, p.flow_code, p.cmd_sys, p.cmd_code,
-         p.period_start, p.frequency, p.seq DESC;
+         p.dims, p.period_start, p.frequency, p.seq DESC;
 
 CREATE TEMP TABLE _tf ON COMMIT DROP AS
 SELECT r.*, cur.flow_id AS cur_id, cur.trade_value_usd AS cur_value, cur.revision_no AS cur_rev
@@ -93,7 +93,7 @@ LEFT JOIN LATERAL (
   SELECT t.flow_id, t.trade_value_usd, t.revision_no FROM obs.trade_flows t
   WHERE t.dataset_id = %(ds)s AND t.reporter_geo_id = r.reporter_geo_id AND t.partner_geo_id = r.partner_geo_id
     AND t.flow_code = r.flow_code AND t.class_id = r.class_id AND t.period_start = r.period_start
-    AND t.frequency = r.frequency AND t.dimensions = '{}'::jsonb AND t.is_latest
+    AND t.frequency = r.frequency AND t.dimensions = r.dims AND t.is_latest
   ORDER BY t.revision_no DESC LIMIT 1) cur ON true
 WHERE r.reporter_geo_id IS NOT NULL AND r.partner_geo_id IS NOT NULL AND r.class_id IS NOT NULL;
 
@@ -107,13 +107,28 @@ FROM _tf f WHERE t.flow_id = f.cur_id AND f.cur_value IS DISTINCT FROM f.value_u
 
 INSERT INTO obs.trade_flows
   (dataset_id, reporter_geo_id, partner_geo_id, flow_code, class_id, period_start, period_end, frequency,
-   trade_value_usd, net_weight_kg, release_id, revision_no, is_latest, raw_asset_id)
+   trade_value_usd, net_weight_kg, release_id, revision_no, is_latest, raw_asset_id, dimensions, is_preliminary)
 SELECT %(ds)s, f.reporter_geo_id, f.partner_geo_id, f.flow_code, f.class_id, f.period_start, f.period_end,
-       f.frequency, f.value_usd, f.net_weight_kg, rel.release_id, COALESCE(f.cur_rev + 1, 0), true, f.raw_asset_id
+       f.frequency, f.value_usd, f.net_weight_kg, rel.release_id, COALESCE(f.cur_rev + 1, 0), true, f.raw_asset_id,
+       f.dims, f.is_prelim
 FROM _tf f
 JOIN obs.dataset_releases rel
   ON rel.dataset_id = %(ds)s AND rel.release_date = f.release_date AND rel.reference_period = f.ref_period
 WHERE f.cur_id IS NULL OR f.cur_value IS DISTINCT FROM f.value_usd;
+
+-- The sentence or cell a value was read from, as evidence for citations (300 characters at most).
+INSERT INTO evidence.evidence_items
+  (kind, target_id, raw_asset_id, dataset_id, locator, quote_excerpt, source_url, retrieved_at, content_hash)
+SELECT 'trade_flow', t.flow_id, f.raw_asset_id, %(ds)s, f.locator, left(f.quote, 300), a.source_url, a.fetched_at,
+       encode(sha256(convert_to(f.quote, 'UTF8')), 'hex')
+FROM _tf f
+JOIN obs.trade_flows t
+  ON t.dataset_id = %(ds)s AND t.reporter_geo_id = f.reporter_geo_id AND t.partner_geo_id = f.partner_geo_id
+ AND t.flow_code = f.flow_code AND t.class_id = f.class_id AND t.period_start = f.period_start
+ AND t.frequency = f.frequency AND t.dimensions = f.dims AND t.is_latest
+JOIN ingest.raw_assets a ON a.raw_asset_id = f.raw_asset_id
+WHERE (f.cur_id IS NULL OR f.cur_value IS DISTINCT FROM f.value_usd) AND f.quote IS NOT NULL
+ON CONFLICT (kind, target_id, content_hash) DO NOTHING;
 """
 
 
@@ -164,12 +179,15 @@ def load_trades(conn: Any, dataset_id: UUID, run_id: UUID,
         cur.execute("""CREATE TEMP TABLE _tp (seq int, rep_sys text, rep_code text, par_sys text, par_code text,
                        flow_code text, cmd_sys text, cmd_code text, period_start date, period_end date,
                        frequency text, value_usd numeric, net_weight_kg numeric, ref_period text,
-                       raw_asset_id uuid, release_date date) ON COMMIT DROP""")
+                       raw_asset_id uuid, release_date date, dims jsonb, is_prelim boolean, quote text,
+                       locator jsonb) ON COMMIT DROP""")
         with cur.copy("COPY _tp FROM STDIN") as cp:
             for seq, (p, asset, rel_date) in enumerate(items):
                 cp.write_row((seq, p.reporter[0], p.reporter[1], p.partner[0], p.partner[1], p.flow_code,
                               p.commodity[0], p.commodity[1], p.period_start, p.period_end, p.frequency,
-                              p.value_usd, p.net_weight_kg, p.reference_period, asset, rel_date))
+                              p.value_usd, p.net_weight_kg, p.reference_period, asset, rel_date,
+                              json.dumps(p.dimensions, sort_keys=True), p.is_preliminary,
+                              p.locator.get("quote"), json.dumps(p.locator, default=str)))
         _run_script(cur, _TRADE_SQL, {"ds": dataset_id, "run": run_id})
         cur.execute("""SELECT rep_code, par_code, cmd_code, period_start::text,
                               reporter_geo_id IS NULL, partner_geo_id IS NULL, class_id IS NULL

@@ -24,6 +24,41 @@ from mi.ingest.storage import LocalStore  # noqa: E402
 DB_READY = psycopg is not None and bool(os.environ.get("PGDATABASE"))
 
 
+def nso_page(month_word: str, n: int, year: int, x_month: str, x_ytd: str, published: str) -> str:
+    """A made-up NSO report page with the same sentence shapes as the real one (numbers invented)."""
+    return f"""<html><head><title>Báo cáo tình hình kinh tế – xã hội tháng {month_word} và {n} tháng năm {year}
+– General Statistics Office of Vietnam</title></head><body><article>
+<h1>Báo cáo tình hình kinh tế – xã hội tháng {month_word} và {n} tháng năm {year}</h1>
+<p>a) Sản xuất công nghiệp</p><p>Chỉ số sản xuất tăng 5,0%.</p>
+<p>b) Xuất, nhập khẩu hàng hóa <sup>[2]</sup></p>
+<p>Tổng kim ngạch xuất, nhập khẩu hàng hóa tháng {month_word} đạt 90,00 tỷ USD. Tính chung {n} tháng năm {year},
+tổng kim ngạch xuất, nhập khẩu hàng hóa đạt 1.000,00 tỷ USD.</p>
+<p><strong>Kim ngạch xuất khẩu hàng hóa</strong>
+tháng {month_word} ước đạt {x_month} tỷ USD, tăng 1,0% so với tháng trước. Tính chung {n} tháng năm {year},
+kim ngạch xuất khẩu hàng hóa đạt {x_ytd} tỷ USD, tăng 10,0% so với cùng kỳ năm trước. Trong đó, khu vực kinh tế
+trong nước đạt 100,00 tỷ USD, tăng 5,0%; khu vực có vốn đầu tư nước ngoài (kể cả dầu thô) đạt 400,50 tỷ USD.</p>
+<p><strong>Kim ngạch nhập khẩu hàng hóa</strong>
+tháng {month_word} đạt 44,00 tỷ USD. Tính chung {n} tháng năm {year}, kim ngạch nhập khẩu hàng hóa đạt
+480,25 tỷ USD, trong đó khu vực kinh tế trong nước đạt 130,00 tỷ USD; khu vực có vốn đầu tư nước ngoài đạt
+350,25 tỷ USD.</p>
+<p>Về thị trường xuất, nhập khẩu hàng hóa {n} tháng năm {year}, Hoa Kỳ là thị trường xuất khẩu lớn nhất
+của Việt Nam với kim ngạch đạt 150,00 tỷ USD. Trung Quốc là thị trường nhập khẩu lớn nhất của Việt Nam
+với kim ngạch đạt 200,00 tỷ USD. Xứ Sở là thị trường nhập khẩu lớn nhất thứ hai đạt 1,00 tỷ USD.</p>
+<p>c) Chỉ số giá tiêu dùng</p><p>CPI tăng 0,1%.</p>
+</article><div class="date-of-issue">Ngày đăng: <span>{published}</span></div></body></html>"""
+
+
+NSO_LISTING = """<html><body>
+<a href="https://www.nso.gov.vn/bai-top/2026/12/report-11/">Báo cáo tình hình kinh tế – xã hội tháng Mười Một
+và 11 tháng năm 2026</a>
+<a href="https://www.nso.gov.vn/bai-top/2026/11/report-10/">Báo cáo tình hình kinh tế – xã hội tháng Mười
+và 10 tháng năm 2026</a>
+<a href="https://www.nso.gov.vn/tin-tuc-thong-ke/2026/10/report-9/">Báo cáo tình hình kinh tế – xã hội quý III
+và 9 tháng năm 2026</a>
+<a href="https://www.nso.gov.vn/other/">Một số nét chính</a>
+</body></html>"""
+
+
 class FakeApis:
     """Answers World Bank and Comtrade URLs like the real services, from small made-up tables."""
 
@@ -32,6 +67,7 @@ class FakeApis:
                    "TM.VAL.MRCH.CD.WT": {"2023": 326e9, "2024": 380e9}}
         self.wb_country = "VNM"
         self.comtrade_iso_off = False
+        self.nso_nov_export = "65,32"
         self.comtrade_only_unknown = False
         self.calls: list[tuple[str, dict]] = []
 
@@ -48,6 +84,13 @@ class FakeApis:
                      "decimal": 0} for y, v in self.wb[code].items()]
             meta = {"page": 1, "pages": 1, "per_page": 1000, "lastupdated": "2026-12-16", "total": len(rows)}
             return Response(url, 200, json.dumps([meta, rows]).encode(), {})
+        if u.hostname == "www.nso.gov.vn":
+            if u.path.startswith("/tag/"):
+                return Response(url, 200, NSO_LISTING.encode(), {})
+            pages = {"/bai-top/2026/12/report-11/": ("Mười Một", 11, self.nso_nov_export, "564,68", "03/12/2026"),
+                     "/bai-top/2026/11/report-10/": ("Mười", 10, "64,67", "499,36", "06/11/2026")}
+            if u.path in pages:
+                return Response(url, 200, nso_page(*pages[u.path][:2], 2026, *pages[u.path][2:]).encode(), {})
         if u.hostname == "comtradeapi.un.org":
             period = q["period"]
             data = []
@@ -129,6 +172,67 @@ class ComtradeParseTest(unittest.TestCase):
     def test_iso_field_wins(self):
         b = self.parse([self.row(reporterISO="VNM", partnerISO="USA", partnerCode=842)])
         self.assertEqual(b.trades[0].partner, ("ISO3166", "USA"))
+
+
+class NsoParseTest(unittest.TestCase):
+    def test_titles(self):
+        from mi.connectors.nso import period_of_title
+        cases = {"Báo cáo tình hình kinh tế – xã hội tháng Mười Một và 11 tháng năm 2026": (2026, 11),
+                 "Báo cáo tình hình kinh tế – xã hội quý III và 9 tháng năm 2026": (2026, 9),
+                 "Báo cáo tình hình kinh tế – xã hội Quý II và sáu tháng đầu năm 2026": (2026, 6),
+                 "Báo cáo tình hình kinh tế – xã hội quý I năm 2026": (2026, 3),
+                 "Báo cáo tình hình kinh tế – xã hội tháng Hai năm 2026": (2026, 2),
+                 "Báo cáo tình hình kinh tế – xã hội quý IV và năm 2026": (2026, 12),
+                 "Một số nét chính tình hình kinh tế": None}
+        for title, want in cases.items():
+            self.assertEqual(period_of_title(title), want, title)
+
+    def test_listing_keeps_reports_only(self):
+        from mi.connectors.nso import report_links
+        self.assertEqual([u.rsplit("/", 2)[-2] for u, _ in report_links(NSO_LISTING)],
+                         ["report-11", "report-10", "report-9"])
+
+    def test_figures_and_quotes(self):
+        from decimal import Decimal
+        from mi.connectors.nso import parse_report, published_on
+        page = nso_page("Mười Một", 11, 2026, "65,32", "1.564,68", "03/12/2026")
+        self.assertEqual(str(published_on(page)), "2026-12-03")
+        points, skipped = parse_report(page, year=2026, month=11)
+        got = {(p.flow_code, p.partner[1], json.dumps(p.dimensions, sort_keys=True)): p.value_usd for p in points}
+        b = lambda v: Decimal(v) * 1_000_000_000
+        self.assertEqual(got, {
+            ("X", "WLD", "{}"): b("65.32"),
+            ("X", "WLD", '{"ytd_months": 11}'): b("1564.68"),
+            ("X", "WLD", '{"ownership": "domestic", "ytd_months": 11}'): b("100.00"),
+            ("X", "WLD", '{"ownership": "fdi", "ytd_months": 11}'): b("400.50"),
+            ("M", "WLD", "{}"): b("44.00"),
+            ("M", "WLD", '{"ytd_months": 11}'): b("480.25"),
+            ("M", "WLD", '{"ownership": "domestic", "ytd_months": 11}'): b("130.00"),
+            ("M", "WLD", '{"ownership": "fdi", "ytd_months": 11}'): b("350.25"),
+            ("X", "USA", '{"ytd_months": 11}'): b("150.00"),
+            ("M", "CHN", '{"ytd_months": 11}'): b("200.00"),
+        })
+        self.assertEqual(skipped, [])
+        for p in points:
+            self.assertTrue(p.is_preliminary)
+            self.assertLessEqual(len(p.locator["quote"]), 300)
+            self.assertIn(f"{p.value_usd / 1_000_000_000:.2f}".replace(".", ","), p.locator["quote"].replace(".", ""))
+        ytd = [p for p in points if p.dimensions.get("ytd_months")]
+        self.assertTrue(all(str(p.period_start) == "2026-01-01" and str(p.period_end) == "2026-11-30" for p in ytd))
+
+    def test_missing_section_is_reported(self):
+        from mi.connectors.nso import parse_report
+        points, skipped = parse_report("<article><p>a) Công nghiệp</p></article>", year=2026, month=11)
+        self.assertEqual((points, skipped), ([], [{"reason": "trade_section_not_found"}]))
+
+    @unittest.skipUnless(os.environ.get("MI_SAMPLES_DIR"), "real sample files are kept outside the repo")
+    def test_real_november_2026_report(self):
+        from mi.connectors.nso import parse_report
+        page = (Path(os.environ["MI_SAMPLES_DIR"]) / "nso_ktxh_T11-2026.html").read_text(encoding="utf-8")
+        points, skipped = parse_report(page, year=2026, month=11)
+        self.assertEqual((len(points), skipped), (10, []))
+        x_ytd = [p for p in points if p.flow_code == "X" and p.dimensions == {"ytd_months": 11}][0]
+        self.assertEqual(str(x_ytd.value_usd), "564680000000.00")
 
 
 @unittest.skipUnless(DB_READY, "needs psycopg and PGDATABASE (a built database)")
@@ -297,6 +401,33 @@ class RunnerTest(unittest.TestCase):
                         WHERE d.dataset_code = 'UNCOMTRADE_VN_REPORTED'""")
         self.assertEqual(len(cfg["partnerCode"].split(",")), 20)
         self.assertTrue(any("partnerCode=0%2C842" in u for u, _ in self.apis.calls))
+
+    def test_9z_nso_monthly_report(self):
+        self.approve("VN_NSO_SOCIOECON_MONTHLY")
+        s = self.go("VN_NSO_SOCIOECON_MONTHLY")
+        self.assertIn(s.state, ("SUCCEEDED", "PARTIAL_SUCCESS"), s)
+        self.assertEqual((s.records_fetched, s.rows_new), (2, 20), s)   # 2 newest reports x 10 figures
+        nov = """SELECT t.trade_value_usd FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id)
+                 WHERE d.dataset_code = 'VN_NSO_SOCIOECON_MONTHLY' AND t.is_latest AND t.flow_code = 'X'
+                   AND t.period_start = '2026-11-01' AND t.dimensions = '{}'::jsonb"""
+        self.assertEqual(str(self.q(nov)), "65320000000.00")
+        self.assertEqual(self.q("""SELECT count(*) FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id)
+                                   WHERE d.dataset_code = 'VN_NSO_SOCIOECON_MONTHLY' AND t.is_latest
+                                     AND NOT t.is_preliminary"""), 0)
+        self.assertEqual(self.q("""SELECT count(*) FROM evidence.evidence_items e JOIN catalog.source_datasets d
+                                   USING (dataset_id) WHERE d.dataset_code = 'VN_NSO_SOCIOECON_MONTHLY'
+                                     AND e.kind = 'trade_flow' AND e.quote_excerpt LIKE %s""", "%tỷ USD%"), 20)
+        self.assertEqual(self.q("""SELECT count(*) FROM obs.dataset_releases r JOIN catalog.source_datasets d
+                                   USING (dataset_id) WHERE d.dataset_code = 'VN_NSO_SOCIOECON_MONTHLY'
+                                     AND r.release_date = '2026-12-03' AND r.reference_period = '2026-11'"""), 1)
+        # Same pages again: nothing new. A changed November figure: one revision, one new quote.
+        s = self.go("VN_NSO_SOCIOECON_MONTHLY")
+        self.assertEqual((s.rows_new, s.rows_revised, s.rows_unchanged), (0, 0, 20), s)
+        self.apis.nso_nov_export = "65,40"
+        s = self.go("VN_NSO_SOCIOECON_MONTHLY")
+        self.apis.nso_nov_export = "65,32"
+        self.assertEqual((s.rows_new, s.rows_revised), (0, 1), s)
+        self.assertEqual(str(self.q(nov)), "65400000000.00")
 
 
 if __name__ == "__main__":
