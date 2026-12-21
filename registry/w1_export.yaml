@@ -127,7 +127,9 @@ datasets:
     license: null
     content_retention: full_text
     freshness_sla_days: 120            # MVP scope: FTAs (EVFTA, CPTPP, RCEP, UKVFTA...) and rules of origin only
+    policy: {allow_domains: [vbpl.vn, moit.gov.vn, www.moit.gov.vn, trungtamwto.vn], min_interval_s: 10, daily_quota: 100}
     rights: {may_embed: true, excerpt_max_chars: 1000, cite_only: false}
+    connector: mi.connectors.documents:LocalDocumentConnector   # files saved by hand (--file)
 
   - dataset_code: TRADE_NEWS
     source_code: VN_TRADE_PRESS

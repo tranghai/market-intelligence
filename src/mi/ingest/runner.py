@@ -25,6 +25,8 @@ from mi.connectors.contract import (AccessPolicy, FetchContext, ParsedBatch, Raw
                                     raw_object_key)
 from mi.ingest import dq
 from mi.ingest.http import FetchFailed, PoliteFetcher, PolicyBlocked, Transport, urllib_transport
+from mi.docs.embed import embedder_name
+from mi.docs.load import load_documents
 from mi.ingest.loader import LoadResult, load_indicators, load_trades
 from mi.ingest.storage import ObjectStore
 
@@ -43,6 +45,9 @@ class RunSummary:
     rows_revised: int = 0
     rows_unchanged: int = 0
     rows_skipped: int = 0
+    docs_new: int = 0                 # documents with a new version (new or changed text)
+    docs_unchanged: int = 0
+    chunks_new: int = 0
     error: str | None = None
     checks: list[dict[str, Any]] = field(default_factory=list)
     checks_not_implemented: list[str] = field(default_factory=list)
@@ -172,9 +177,11 @@ def run_dataset(conn: Any, dataset_code: str, store: ObjectStore, transport: Tra
     connector_skips = [s for b, _, _ in parsed for s in b.skipped]
     ind_items = [(pt, a, d) for b, a, d in parsed for pt in b.indicators]
     trade_items = [(pt, a, d) for b, a, d in parsed for pt in b.trades]
+    doc_items = [(doc, a, d) for b, a, d in parsed for doc in b.documents]
     try:
         res_i = load_indicators(conn, dataset_id, run_id, ind_items)
         res_t = load_trades(conn, dataset_id, run_id, trade_items)
+        res_d = load_documents(conn, dataset_id, doc_items, embedder_name())
         checks: list[dq.CheckResult] = []
         unknown: list[str] = []
         for kind, res in (("indicator", res_i), ("trade", res_t)):
@@ -198,7 +205,9 @@ def run_dataset(conn: Any, dataset_code: str, store: ObjectStore, transport: Tra
     summary.checks = [c.__dict__ for c in checks]
     summary.checks_not_implemented = unknown
     failed = [c for c in checks if c.outcome == "fail"]
-    written = summary.rows_new + summary.rows_revised + summary.rows_unchanged
+    summary.docs_new, summary.docs_unchanged, summary.chunks_new = res_d.new_versions, res_d.unchanged, res_d.chunks
+    written = (summary.rows_new + summary.rows_revised + summary.rows_unchanged
+               + summary.docs_new + summary.docs_unchanged)
     nothing_loaded = not failed and written == 0 and summary.rows_skipped > 0
     if failed or nothing_loaded:
         conn.rollback()

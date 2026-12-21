@@ -65,6 +65,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{s.state:16} {code}: fetched {s.records_fetched} files ({s.raw_new} new), "
                   f"rows new {s.rows_new}, revised {s.rows_revised}, unchanged {s.rows_unchanged}, "
                   f"skipped {s.rows_skipped}")
+            if s.docs_new or s.docs_unchanged:
+                print(f"  documents new or changed {s.docs_new}, unchanged {s.docs_unchanged}, "
+                      f"chunks {s.chunks_new} (index them with: python -m mi.docs.index)")
             for c in s.checks:
                 if c["outcome"] != "pass":
                     print(f"  DQ {c['outcome']:4} {c['check_code']}: {c['rows_failed']} of {c['rows_checked']}")

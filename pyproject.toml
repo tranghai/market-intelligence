@@ -11,6 +11,10 @@ dependencies = [
   "pdfplumber==0.11.10",
 ]
 
+[project.optional-dependencies]
+# BGE-M3 embeddings for the document index (python -m mi.docs.index); brings torch.
+embed = ["FlagEmbedding==1.4.2"]
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
