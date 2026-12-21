@@ -110,8 +110,9 @@ Then run each file, in this order, with
 | 7 | `seeds/seed_w1_export_catalog.sql` | the 7 week 1 export datasets, all pending review |
 | 8 | `migrations/0005_coverage_gaps.sql` | FX, metric definitions, estimates, company relationships, reviews, personal data register, eval |
 | 9 | `migrations/0006_w1_registry_fixes.sql` | week 1 release lags, 10 mirror partners, `TRADE_NEWS`, legal set narrowed to FTAs |
-| 10 | `seeds/load_reference_csv.sql` | 34 + 63 provinces, the crosswalk, and the pilot HS codes from `reference/*.csv` |
-| 11 | `roles_and_grants.sql` | the four group roles and their rights; must run last |
+| 10 | `migrations/0007_comtrade_vn_partners.sql` | Comtrade with Viet Nam as reporter asks only for the 19 tracked markets and World |
+| 11 | `seeds/load_reference_csv.sql` | 34 + 63 provinces, the crosswalk, and the pilot HS codes from `reference/*.csv` |
+| 12 | `roles_and_grants.sql` | the four group roles and their rights; must run last |
 
 The order matters: each file uses tables from the ones before it, and the grants must
 come after every table exists. Every file must finish with no `ERROR`; if one fails, drop
@@ -239,20 +240,22 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
-## Update a database you already built (migration 0006)
+## Update a database you already built (migrations 0006 and 0007)
 
-A database built before 0006 needs two files, from the `db` folder. Both are safe to run
-again and leave your loaded data as it is:
+A database built before 0006 or 0007 needs these files, from the `db` folder. All are safe
+to run again and leave your loaded data as it is:
 
 ```powershell
 cd db
 $env:PGCLIENTENCODING = "UTF8"
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0006_w1_registry_fixes.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0007_comtrade_vn_partners.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
 ```
 
-The first prints the five changed datasets with their new lags; the second adds the
-pilot HS codes. 0006 adds rows only, no tables, so the grants need no rerun.
+0006 prints the five changed datasets with their new lags, 0007 the partner list for
+Comtrade with Viet Nam as reporter, and the last file adds the pilot HS codes. Neither
+migration adds tables, so the grants need no rerun.
 
 `checks/check_db.sql` is written for a fresh build. On a database where you already ran
 the export loader, check 2 stops with an error because the loader registered three more
@@ -325,8 +328,9 @@ were new, revised, unchanged or skipped. A run ends as:
 - `SUCCEEDED`: everything loaded and every DQ rule passed.
 - `PARTIAL_SUCCESS`: loaded, but some rows had codes that are not in `ref.*` (a country or
   HS code); they are listed in `ingest.quarantine_records`.
-- `QUARANTINED`: a DQ rule with severity `fail` failed, so nothing from this run was kept;
-  see `ingest.dq_results` for the rule and examples.
+- `QUARANTINED`: a DQ rule with severity `fail` failed (`error_code` DQ_FAIL), or every row
+  was skipped (NOTHING_LOADED), so nothing from this run was kept; see `ingest.dq_results`
+  and `ingest.quarantine_records`.
 - `FAILED`: not approved, blocked by the access policy, or an HTTP error; see `error_code`.
 
 Running it again is safe: unchanged files and values add nothing, and a changed value

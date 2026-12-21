@@ -11,6 +11,11 @@ Optional: "start_year" (default 2022), "max_records" (preview cap, default 500).
 One call, and one raw record, per year. Only totals are kept: customsCode C00, motCode 0,
 partner2Code 0. The key is read from the env variable named in connector_configs.secret_ref
 ("env:COMTRADE_API_KEY"), never from the config.
+
+Country codes: calls ask for includeDesc=true; the first real run (2026-12-21) with
+includeDesc=false came back with reporterISO and partnerISO empty on every row. If a row still has no ISO code, the numeric M49 code
+is mapped with M49_TO_ISO3 (codes from Comtrade's partnerAreas.json reference, read
+2026-12-21). Comtrade reports Taiwan as 490 "Other Asia, nes" (S19); it is loaded as TWN.
 """
 from __future__ import annotations
 
@@ -27,6 +32,25 @@ from mi.connectors.contract import FetchContext, ParsedBatch, RawRecord, Release
 DATA_URL = "https://comtradeapi.un.org/data/v1/get/C/{freq}/HS"
 PREVIEW_URL = "https://comtradeapi.un.org/public/v1/preview/C/{freq}/HS"
 WORLD = "W00"  # Comtrade's ISO-like code for partner 0 (World)
+
+# Numeric Comtrade (M49-based) code -> ISO alpha-3, for the markets in ref.geographies.
+M49_TO_ISO3 = {
+    0: WORLD, 12: "DZA", 36: "AUS", 56: "BEL", 124: "CAN", 156: "CHN", 276: "DEU", 344: "HKG",
+    380: "ITA", 392: "JPN", 410: "KOR", 490: "TWN", 528: "NLD", 608: "PHL", 643: "RUS", 699: "IND",
+    704: "VNM", 724: "ESP", 764: "THA", 826: "GBR", 840: "USA", 842: "USA",
+}
+ISO_ALIASES = {"S19": "TWN"}  # Comtrade's "Other Asia, nes" is Taiwan's trade
+
+
+def _iso(iso: Any, code: Any) -> str | None:
+    """ISO alpha-3 for a row's reporter or partner, from the ISO field or the numeric code."""
+    if isinstance(iso, str) and iso.strip():
+        iso = iso.strip()
+        return ISO_ALIASES.get(iso, iso)
+    try:
+        return M49_TO_ISO3.get(int(code))
+    except (TypeError, ValueError):
+        return None
 
 
 def _geo(iso: str) -> tuple[str, str]:
@@ -56,7 +80,7 @@ class PreviewConnector:
         params: dict[str, str] = {
             "flowCode": cfg["flowCode"],
             "cmdCode": ",".join(cfg.get("cmdCode", [])),
-            "customsCode": "C00", "motCode": "0", "partner2Code": "0", "includeDesc": "false",
+            "customsCode": "C00", "motCode": "0", "partner2Code": "0", "includeDesc": "true",
         }
         if "reporters" in cfg:
             params["reporterCode"] = ",".join(cfg["reporters"])
@@ -105,7 +129,8 @@ class PreviewConnector:
             else:
                 out.skipped.append({"reason": "bad_period", "period": period})
                 continue
-            rep, par = row.get("reporterISO"), row.get("partnerISO")
+            rep = _iso(row.get("reporterISO"), row.get("reporterCode"))
+            par = _iso(row.get("partnerISO"), row.get("partnerCode"))
             if not rep or not par:
                 out.skipped.append({"reason": "missing_iso", "reporterCode": row.get("reporterCode"),
                                     "partnerCode": row.get("partnerCode")})
