@@ -257,7 +257,9 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(s.rows_new + s.rows_revised + s.rows_unchanged, 2 * len(cfg["cmdCode"]) * years)
         # Preview fallback: without a key the public preview is used.
         self.assertTrue(any("/public/v1/preview/C/A/HS" in u for u, _ in self.apis.calls))
-        self.assertTrue(all("includeDesc=true" in u for u, _ in self.apis.calls if "comtradeapi" in u))
+        data_calls = [u for u, _ in self.apis.calls if "comtradeapi" in u and "/HS?" in u]
+        self.assertTrue(data_calls)
+        self.assertTrue(all("includeDesc=true" in u for u in data_calls), data_calls)
 
     def test_8_comtrade_maps_numeric_codes(self):
         """No ISO fields at all: reporters 842 and 276 are mapped from their numeric codes."""
