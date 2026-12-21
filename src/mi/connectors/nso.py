@@ -147,10 +147,16 @@ def parse_report(page_html: str, *, year: int, month: int) -> tuple[list[TradePo
     if sec is None:
         return [], [{"reason": "trade_section_not_found"}]
 
-    # Exports run from "Kim ngạch xuất khẩu" to "Kim ngạch nhập khẩu"; imports from there
-    # to the paragraph on markets.
-    xi = sec.find("Kim ngạch xuất khẩu hàng hóa")
-    mi = sec.find("Kim ngạch nhập khẩu hàng hóa")
+    # Exports run from their sub-heading to the imports' sub-heading; imports from there to
+    # the paragraph on markets. The sub-heading reads "Kim ngạch xuất khẩu hàng hóa" in some
+    # months (11/2026) and "Xuất khẩu hàng hóa" in others (10/2026); both start with a capital,
+    # unlike the same words inside a sentence.
+    def heading(word: str) -> int:
+        h = re.search(rf"(?:Kim ngạch {word}|{word[0].upper()}{word[1:]}) hàng hóa", sec)
+        return h.start() if h else -1
+
+    xi = heading("xuất khẩu")
+    mi = heading("nhập khẩu")
     ki = sec.find("Về thị trường")
     parts = {
         "X": sec[xi:mi] if 0 <= xi < mi else "",
@@ -176,12 +182,14 @@ def parse_report(page_html: str, *, year: int, month: int) -> tuple[list[TradePo
         if not part:
             skipped.append({"reason": "paragraph_not_found", "flow": flow})
             continue
-        mm = re.search(rf"Kim ngạch {word} hàng hóa\s+tháng [^,.]*?(?:ước\s+)?đạt\s+{NUM} tỷ USD", part)
+        mm = re.match(rf"(?:Kim ngạch {word}|{word[0].upper()}{word[1:]}) hàng hóa\s+(?:tháng [^,.]*?\s+)?"
+                      rf"(?:ước\s+)?(?:tính\s+)?đạt\s+(?:khoảng\s+)?{NUM} tỷ USD", part)
         if mm:
             add(flow, WORLD, mm.group(1), first, {}, part, mm.start(), f"{word} tháng")
         else:
             skipped.append({"reason": "figure_not_found", "flow": flow, "figure": "month"})
-        ytd = re.search(rf"Tính chung [^,]*?,\s*kim ngạch {word} hàng hóa\s+(?:ước\s+)?đạt\s+{NUM} tỷ USD", part)
+        ytd = re.search(rf"Tính chung [^,]*?,\s*(?:kim ngạch )?{word} hàng hóa\s+(?:ước\s+)?(?:tính\s+)?đạt\s+"
+                        rf"(?:khoảng\s+)?{NUM} tỷ USD", part)
         if ytd:
             add(flow, WORLD, ytd.group(1), ytd_start, {"ytd_months": month}, part, ytd.start(),
                 f"{word} cộng dồn")
