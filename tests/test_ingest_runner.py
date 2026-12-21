@@ -606,7 +606,7 @@ class RunnerTest(unittest.TestCase):
         latest = """SELECT {} FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id)
                     JOIN ref.classification_codes c USING (class_id) JOIN ref.geographies g ON g.geo_id = t.partner_geo_id
                     WHERE d.dataset_code = 'VN_CUSTOMS_TRADE_MONTHLY' AND t.is_latest AND g.code = 'USA'
-                      AND c.code = 'COFFEE' AND t.frequency = 'Y'"""
+                      AND c.code = 'COFFEE' AND t.frequency = 'Y' AND t.period_start = '2024-01-01'"""
         # 2024: the export loader test already put made-up 2023 and 2025 values in this dataset.
         # The half-month table goes to the half-month set only.
         s = self.customs("VN_CUSTOMS_TRADE_MONTHLY", [t020("Sơ bộ", 2024), t013()], [url, url])
