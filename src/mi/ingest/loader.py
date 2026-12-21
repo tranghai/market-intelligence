@@ -1,0 +1,189 @@
+"""Write parsed points into obs.* with releases and revisions. Draft by Claude, 2026-12-21.
+
+Rules, the same as the export baseline loader (db/loaders/vn_export_baseline):
+  * a grain is (dataset, indicator or flow keys, period); one row per grain is is_latest;
+  * a value that did not change adds nothing;
+  * a changed value adds revision_no + 1 and turns the old row's is_latest off;
+  * a release row (dataset, release_date, reference_period) is made only when rows are written.
+Points whose codes are not in ref.* are returned as skipped, not guessed.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+from uuid import UUID
+
+from mi.connectors.contract import IndicatorPoint, TradePoint
+
+
+@dataclass
+class LoadResult:
+    new: int = 0
+    revised: int = 0
+    unchanged: int = 0
+    skipped: list[dict[str, Any]] = field(default_factory=list)
+    revision_jumps: list[dict[str, Any]] = field(default_factory=list)  # (old, new) pairs for the DQ check
+
+
+_IND_SQL = """
+CREATE TEMP TABLE _ir ON COMMIT DROP AS
+SELECT DISTINCT ON (p.ind_sys, p.ind_code, p.geo_sys, p.geo_code, p.period_start, p.period_end)
+       p.*, i.indicator_id, COALESCE(p.unit_code, i.default_unit_code) AS unit, g.geo_id
+FROM _ip p
+LEFT JOIN ref.indicators i
+  ON (p.ind_sys = 'code' AND i.indicator_code = p.ind_code)
+  OR (p.ind_sys <> 'code' AND i.external_codes ->> p.ind_sys = p.ind_code)
+LEFT JOIN LATERAL (SELECT geo_id FROM ref.geographies
+                   WHERE code_system = p.geo_sys AND code = p.geo_code
+                   ORDER BY valid_from DESC LIMIT 1) g ON true
+ORDER BY p.ind_sys, p.ind_code, p.geo_sys, p.geo_code, p.period_start, p.period_end, p.seq DESC;
+
+CREATE TEMP TABLE _if ON COMMIT DROP AS
+SELECT r.*, cur.observation_id AS cur_id, cur.period_start AS cur_ps, cur.value AS cur_value, cur.revision_no AS cur_rev
+FROM _ir r
+LEFT JOIN LATERAL (
+  SELECT o.observation_id, o.period_start, o.value, o.revision_no FROM obs.indicator_observations o
+  WHERE o.dataset_id = %(ds)s AND o.indicator_id = r.indicator_id AND o.geo_id = r.geo_id
+    AND o.class_id IS NULL AND o.facility_id IS NULL AND o.company_id IS NULL
+    AND o.dimensions = '{}'::jsonb AND o.period_start = r.period_start AND o.period_end = r.period_end
+    AND o.is_latest
+  ORDER BY o.revision_no DESC LIMIT 1) cur ON true
+WHERE r.indicator_id IS NOT NULL AND r.geo_id IS NOT NULL AND r.unit IS NOT NULL;
+
+INSERT INTO obs.dataset_releases (dataset_id, release_date, reference_period, raw_asset_id, run_id)
+SELECT DISTINCT ON (release_date, ref_period) %(ds)s, release_date, ref_period, raw_asset_id, %(run)s
+FROM _if WHERE cur_id IS NULL OR cur_value IS DISTINCT FROM value
+ON CONFLICT (dataset_id, release_date, reference_period) DO NOTHING;
+
+UPDATE obs.indicator_observations o SET is_latest = false
+FROM _if f WHERE o.observation_id = f.cur_id AND o.period_start = f.cur_ps
+  AND f.cur_value IS DISTINCT FROM f.value;
+
+INSERT INTO obs.indicator_observations
+  (dataset_id, indicator_id, geo_id, period_start, period_end, frequency, value, unit_code,
+   release_id, revision_no, is_latest, raw_asset_id, source_locator)
+SELECT %(ds)s, f.indicator_id, f.geo_id, f.period_start, f.period_end, f.frequency, f.value, f.unit,
+       rel.release_id, COALESCE(f.cur_rev + 1, 0), true, f.raw_asset_id, f.locator
+FROM _if f
+JOIN obs.dataset_releases rel
+  ON rel.dataset_id = %(ds)s AND rel.release_date = f.release_date AND rel.reference_period = f.ref_period
+WHERE f.cur_id IS NULL OR f.cur_value IS DISTINCT FROM f.value;
+"""
+
+_TRADE_SQL = """
+CREATE TEMP TABLE _tr ON COMMIT DROP AS
+SELECT DISTINCT ON (p.rep_sys, p.rep_code, p.par_sys, p.par_code, p.flow_code, p.cmd_sys, p.cmd_code,
+                    p.period_start, p.frequency)
+       p.*, rg.geo_id AS reporter_geo_id, pg.geo_id AS partner_geo_id, c.class_id
+FROM _tp p
+LEFT JOIN LATERAL (SELECT geo_id FROM ref.geographies WHERE code_system = p.rep_sys AND code = p.rep_code
+                   ORDER BY valid_from DESC LIMIT 1) rg ON true
+LEFT JOIN LATERAL (SELECT geo_id FROM ref.geographies WHERE code_system = p.par_sys AND code = p.par_code
+                   ORDER BY valid_from DESC LIMIT 1) pg ON true
+LEFT JOIN ref.classification_codes c ON c.system_code = p.cmd_sys AND c.code = p.cmd_code
+ORDER BY p.rep_sys, p.rep_code, p.par_sys, p.par_code, p.flow_code, p.cmd_sys, p.cmd_code,
+         p.period_start, p.frequency, p.seq DESC;
+
+CREATE TEMP TABLE _tf ON COMMIT DROP AS
+SELECT r.*, cur.flow_id AS cur_id, cur.trade_value_usd AS cur_value, cur.revision_no AS cur_rev
+FROM _tr r
+LEFT JOIN LATERAL (
+  SELECT t.flow_id, t.trade_value_usd, t.revision_no FROM obs.trade_flows t
+  WHERE t.dataset_id = %(ds)s AND t.reporter_geo_id = r.reporter_geo_id AND t.partner_geo_id = r.partner_geo_id
+    AND t.flow_code = r.flow_code AND t.class_id = r.class_id AND t.period_start = r.period_start
+    AND t.frequency = r.frequency AND t.dimensions = '{}'::jsonb AND t.is_latest
+  ORDER BY t.revision_no DESC LIMIT 1) cur ON true
+WHERE r.reporter_geo_id IS NOT NULL AND r.partner_geo_id IS NOT NULL AND r.class_id IS NOT NULL;
+
+INSERT INTO obs.dataset_releases (dataset_id, release_date, reference_period, raw_asset_id, run_id)
+SELECT DISTINCT ON (release_date, ref_period) %(ds)s, release_date, ref_period, raw_asset_id, %(run)s
+FROM _tf WHERE cur_id IS NULL OR cur_value IS DISTINCT FROM value_usd
+ON CONFLICT (dataset_id, release_date, reference_period) DO NOTHING;
+
+UPDATE obs.trade_flows t SET is_latest = false
+FROM _tf f WHERE t.flow_id = f.cur_id AND f.cur_value IS DISTINCT FROM f.value_usd;
+
+INSERT INTO obs.trade_flows
+  (dataset_id, reporter_geo_id, partner_geo_id, flow_code, class_id, period_start, period_end, frequency,
+   trade_value_usd, net_weight_kg, release_id, revision_no, is_latest, raw_asset_id)
+SELECT %(ds)s, f.reporter_geo_id, f.partner_geo_id, f.flow_code, f.class_id, f.period_start, f.period_end,
+       f.frequency, f.value_usd, f.net_weight_kg, rel.release_id, COALESCE(f.cur_rev + 1, 0), true, f.raw_asset_id
+FROM _tf f
+JOIN obs.dataset_releases rel
+  ON rel.dataset_id = %(ds)s AND rel.release_date = f.release_date AND rel.reference_period = f.ref_period
+WHERE f.cur_id IS NULL OR f.cur_value IS DISTINCT FROM f.value_usd;
+"""
+
+
+def _run_script(cur: Any, sql: str, params: dict[str, Any]) -> None:
+    for stmt in [s.strip() for s in sql.split(";\n") if s.strip()]:
+        cur.execute(stmt, params if "%(" in stmt else None)
+
+
+def load_indicators(conn: Any, dataset_id: UUID, run_id: UUID,
+                    items: list[tuple[IndicatorPoint, UUID, date]]) -> LoadResult:
+    """items: (point, raw_asset_id, release_date). Runs inside the caller's transaction."""
+    res = LoadResult()
+    if not items:
+        return res
+    with conn.cursor() as cur:
+        cur.execute("""CREATE TEMP TABLE _ip (seq int, ind_sys text, ind_code text, geo_sys text, geo_code text,
+                       period_start date, period_end date, frequency text, value numeric, ref_period text,
+                       unit_code text, locator jsonb, raw_asset_id uuid, release_date date) ON COMMIT DROP""")
+        with cur.copy("COPY _ip FROM STDIN") as cp:
+            for seq, (p, asset, rel_date) in enumerate(items):
+                cp.write_row((seq, p.indicator[0], p.indicator[1], p.geo[0], p.geo[1], p.period_start,
+                              p.period_end, p.frequency, p.value, p.reference_period, p.unit_code,
+                              json.dumps(p.locator), asset, rel_date))
+        _run_script(cur, _IND_SQL, {"ds": dataset_id, "run": run_id})
+        cur.execute("""SELECT ind_sys, ind_code, geo_sys, geo_code, period_start::text,
+                              indicator_id IS NULL, geo_id IS NULL, unit IS NULL
+                       FROM _ir WHERE indicator_id IS NULL OR geo_id IS NULL OR unit IS NULL""")
+        for ind_sys, ind_code, geo_sys, geo_code, ps, no_ind, no_geo, no_unit in cur.fetchall():
+            reason = "unknown_indicator" if no_ind else "unknown_geo" if no_geo else "no_unit"
+            res.skipped.append({"reason": reason, "indicator": f"{ind_sys}:{ind_code}",
+                                "geo": f"{geo_sys}:{geo_code}", "period_start": ps})
+        cur.execute("""SELECT count(*) FILTER (WHERE cur_id IS NULL),
+                              count(*) FILTER (WHERE cur_id IS NOT NULL AND cur_value IS DISTINCT FROM value),
+                              count(*) FILTER (WHERE cur_id IS NOT NULL AND cur_value = value) FROM _if""")
+        res.new, res.revised, res.unchanged = cur.fetchone()
+        cur.execute("""SELECT ind_code, geo_code, period_start::text, cur_value, value FROM _if
+                       WHERE cur_id IS NOT NULL AND cur_value IS DISTINCT FROM value""")
+        res.revision_jumps = [dict(zip(("indicator", "geo", "period_start", "old", "new"), r)) for r in cur.fetchall()]
+    return res
+
+
+def load_trades(conn: Any, dataset_id: UUID, run_id: UUID,
+                items: list[tuple[TradePoint, UUID, date]]) -> LoadResult:
+    res = LoadResult()
+    if not items:
+        return res
+    with conn.cursor() as cur:
+        cur.execute("""CREATE TEMP TABLE _tp (seq int, rep_sys text, rep_code text, par_sys text, par_code text,
+                       flow_code text, cmd_sys text, cmd_code text, period_start date, period_end date,
+                       frequency text, value_usd numeric, net_weight_kg numeric, ref_period text,
+                       raw_asset_id uuid, release_date date) ON COMMIT DROP""")
+        with cur.copy("COPY _tp FROM STDIN") as cp:
+            for seq, (p, asset, rel_date) in enumerate(items):
+                cp.write_row((seq, p.reporter[0], p.reporter[1], p.partner[0], p.partner[1], p.flow_code,
+                              p.commodity[0], p.commodity[1], p.period_start, p.period_end, p.frequency,
+                              p.value_usd, p.net_weight_kg, p.reference_period, asset, rel_date))
+        _run_script(cur, _TRADE_SQL, {"ds": dataset_id, "run": run_id})
+        cur.execute("""SELECT rep_code, par_code, cmd_code, period_start::text,
+                              reporter_geo_id IS NULL, partner_geo_id IS NULL, class_id IS NULL
+                       FROM _tr WHERE reporter_geo_id IS NULL OR partner_geo_id IS NULL OR class_id IS NULL""")
+        for rep, par, cmd, ps, no_rep, no_par, no_cls in cur.fetchall():
+            reason = "unknown_reporter" if no_rep else "unknown_partner" if no_par else "unknown_commodity"
+            res.skipped.append({"reason": reason, "reporter": rep, "partner": par, "commodity": cmd,
+                                "period_start": ps})
+        cur.execute("""SELECT count(*) FILTER (WHERE cur_id IS NULL),
+                              count(*) FILTER (WHERE cur_id IS NOT NULL AND cur_value IS DISTINCT FROM value_usd),
+                              count(*) FILTER (WHERE cur_id IS NOT NULL AND cur_value = value_usd) FROM _tf""")
+        res.new, res.revised, res.unchanged = cur.fetchone()
+        cur.execute("""SELECT rep_code, par_code, cmd_code, period_start::text, cur_value, value_usd FROM _tf
+                       WHERE cur_id IS NOT NULL AND cur_value IS DISTINCT FROM value_usd""")
+        res.revision_jumps = [dict(zip(("reporter", "partner", "commodity", "period_start", "old", "new"), r))
+                              for r in cur.fetchall()]
+    return res

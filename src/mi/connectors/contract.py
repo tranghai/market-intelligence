@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, Iterator, Literal, Protocol
 
 Retention = Literal["full_text", "excerpt_only", "metadata_only"]
@@ -79,6 +80,43 @@ class RawRecord:
         return hashlib.sha256(self.payload).hexdigest()
 
 
+@dataclass(frozen=True)
+class IndicatorPoint:
+    """One value for obs.indicator_observations. The loader looks up the ids."""
+    indicator: tuple[str, str]        # ("code", "MERCH_EXPORT_VALUE_WDI") or ("WB", "TX.VAL.MRCH.CD.WT")
+    geo: tuple[str, str]              # (code_system, code), e.g. ("ISO3166", "VNM")
+    period_start: date
+    period_end: date
+    frequency: str                    # 'Y', 'Q', 'M', 'H', 'D'
+    value: Decimal | None
+    reference_period: str             # becomes obs.dataset_releases.reference_period
+    unit_code: str | None = None      # None = the indicator's default unit
+    locator: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class TradePoint:
+    """One value for obs.trade_flows."""
+    reporter: tuple[str, str]
+    partner: tuple[str, str]
+    flow_code: str                    # 'X', 'M', 'RX', 'RM'
+    commodity: tuple[str, str]        # (system_code, code), e.g. ("HS2022", "0901")
+    period_start: date
+    period_end: date
+    frequency: str                    # 'Y', 'M', 'H'
+    value_usd: Decimal | None
+    reference_period: str
+    net_weight_kg: Decimal | None = None
+    locator: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class ParsedBatch:
+    indicators: list[IndicatorPoint] = field(default_factory=list)
+    trades: list[TradePoint] = field(default_factory=list)
+    skipped: list[dict[str, Any]] = field(default_factory=list)   # rows the connector could not read
+
+
 class DataConnector(Protocol):
     source_code: str
 
@@ -86,8 +124,13 @@ class DataConnector(Protocol):
         """List what is available (files, periods, series) without downloading bodies."""
         ...
 
-    def fetch(self, ctx: FetchContext) -> Iterator[RawRecord]:
-        """Yield raw records newer than ctx.cursor, honouring ctx.policy."""
+    def fetch(self, ctx: FetchContext, http: Any) -> Iterator[RawRecord]:
+        """Yield raw records newer than ctx.cursor. All requests go through `http`
+        (mi.ingest.http.PoliteFetcher), so the access policy applies."""
+        ...
+
+    def parse(self, record: RawRecord) -> ParsedBatch:
+        """Turn one raw record into points. Must not touch the network or the database."""
         ...
 
     def get_next_cursor(self, ctx: FetchContext, fetched: list[RawRecord]) -> dict[str, Any]:

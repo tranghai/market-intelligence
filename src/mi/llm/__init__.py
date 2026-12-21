@@ -22,9 +22,9 @@ PROVIDERS = ("nim", "anthropic")
 # Used only when .env leaves a model empty. Change them in .env, not here.
 DEFAULT_MODELS = {
     "nim": {
-        "agent": "deepseek-ai/deepseek-v4-pro",
-        "worker": "deepseek-ai/deepseek-v4-flash",
-        "judge": "openai/gpt-oss-120b",
+        "agent": "qwen/qwen4-35b-a3b",
+        "worker": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "judge": "thinkingmachines/inkling-2-small",
     },
     "anthropic": {
         "agent": "claude-opus-5-5",
