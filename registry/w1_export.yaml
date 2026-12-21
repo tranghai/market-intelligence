@@ -58,7 +58,7 @@ datasets:
     schedule_cron: "0 7 * * *"
     license: null
     content_retention: full_text
-    release_lag_days: 5                # half-month preliminary table (014.K); no partner breakdown
+    release_lag_days: 5                # half-month preliminary export table (013.K; 014.K is imports); no partner breakdown
     freshness_sla_days: 20
     policy: {allow_domains: [www.customs.gov.vn, customs.gov.vn], min_interval_s: 10, daily_quota: 200}
     rights: {may_embed: true, excerpt_max_chars: 300, cite_only: false}
@@ -67,7 +67,7 @@ datasets:
   - dataset_code: VN_NSO_SOCIOECON_MONTHLY
     source_code: VN_NSO
     access_method: file
-    endpoint: https://www.nso.gov.vn (monthly report, VERIFY path)
+    endpoint: https://www.nso.gov.vn/tag/bao-cao-tinh-hinh-kinh-te-xa-hoi-hang-thang/   # listing page; the connector takes the newest reports by title
     frequency: monthly
     schedule_cron: "0 8 * * *"
     license: NSO-cite-source
