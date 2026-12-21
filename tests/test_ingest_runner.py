@@ -607,21 +607,22 @@ class RunnerTest(unittest.TestCase):
                     JOIN ref.classification_codes c USING (class_id) JOIN ref.geographies g ON g.geo_id = t.partner_geo_id
                     WHERE d.dataset_code = 'VN_CUSTOMS_TRADE_MONTHLY' AND t.is_latest AND g.code = 'USA'
                       AND c.code = 'COFFEE' AND t.frequency = 'Y'"""
+        # 2024: the export loader test already put made-up 2023 and 2025 values in this dataset.
         # The half-month table goes to the half-month set only.
-        s = self.customs("VN_CUSTOMS_TRADE_MONTHLY", [t020("Sơ bộ"), t013()], [url, url])
+        s = self.customs("VN_CUSTOMS_TRADE_MONTHLY", [t020("Sơ bộ", 2024), t013()], [url, url])
         self.assertEqual((s.state, s.records_fetched, s.rows_new), ("PARTIAL_SUCCESS", 1, 13), s)
         self.assertTrue(all(c["outcome"] == "pass" for c in s.checks), s.checks)
         self.assertEqual(self.q(latest.format("t.is_preliminary")), True)
         self.assertEqual(self.q("""SELECT count(*) FROM obs.dataset_releases r JOIN catalog.source_datasets d
                                    USING (dataset_id) WHERE d.dataset_code = 'VN_CUSTOMS_TRADE_MONTHLY'
-                                     AND r.release_date = '2026-05-18' AND r.reference_period = '2025-12'"""), 1)
+                                     AND r.release_date = '2026-05-18' AND r.reference_period = '2024-12'"""), 1)
         # The official table with the same numbers replaces every preliminary value.
-        s = self.customs("VN_CUSTOMS_TRADE_MONTHLY", [t020()])
+        s = self.customs("VN_CUSTOMS_TRADE_MONTHLY", [t020(year=2024)])
         self.assertEqual((s.rows_new, s.rows_revised, s.rows_unchanged), (0, 13, 0), s)
         self.assertEqual(self.q(latest.format("t.is_preliminary")), False)
         self.assertEqual(str(self.q(latest.format("t.net_weight_kg"))), "95347000.000")
         # A preliminary table read again later never replaces official figures.
-        s = self.customs("VN_CUSTOMS_TRADE_MONTHLY", [t020("Sơ bộ")])
+        s = self.customs("VN_CUSTOMS_TRADE_MONTHLY", [t020("Sơ bộ", 2024)])
         self.assertEqual((s.rows_new, s.rows_revised, s.rows_unchanged), (0, 0, 13), s)
         self.assertEqual(self.q("""SELECT count(*) FROM evidence.evidence_items e JOIN catalog.source_datasets d
                                    USING (dataset_id) WHERE d.dataset_code = 'VN_CUSTOMS_TRADE_MONTHLY'
