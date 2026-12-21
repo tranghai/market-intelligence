@@ -87,10 +87,16 @@ ORDER BY p.rep_sys, p.rep_code, p.par_sys, p.par_code, p.flow_code, p.cmd_sys, p
          p.dims, p.period_start, p.frequency, p.seq DESC;
 
 CREATE TEMP TABLE _tf ON COMMIT DROP AS
-SELECT r.*, cur.flow_id AS cur_id, cur.trade_value_usd AS cur_value, cur.revision_no AS cur_rev
+SELECT r.*, cur.flow_id AS cur_id, cur.trade_value_usd AS cur_value, cur.revision_no AS cur_rev,
+       -- A new row when the value or weight changed, or when official figures replace preliminary
+       -- ones with the same value. Preliminary figures never replace official ones.
+       (cur.flow_id IS NULL
+        OR ((cur.trade_value_usd IS DISTINCT FROM r.value_usd OR cur.net_weight_kg IS DISTINCT FROM r.net_weight_kg
+             OR (cur.is_preliminary AND NOT r.is_prelim))
+            AND NOT (NOT cur.is_preliminary AND r.is_prelim))) AS changed
 FROM _tr r
 LEFT JOIN LATERAL (
-  SELECT t.flow_id, t.trade_value_usd, t.revision_no FROM obs.trade_flows t
+  SELECT t.flow_id, t.trade_value_usd, t.net_weight_kg, t.is_preliminary, t.revision_no FROM obs.trade_flows t
   WHERE t.dataset_id = %(ds)s AND t.reporter_geo_id = r.reporter_geo_id AND t.partner_geo_id = r.partner_geo_id
     AND t.flow_code = r.flow_code AND t.class_id = r.class_id AND t.period_start = r.period_start
     AND t.frequency = r.frequency AND t.dimensions = r.dims AND t.is_latest
@@ -99,11 +105,11 @@ WHERE r.reporter_geo_id IS NOT NULL AND r.partner_geo_id IS NOT NULL AND r.class
 
 INSERT INTO obs.dataset_releases (dataset_id, release_date, reference_period, raw_asset_id, run_id)
 SELECT DISTINCT ON (release_date, ref_period) %(ds)s, release_date, ref_period, raw_asset_id, %(run)s
-FROM _tf WHERE cur_id IS NULL OR cur_value IS DISTINCT FROM value_usd
+FROM _tf WHERE changed
 ON CONFLICT (dataset_id, release_date, reference_period) DO NOTHING;
 
 UPDATE obs.trade_flows t SET is_latest = false
-FROM _tf f WHERE t.flow_id = f.cur_id AND f.cur_value IS DISTINCT FROM f.value_usd;
+FROM _tf f WHERE t.flow_id = f.cur_id AND f.changed;
 
 INSERT INTO obs.trade_flows
   (dataset_id, reporter_geo_id, partner_geo_id, flow_code, class_id, period_start, period_end, frequency,
@@ -114,7 +120,7 @@ SELECT %(ds)s, f.reporter_geo_id, f.partner_geo_id, f.flow_code, f.class_id, f.p
 FROM _tf f
 JOIN obs.dataset_releases rel
   ON rel.dataset_id = %(ds)s AND rel.release_date = f.release_date AND rel.reference_period = f.ref_period
-WHERE f.cur_id IS NULL OR f.cur_value IS DISTINCT FROM f.value_usd;
+WHERE f.changed;
 
 -- The sentence or cell a value was read from, as evidence for citations (300 characters at most).
 INSERT INTO evidence.evidence_items
@@ -127,7 +133,7 @@ JOIN obs.trade_flows t
  AND t.flow_code = f.flow_code AND t.class_id = f.class_id AND t.period_start = f.period_start
  AND t.frequency = f.frequency AND t.dimensions = f.dims AND t.is_latest
 JOIN ingest.raw_assets a ON a.raw_asset_id = f.raw_asset_id
-WHERE (f.cur_id IS NULL OR f.cur_value IS DISTINCT FROM f.value_usd) AND f.quote IS NOT NULL
+WHERE f.changed AND f.quote IS NOT NULL
 ON CONFLICT (kind, target_id, content_hash) DO NOTHING;
 """
 
@@ -197,11 +203,11 @@ def load_trades(conn: Any, dataset_id: UUID, run_id: UUID,
             res.skipped.append({"reason": reason, "reporter": rep, "partner": par, "commodity": cmd,
                                 "period_start": ps})
         cur.execute("""SELECT count(*) FILTER (WHERE cur_id IS NULL),
-                              count(*) FILTER (WHERE cur_id IS NOT NULL AND cur_value IS DISTINCT FROM value_usd),
-                              count(*) FILTER (WHERE cur_id IS NOT NULL AND cur_value = value_usd) FROM _tf""")
+                              count(*) FILTER (WHERE cur_id IS NOT NULL AND changed),
+                              count(*) FILTER (WHERE cur_id IS NOT NULL AND NOT changed) FROM _tf""")
         res.new, res.revised, res.unchanged = cur.fetchone()
         cur.execute("""SELECT rep_code, par_code, cmd_code, period_start::text, cur_value, value_usd FROM _tf
-                       WHERE cur_id IS NOT NULL AND cur_value IS DISTINCT FROM value_usd""")
+                       WHERE cur_id IS NOT NULL AND changed AND cur_value IS DISTINCT FROM value_usd""")
         res.revision_jumps = [dict(zip(("reporter", "partner", "commodity", "period_start", "old", "new"), r))
                               for r in cur.fetchall()]
     return res

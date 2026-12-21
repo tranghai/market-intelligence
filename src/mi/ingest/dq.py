@@ -83,6 +83,37 @@ def run_checks(conn: Any, dataset_id: UUID, run_id: UUID, kind: str, result: Loa
         elif code == "preview_cap_not_hit":
             hits = [s for s in skipped_by_connector if s.get("reason") == "preview_truncated"]
             add(code, sev, len(hits), written, {"calls_cut_off": hits[:5]})
+        elif code == "unmapped_group":
+            miss = [s for s in skipped_by_connector if s.get("reason") == "unknown_group"]
+            add(code, sev, len(miss), written + len(miss), {"examples": miss[:5]})
+        elif code == "groups_le_total":
+            if kind != "trade":
+                continue
+            tol = float(params.get("tolerance_pct", 0.5)) / 100
+            # Every block this run touched, read from the latest rows: main groups (no parent) against
+            # the total of the same partner, period and dimensions. Indented sub-items are left out.
+            checked, over, examples = conn.execute(f"""
+                WITH touched AS (SELECT DISTINCT x.partner_geo_id, x.flow_code, x.period_start, x.frequency,
+                                        x.dimensions {this_run}),
+                agg AS (
+                  SELECT t.partner_geo_id, t.period_start, t.frequency, t.dimensions,
+                         sum(f.trade_value_usd) FILTER (WHERE c.system_code = 'VN_CUSTOMS_GOODS'
+                                                        AND c.parent_class_id IS NULL) AS groups,
+                         max(f.trade_value_usd) FILTER (WHERE c.system_code = 'HS2022' AND c.code = 'TOTAL') AS total
+                  FROM touched t
+                  JOIN obs.trade_flows f ON f.dataset_id = %(ds)s AND f.is_latest
+                   AND f.partner_geo_id = t.partner_geo_id AND f.flow_code = t.flow_code
+                   AND f.period_start = t.period_start AND f.frequency = t.frequency AND f.dimensions = t.dimensions
+                  JOIN ref.classification_codes c ON c.class_id = f.class_id
+                  GROUP BY 1, 2, 3, 4)
+                SELECT count(*) FILTER (WHERE groups IS NOT NULL AND total IS NOT NULL),
+                       count(*) FILTER (WHERE groups > total * (1 + %(tol)s)),
+                       COALESCE(jsonb_agg(jsonb_build_object('partner', g.code, 'period_start', a.period_start,
+                                'frequency', a.frequency, 'dimensions', a.dimensions, 'groups', a.groups,
+                                'total', a.total)) FILTER (WHERE groups > total * (1 + %(tol)s)), '[]')
+                FROM agg a JOIN ref.geographies g ON g.geo_id = a.partner_geo_id""",
+                {**p, "tol": tol}).fetchone()
+            add(code, sev, over, checked, {"examples": (examples or [])[:5]})
         elif code == "partner_code_known":
             miss = [s for s in result.skipped if s["reason"] in ("unknown_reporter", "unknown_partner")]
             miss += [s for s in skipped_by_connector if s.get("reason") == "missing_iso"]

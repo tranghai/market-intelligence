@@ -39,30 +39,30 @@ datasets:
   - dataset_code: VN_CUSTOMS_TRADE_MONTHLY
     source_code: VN_CUSTOMS
     access_method: file
-    endpoint: https://www.customs.gov.vn (statistics section, VERIFY path)
+    endpoint: https://files.customs.gov.vn/CustomsCMS/TONG_CUC/ (PDF tables listed on www.customs.gov.vn)
     frequency: monthly
     schedule_cron: "0 7 * * *"
     license: null                      # read the site terms in week 0
     content_retention: full_text
     release_lag_days: 150              # 020.T for 12/2025 was printed 18/05/2026, about 140 days after year end
     freshness_sla_days: 180
-    policy: {allow_domains: [www.customs.gov.vn, customs.gov.vn], min_interval_s: 10, daily_quota: 200}
+    policy: {allow_domains: [www.customs.gov.vn, customs.gov.vn, files.customs.gov.vn], min_interval_s: 10, daily_quota: 200}
     rights: {may_embed: true, excerpt_max_chars: 300, cite_only: false}
-    connector: mi.connectors.customs:CustomsWorkbookConnector
+    connector: mi.connectors.customs:CustomsPdfConnector   # reads tables 015.T and 020.T (PDF)
 
   - dataset_code: VN_CUSTOMS_TRADE_HALFMONTH
     source_code: VN_CUSTOMS
     access_method: file
-    endpoint: https://www.customs.gov.vn (statistics section, VERIFY path)
+    endpoint: https://files.customs.gov.vn/CustomsCMS/TONG_CUC/ (PDF tables listed on www.customs.gov.vn)
     frequency: monthly
     schedule_cron: "0 7 * * *"
     license: null
     content_retention: full_text
     release_lag_days: 5                # half-month preliminary export table (013.K; 014.K is imports); no partner breakdown
     freshness_sla_days: 20
-    policy: {allow_domains: [www.customs.gov.vn, customs.gov.vn], min_interval_s: 10, daily_quota: 200}
+    policy: {allow_domains: [www.customs.gov.vn, customs.gov.vn, files.customs.gov.vn], min_interval_s: 10, daily_quota: 200}
     rights: {may_embed: true, excerpt_max_chars: 300, cite_only: false}
-    connector: mi.connectors.customs:CustomsWorkbookConnector
+    connector: mi.connectors.customs:CustomsPdfConnector   # reads table 013.K (PDF)
 
   - dataset_code: VN_NSO_SOCIOECON_MONTHLY
     source_code: VN_NSO

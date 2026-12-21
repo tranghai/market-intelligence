@@ -220,6 +220,17 @@ class NsoParseTest(unittest.TestCase):
         ytd = [p for p in points if p.dimensions.get("ytd_months")]
         self.assertTrue(all(str(p.period_start) == "2026-01-01" and str(p.period_end) == "2026-11-30" for p in ytd))
 
+    def test_short_subheadings(self):
+        """Some months head the paragraphs "Xuất khẩu hàng hóa" instead of "Kim ngạch xuất khẩu hàng hóa"."""
+        from mi.connectors.nso import parse_report
+        page = nso_page("Mười", 10, 2026, "64,67", "499,24", "03/11/2026")
+        page = page.replace("<strong>Kim ngạch xuất khẩu hàng hóa</strong>", "<strong>Xuất khẩu hàng hóa</strong></p><p>")
+        page = page.replace("<strong>Kim ngạch nhập khẩu hàng hóa</strong>", "<strong>Nhập khẩu hàng hóa</strong></p><p>")
+        points, skipped = parse_report(page, year=2026, month=10)
+        self.assertEqual((len(points), skipped), (10, []))
+        month_x = [p for p in points if p.flow_code == "X" and p.dimensions == {}][0]
+        self.assertEqual(str(month_x.value_usd), "64670000000.00")
+
     def test_missing_section_is_reported(self):
         from mi.connectors.nso import parse_report
         points, skipped = parse_report("<article><p>a) Công nghiệp</p></article>", year=2026, month=11)
@@ -233,6 +244,149 @@ class NsoParseTest(unittest.TestCase):
         self.assertEqual((len(points), skipped), (10, []))
         x_ytd = [p for p in points if p.flow_code == "X" and p.dimensions == {"ytd_months": 11}][0]
         self.assertEqual(str(x_ytd.value_usd), "564680000000.00")
+
+
+# --- Customs PDF tables: made-up pages, as the word positions pdfplumber gives -----------------
+COL_END = {"m_qty": 362.0, "m_val": 434.0, "ytd_qty": 491.0, "ytd_val": 567.0}
+
+
+def _w(text, x0, top):
+    return {"text": text, "x0": float(x0), "x1": float(x0) + 5.5 * len(text), "top": float(top)}
+
+
+def _right(text, x1, top):
+    return {"text": text, "x0": float(x1) - 5.5 * len(text), "x1": float(x1), "top": float(top)}
+
+
+def _label(text, top, x0=65.0):
+    out = []
+    for part in text.split(" "):
+        out.append(_w(part, x0, top))
+        x0 += 5.5 * len(part) + 3
+    return out
+
+
+def customs_page(form, status, period_lines, rows, printed=None):
+    """One page of a 4-column Customs table (013.K or 020.T layout). rows: (label, unit, {column: number})."""
+    words = [_w(f"Biểu", 453, 20), _w("số", 479, 20), _w(f"{form}/BCB-TC", 493, 20),
+             *_label(status, 34, 507)]
+    top = 50
+    for line in period_lines:
+        words += _label(line, top, 200)
+        top += 14
+    words += _label("Nước/Mặt hàng chủ yếu", top, 110) + [_w("ĐVT", 282, top)]
+    top += 14
+    words += [_right("Lượng", 353, top), _w("Trị", 370, top), _w("giá", 387, top - 0.2), _right("(USD)", 432, top),
+              _right("Lượng", 481, top), _w("Trị", 502, top), _w("giá", 518, top), _right("(USD)", 564, top)]
+    for label, unit, cells in rows:
+        top += 13
+        words += _label(label, top, 61 if unit is None else 65)
+        if unit:
+            words.append(_w(unit, 282, top))
+        words += [_right(v, COL_END[k], top) for k, v in cells.items()]
+    if printed:
+        words += _label(f"Ngày in: {printed}", top + 30, 430)
+    return words
+
+
+T020_2025 = [
+    ("HOA KỲ", None, {"m_val": "14.390.266.022", "ytd_val": "153.134.552.560"}),
+    ("Hàng thủy sản", "USD", {"m_val": "123.930.976", "ytd_val": "1.908.335.739"}),
+    ("Cà phê", "Tấn", {"m_qty": "15.899", "m_val": "73.836.586", "ytd_qty": "95.347", "ytd_val": "506.684.535"}),
+    ("Hàng hóa khác", "USD", {"m_val": "14.192.498.460", "ytd_val": "150.719.532.286"}),
+    ("TIỂU VƯƠNG QUỐC", None, {"m_val": "40.000.000", "ytd_val": "525.079.526"}),
+    ("ARẬP THỐNG NHẤT", None, {}),
+    ("Giày dép các loại", "USD", {"ytd_val": "25.079.526"}),
+    ("Hàng hóa khác", "USD", {"m_val": "40.000.000", "ytd_val": "500.000.000"}),
+    ("XỨ SỞ", None, {"ytd_val": "1.000"}),
+    ("Hàng hóa khác", "USD", {"ytd_val": "1.000"}),
+]
+
+T013_2026 = [
+    ("TỔNG TRỊ GIÁ", "USD", {"m_val": "20.349.079.979", "ytd_val": "96.813.368.870"}),
+    ("Trong đó: Doanh nghiệp có vốn đầu tư", "USD", {"m_val": "16.390.975.910", "ytd_val": "76.682.258.756"}),
+    ("trực tiếp nước ngoài", "", {}),
+    ("1 Hàng thủy sản", "USD", {"m_val": "401.014.120", "ytd_val": "2.118.480.958"}),
+    ("2 Gỗ và sản phẩm gỗ", "USD", {"m_val": "548.069.233", "ytd_val": "3.139.234.333"}),
+    ("- Sản phẩm gỗ", "USD", {"m_val": "361.856.311", "ytd_val": "2.024.914.019"}),
+    ("3 Hàng hóa khác", "USD", {"m_val": "19.399.996.626", "ytd_val": "91.555.653.579"}),
+]
+
+
+def t020(status="Chính thức", year=2025, rows=T020_2025, printed="18/05/2026"):
+    return [customs_page("020.T", status, [f"Tháng 12 năm {year}"], rows, printed)]
+
+
+def t013(rows=T013_2026):
+    return [customs_page("013.K", "Sơ bộ", ["Kỳ 1 tháng 3 năm 2026", "Từ ngày 01/03/2026 đến hết ngày 15/03/2026"],
+                         rows, "18/03/2026")]
+
+
+class CustomsParseTest(unittest.TestCase):
+    def test_country_table(self):
+        from mi.connectors.customs import check_sums, parse_tables, to_points
+        t = parse_tables(t020())
+        self.assertEqual((t.form, t.preliminary, t.year, t.month, str(t.printed_on)), ("020.T", False, 2025, 12, "2026-05-18"))
+        uae = [r for r in t.rows if r.kind == "country"][1]
+        self.assertEqual(uae.label, "TIỂU VƯƠNG QUỐC ARẬP THỐNG NHẤT")
+        shoes = [r for r in t.rows if r.label == "Giày dép các loại"][0]
+        self.assertEqual((shoes.country, shoes.cells), (uae.label, {"ytd_val": "25.079.526"}))   # empty month cell
+        points, skipped = to_points(t)
+        self.assertEqual(skipped, [{"reason": "unknown_country", "country": "XỨ SỞ", "rows": 2}])
+        coffee = [p for p in points if p.commodity == ("VN_CUSTOMS_GOODS", "COFFEE") and p.frequency == "Y"][0]
+        self.assertEqual((coffee.partner, str(coffee.value_usd), str(coffee.net_weight_kg), coffee.dimensions,
+                          str(coffee.period_start), str(coffee.period_end), coffee.is_preliminary),
+                         (("ISO3166", "USA"), "506684535", "95347000", {}, "2025-01-01", "2025-12-31", False))
+        self.assertIn("HOA KỲ | Cà phê | Tấn | 15.899 | 73.836.586 | 95.347 | 506.684.535", coffee.locator["quote"])
+        month = [p for p in points if p.commodity == ("VN_CUSTOMS_GOODS", "COFFEE") and p.frequency == "M"][0]
+        self.assertEqual((str(month.period_start), str(month.value_usd)), ("2025-12-01", "73836586"))
+        self.assertEqual(len(points), 13)
+        self.assertEqual(check_sums(t), [])
+
+    def test_half_month_table(self):
+        from mi.connectors.customs import parse_tables, to_points
+        t = parse_tables(t013())
+        self.assertEqual((t.form, t.half, str(t.period_from), str(t.period_to)), ("013.K", 1, "2026-03-01", "2026-03-15"))
+        points, skipped = to_points(t)
+        self.assertEqual(skipped, [])
+        fdi = [p for p in points if p.dimensions.get("ownership") == "fdi" and "ytd_to" in p.dimensions][0]
+        self.assertEqual((fdi.commodity, fdi.frequency, str(fdi.value_usd), fdi.dimensions),
+                         (("HS2022", "TOTAL"), "H", "76682258756", {"ownership": "fdi", "ytd_to": "2026-03-15"}))
+        wood = [p for p in points if p.commodity == ("VN_CUSTOMS_GOODS", "WOOD_PRODUCTS") and not p.dimensions][0]
+        self.assertEqual((str(wood.period_start), str(wood.period_end), wood.reference_period),
+                         ("2026-03-01", "2026-03-15", "2026-03-H1"))
+
+    def test_unknown_group_is_reported(self):
+        from mi.connectors.customs import parse_tables, to_points
+        rows = T013_2026 + [("4 Hàng mới lạ", "USD", {"m_val": "1", "ytd_val": "2"})]
+        _, skipped = to_points(parse_tables(t013(rows)))
+        self.assertEqual([s["reason"] for s in skipped], ["unknown_group"])
+
+    def test_names_match_migration(self):
+        """Every code and country the connector can write is created by migration 0009."""
+        from mi.connectors.customs import COUNTRIES, GROUPS
+        sql = (Path(__file__).resolve().parents[1] / "db" / "migrations" / "0009_customs_pdf_tables.sql").read_text(
+            encoding="utf-8")
+        for code in set(GROUPS.values()) | set(COUNTRIES.values()):
+            self.assertIn(f"('{code}',", sql, code)
+
+    @unittest.skipUnless(os.environ.get("MI_SAMPLES_DIR"), "real sample files are kept outside the repo")
+    def test_real_tables(self):
+        from mi.connectors.customs import check_sums, parse_tables, pdf_words, to_points
+        d = Path(os.environ["MI_SAMPLES_DIR"])
+        want = {"customs_013K_xuat_ky1_T2-2026.pdf": ("013.K", 106), "customs_013K_xuat_ky1_T3-2026.pdf": ("013.K", 120),
+                "customs_015T_xuat_thang_T4-2026.pdf": ("015.T", 112),
+                "customs_020T_xuat_thitruong_T12-2023_sobo.pdf": ("020.T", 2701),
+                "customs_020T_xuat_thitruong_T12-2025_chinhthuc.pdf": ("020.T", 2769)}
+        for name, (form, n) in want.items():
+            t = parse_tables(pdf_words((d / name).read_bytes()))
+            points, skipped = to_points(t)
+            self.assertEqual((t.form, len(points), skipped), (form, n, []), name)
+            # Customs rounds each cell, so groups may miss their total by a few dollars, never more.
+            self.assertTrue(all(abs(int(c["total"]) - int(c["sum"])) <= 5 for c in check_sums(t)), name)
+        t = parse_tables(pdf_words((d / "customs_015T_xuat_thang_T4-2026.pdf").read_bytes()))
+        coffee = [p for p in to_points(t)[0] if p.commodity[1] == "COFFEE" and p.dimensions == {"ytd_months": 4}][0]
+        self.assertEqual((str(coffee.value_usd), str(coffee.net_weight_kg)), ("3578105898", "782017000"))
 
 
 @unittest.skipUnless(DB_READY, "needs psycopg and PGDATABASE (a built database)")
@@ -428,6 +582,65 @@ class RunnerTest(unittest.TestCase):
         self.apis.nso_nov_export = "65,32"
         self.assertEqual((s.rows_new, s.rows_revised), (0, 1), s)
         self.assertEqual(str(self.q(nov)), "65400000000.00")
+
+    def customs(self, code, tables, urls=None):
+        """Run a Customs dataset on made-up tables written as files (the PDF reading is replaced)."""
+        import mi.connectors.customs as customs
+        files = []
+        for i, pages in enumerate(tables):
+            f = Path(self.tmp.name) / f"{code}_{len(os.listdir(self.tmp.name))}_{i}.pdf"
+            f.write_text(json.dumps(pages), encoding="utf-8")
+            files.append(str(f))
+        real = customs.pdf_words
+        customs.pdf_words = lambda payload: json.loads(payload.decode("utf-8"))
+        try:
+            return self.run_dataset(self.conn, code, self.store, transport=self.apis, sleep=lambda s: None,
+                                    config_override={"files": files, "source_urls": urls or []})
+        finally:
+            customs.pdf_words = real
+
+    def test_9zz_customs_tables(self):
+        self.approve("VN_CUSTOMS_TRADE_MONTHLY")
+        self.approve("VN_CUSTOMS_TRADE_HALFMONTH")
+        url = "https://files.customs.gov.vn/CustomsCMS/TONG_CUC/2026/5/18/2025-T12T-5X(VN-CT).pdf"
+        latest = """SELECT {} FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id)
+                    JOIN ref.classification_codes c USING (class_id) JOIN ref.geographies g ON g.geo_id = t.partner_geo_id
+                    WHERE d.dataset_code = 'VN_CUSTOMS_TRADE_MONTHLY' AND t.is_latest AND g.code = 'USA'
+                      AND c.code = 'COFFEE' AND t.frequency = 'Y'"""
+        # The half-month table goes to the half-month set only.
+        s = self.customs("VN_CUSTOMS_TRADE_MONTHLY", [t020("Sơ bộ"), t013()], [url, url])
+        self.assertEqual((s.state, s.records_fetched, s.rows_new), ("PARTIAL_SUCCESS", 1, 13), s)
+        self.assertTrue(all(c["outcome"] == "pass" for c in s.checks), s.checks)
+        self.assertEqual(self.q(latest.format("t.is_preliminary")), True)
+        self.assertEqual(self.q("""SELECT count(*) FROM obs.dataset_releases r JOIN catalog.source_datasets d
+                                   USING (dataset_id) WHERE d.dataset_code = 'VN_CUSTOMS_TRADE_MONTHLY'
+                                     AND r.release_date = '2026-05-18' AND r.reference_period = '2025-12'"""), 1)
+        # The official table with the same numbers replaces every preliminary value.
+        s = self.customs("VN_CUSTOMS_TRADE_MONTHLY", [t020()])
+        self.assertEqual((s.rows_new, s.rows_revised, s.rows_unchanged), (0, 13, 0), s)
+        self.assertEqual(self.q(latest.format("t.is_preliminary")), False)
+        self.assertEqual(str(self.q(latest.format("t.net_weight_kg"))), "95347000.000")
+        # A preliminary table read again later never replaces official figures.
+        s = self.customs("VN_CUSTOMS_TRADE_MONTHLY", [t020("Sơ bộ")])
+        self.assertEqual((s.rows_new, s.rows_revised, s.rows_unchanged), (0, 0, 13), s)
+        self.assertEqual(self.q("""SELECT count(*) FROM evidence.evidence_items e JOIN catalog.source_datasets d
+                                   USING (dataset_id) WHERE d.dataset_code = 'VN_CUSTOMS_TRADE_MONTHLY'
+                                     AND e.quote_excerpt LIKE %s""", "%HOA KỲ | Cà phê%"), 4)
+        # Half month: groups and total; a group Customs adds later stops the run until it is mapped.
+        s = self.customs("VN_CUSTOMS_TRADE_HALFMONTH", [t020(), t013()])
+        self.assertEqual((s.state, s.records_fetched, s.rows_new), ("SUCCEEDED", 1, 12), s)
+        self.assertEqual({c["check_code"]: c["outcome"] for c in s.checks}.get("groups_le_total"), "pass")
+        s = self.customs("VN_CUSTOMS_TRADE_HALFMONTH",
+                         [t013(T013_2026 + [("4 Hàng mới lạ", "USD", {"m_val": "1", "ytd_val": "2"})])])
+        self.assertEqual(s.state, "QUARANTINED", s)
+        self.assertIn("unmapped_group", s.error)
+        # Groups that add up to more than the total are flagged, and the load stays.
+        too_big = [r if r[0] != "3 Hàng hóa khác" else (r[0], r[1], {"m_val": "29.399.996.626",
+                                                                         "ytd_val": "91.555.653.579"})
+                   for r in T013_2026]
+        s = self.customs("VN_CUSTOMS_TRADE_HALFMONTH", [t013(too_big)])
+        self.assertEqual(s.state, "SUCCEEDED", s)
+        self.assertEqual({c["check_code"]: c["outcome"] for c in s.checks}["groups_le_total"], "warn")
 
 
 if __name__ == "__main__":

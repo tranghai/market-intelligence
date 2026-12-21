@@ -84,8 +84,11 @@ def _connector(class_path: str) -> Any:
 
 
 def run_dataset(conn: Any, dataset_code: str, store: ObjectStore, transport: Transport = urllib_transport,
-                job_type: str = "incremental", sleep: Any = None) -> RunSummary:
-    """conn: psycopg connection (autocommit off), as the table owner or a mi_ingest login."""
+                job_type: str = "incremental", sleep: Any = None,
+                config_override: dict[str, Any] | None = None) -> RunSummary:
+    """conn: psycopg connection (autocommit off), as the table owner or a mi_ingest login.
+    config_override: added on top of catalog.connector_configs for this run only, such as
+    {"files": [...]} for tables saved by hand."""
     ds = _load_dataset(conn, dataset_code)
     if not ds["connector_class"]:
         raise ValueError(f"{dataset_code} has no connector config")
@@ -127,7 +130,7 @@ def run_dataset(conn: Any, dataset_code: str, store: ObjectStore, transport: Tra
                           daily_quota=ds["daily_quota"], max_bytes=int(ds["max_bytes"]))
     rights = Rights(ds["may_store_raw"], ds["may_transform"], ds["may_embed"], ds["may_quote"],
                     ds["excerpt_max_chars"], ds["cite_only"])
-    config = dict(ds["config"] or {})
+    config = {**(ds["config"] or {}), **(config_override or {})}
     if ds["secret_ref"]:
         config["secret_ref"] = ds["secret_ref"]          # a name like env:COMTRADE_API_KEY, never the secret
     ctx = FetchContext(run_id=str(run_id), dataset_code=dataset_code, source_code=ds["source_code"], tenant_id=None,

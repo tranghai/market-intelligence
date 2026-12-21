@@ -112,8 +112,9 @@ Then run each file, in this order, with
 | 9 | `migrations/0006_w1_registry_fixes.sql` | week 1 release lags, 10 mirror partners, `TRADE_NEWS`, legal set narrowed to FTAs |
 | 10 | `migrations/0007_comtrade_vn_partners.sql` | Comtrade with Viet Nam as reporter asks only for the 19 tracked markets and World |
 | 11 | `migrations/0008_nso_monthly_report.sql` | the NSO monthly report is found through its listing page |
-| 12 | `seeds/load_reference_csv.sql` | 34 + 63 provinces, the crosswalk, and the pilot HS codes from `reference/*.csv` |
-| 13 | `roles_and_grants.sql` | the four group roles and their rights; must run last |
+| 12 | `migrations/0009_customs_pdf_tables.sql` | Customs PDF tables: 59 commodity groups, 85 countries, the connector settings |
+| 13 | `seeds/load_reference_csv.sql` | 34 + 63 provinces, the crosswalk, and the pilot HS codes from `reference/*.csv` |
+| 14 | `roles_and_grants.sql` | the four group roles and their rights; must run last |
 
 The order matters: each file uses tables from the ones before it, and the grants must
 come after every table exists. Every file must finish with no `ERROR`; if one fails, drop
@@ -241,9 +242,9 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
-## Update a database you already built (migrations 0006 to 0008)
+## Update a database you already built (migrations 0006 to 0009)
 
-A database built before 0006, 0007 or 0008 needs these files, from the `db` folder. All are safe
+A database built before 0006, 0007, 0008 or 0009 needs these files, from the `db` folder. All are safe
 to run again and leave your loaded data as it is:
 
 ```powershell
@@ -252,11 +253,13 @@ $env:PGCLIENTENCODING = "UTF8"
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0006_w1_registry_fixes.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0007_comtrade_vn_partners.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0008_nso_monthly_report.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0009_customs_pdf_tables.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
 ```
 
 0006 prints the five changed datasets with their new lags, 0007 the partner list for
-Comtrade with Viet Nam as reporter, 0008 the NSO listing page, and the last file adds the
+Comtrade with Viet Nam as reporter, 0008 the NSO listing page, 0009 the two Customs
+connector rows and the number of commodity groups (59), and the last file adds the
 pilot HS codes. None of the migrations adds tables, so the grants need no rerun.
 
 `checks/check_db.sql` is written for a fresh build. On a database where you already ran
@@ -337,6 +340,32 @@ were new, revised, unchanged or skipped. A run ends as:
 
 Running it again is safe: unchanged files and values add nothing, and a changed value
 becomes revision 1 with the old row kept.
+
+## Load Customs tables saved from the website
+
+Customs publishes its statistics as PDF tables. Save the tables from www.customs.gov.vn
+(Thống kê) into `data\customs\` (ignored by git), then give each file and the address it
+came from; the address is what citations point to, and its date part gives the release date:
+
+```powershell
+python -m mi.ingest.run --dataset VN_CUSTOMS_TRADE_MONTHLY --dataset VN_CUSTOMS_TRADE_HALFMONTH `
+  --file "data\customs\2025-T12T-5X(VN-CT).pdf" `
+  --source-url "https://files.customs.gov.vn/CustomsCMS/TONG_CUC/2026/5/18/2025-T12T-5X(VN-CT).pdf"
+```
+
+| Table | Dataset | What is loaded |
+| --- | --- | --- |
+| 013.K | `VN_CUSTOMS_TRADE_HALFMONTH` | exports per half month and year to date, by commodity group, preliminary |
+| 015.T | `VN_CUSTOMS_TRADE_MONTHLY` | exports per month and year to date, by commodity group, preliminary |
+| 020.T | `VN_CUSTOMS_TRADE_MONTHLY` | exports per month and year to date, by country and commodity group |
+
+Each dataset reads only its own tables, so the same files can go to both. A December
+table's year to date is stored as the year (frequency `Y`). The official table ("Chính
+thức") replaces the preliminary one ("Sơ bộ") even where the numbers are equal, and a
+preliminary table read later never replaces official figures. A commodity group Customs
+has not printed before stops the run (`unmapped_group`) until it is added to
+`src/mi/connectors/customs.py` and a migration; a country not yet mapped is skipped and
+listed in `ingest.quarantine_records`.
 
 
 | Path | Purpose |
