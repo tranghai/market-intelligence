@@ -113,9 +113,38 @@ class TradePoint:
 
 
 @dataclass
+class ChunkPiece:
+    """One chunk of a document, as doc.document_chunks stores it."""
+    text: str | None
+    page_from: int | None = None
+    page_to: int | None = None
+    section_path: list[str] = field(default_factory=list)
+    char_start: int | None = None
+    char_end: int | None = None
+
+
+@dataclass
+class DocumentItem:
+    """A document for doc.documents and its current version. A new text_sha256 makes a new version."""
+    canonical_url: str
+    title: str | None
+    doc_type: str                       # legal_text, news, stat_report ... (doc.documents CHECK)
+    chunks: list[ChunkPiece]
+    text_sha256: str
+    publisher: str | None = None
+    language: str = "vi"
+    published_at: datetime | None = None
+    sector_codes: list[str] = field(default_factory=list)
+    page_count: int | None = None
+    parser: str | None = None
+    injection_risk: str = "none"        # none, low, high
+
+
+@dataclass
 class ParsedBatch:
     indicators: list[IndicatorPoint] = field(default_factory=list)
     trades: list[TradePoint] = field(default_factory=list)
+    documents: list[DocumentItem] = field(default_factory=list)
     skipped: list[dict[str, Any]] = field(default_factory=list)   # rows the connector could not read
 
 

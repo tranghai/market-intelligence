@@ -113,8 +113,9 @@ Then run each file, in this order, with
 | 10 | `migrations/0007_comtrade_vn_partners.sql` | Comtrade with Viet Nam as reporter asks only for the 19 tracked markets and World |
 | 11 | `migrations/0008_nso_monthly_report.sql` | the NSO monthly report is found through its listing page |
 | 12 | `migrations/0009_customs_pdf_tables.sql` | Customs PDF tables: 59 commodity groups, 85 countries, the connector settings |
-| 13 | `seeds/load_reference_csv.sql` | 34 + 63 provinces, the crosswalk, and the pilot HS codes from `reference/*.csv` |
-| 14 | `roles_and_grants.sql` | the four group roles and their rights; must run last |
+| 13 | `migrations/0010_documents.sql` | FTA texts saved by hand: access policy and connector |
+| 14 | `seeds/load_reference_csv.sql` | 34 + 63 provinces, the crosswalk, and the pilot HS codes from `reference/*.csv` |
+| 15 | `roles_and_grants.sql` | the four group roles and their rights; must run last |
 
 The order matters: each file uses tables from the ones before it, and the grants must
 come after every table exists. Every file must finish with no `ERROR`; if one fails, drop
@@ -242,9 +243,9 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
-## Update a database you already built (migrations 0006 to 0009)
+## Update a database you already built (migrations 0006 to 0010)
 
-A database built before 0006, 0007, 0008 or 0009 needs these files, from the `db` folder. All are safe
+A database built before 0006, 0007, 0008, 0009 or 0010 needs these files, from the `db` folder. All are safe
 to run again and leave your loaded data as it is:
 
 ```powershell
@@ -254,6 +255,7 @@ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0006_w1_registry_fixes.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0007_comtrade_vn_partners.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0008_nso_monthly_report.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0009_customs_pdf_tables.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0010_documents.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
 ```
 
@@ -377,6 +379,30 @@ listed in `ingest.quarantine_records`.
 | `infra/qdrant_init.py`, `infra/qdrant_collections.py`, `infra/tools.Dockerfile` | Qdrant collection and the small Python image |
 | `registry/w1_export.yaml`, `scripts/registry_diff.py` | reviewed registry of the week 1 datasets and its check |
 | `src/mi/connectors/contract.py` | connector protocol, raw object key, retention trim, `can_fetch` helper |
+
+## Documents: FTA texts into doc.* and Qdrant
+
+Save the texts (PDF, .docx, HTML or text; save an old .doc as .docx) into `data\docs\fta\`
+and load them, with the address each came from:
+
+```powershell
+python -m pip install -e .[embed]          # BGE-M3 through FlagEmbedding; brings torch
+python infra\qdrant_init.py                # once: collection mi_chunks_v1 and alias mi_chunks
+python -m mi.ingest.run --dataset VN_LEGAL_FTA_TEXTS --file "data\docs\fta\TT-11-2020-TT-BCT.pdf" --source-url "https://..."
+python -m mi.docs.index                    # embeds the new chunks and writes them to Qdrant
+python -m mi.docs.search "quy tắc xuất xứ hàng dệt may trong EVFTA"
+```
+
+The runner splits each text by chapter and article (tables keep their header row on every
+chunk), writes `doc.documents`, a version, the chunks and one evidence row per chunk with its
+pages, section and character span, and queues the chunks in `ops.index_outbox`. The same file
+again adds nothing; changed text adds a version and queues the old chunks for deletion. The
+indexer embeds with BGE-M3 (GPU in fp16 if torch sees CUDA, otherwise CPU; the model, about
+2.3 GB, downloads on first use) and keeps no text in Qdrant: text and citations come from
+Postgres by chunk id. A scanned PDF has no text layer and is reported as `no_text`.
+
+`TRADE_NEWS` (RSS, excerpts of 300 characters, no article pages fetched) uses the same path once
+a feed is added to its connector config and its domain to `allow_domains`.
 
 ## What was tested, and what was not
 
