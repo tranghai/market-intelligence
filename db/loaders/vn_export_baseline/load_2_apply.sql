@@ -144,6 +144,9 @@ SELECT f.dataset_id, f.reporter_geo_id, f.partner_geo_id, f.flow_code, f.class_i
 FROM _f f
 WHERE f.cur_flow_id IS NULL OR f.cur_value IS DISTINCT FROM f.value_usd;
 
+-- Evidence for the rows just written, so they can be cited (migration 0014) --------
+SELECT evidence.cover_numbers(x.dataset_id) AS evidence_rows_added FROM (SELECT DISTINCT dataset_id FROM _f) x;
+
 -- Summary ------------------------------------------------------------------------
 \echo
 \echo 'Raw asset (upload the CSV to the mi-raw bucket under this key to keep the original):'

@@ -234,7 +234,7 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
         return None
     sql = """
     SELECT e.evidence_id, e.kind::text AS kind, e.target_id, e.locator, e.quote_excerpt, e.source_url,
-           e.source_published_at, e.retrieved_at, d.dataset_code, d.name AS dataset_name, s.publisher,
+           e.source_published_at, e.retrieved_at, e.origin_publisher, e.origin_title, e.citation_hop, d.dataset_code, d.name AS dataset_name, s.publisher,
            COALESCE(r.may_quote, false) AS may_quote, COALESCE(r.cite_only, false) AS cite_only,
            COALESCE(r.attribution_required, true) AS attribution_required
     FROM evidence.evidence_items e
@@ -280,5 +280,6 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
     pages = loc.get("page") or loc.get("page_from")
     ev["citation"] = ", ".join(str(x) for x in [ev["publisher"], where,
                                                 f"trang {pages}" if pages else None,
+                                                ev["origin_title"],
                                                 ev["source_url"], f"truy cập {str(ev['retrieved_at'])[:10]}"] if x)
     return ev

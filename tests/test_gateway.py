@@ -114,6 +114,11 @@ class GatewayToolsTest(unittest.TestCase):
                          ("USA", 2000000, "2025-01-01", False))
         self.assertIn("FOB", res["note"])
         self.assertEqual(row["reporter"], "VNM")
+        from mi.gateway.tools import get_evidence
+        ev = get_evidence(self.conn, row["evidence_id"])         # a baseline figure can be cited
+        self.assertEqual((ev["kind"], ev["target"]["value_usd"], ev["quote_excerpt"], ev["citation_hop"]),
+                         ("trade_flow", 2000000, None, 1))
+        self.assertIn("020.T", ev["citation"])
         mirror = query_metric(self.conn, "trade", reporter="usa", partner="VNM", flow="M")
         self.assertTrue(all(r["reporter"] == "USA" for r in mirror["rows"]), mirror)
         none = query_metric(self.conn, "trade", partner="USA", commodity="TOTAL", dimensions={"ytd_months": 4})
