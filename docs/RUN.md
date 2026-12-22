@@ -404,6 +404,29 @@ Postgres by chunk id. A scanned PDF has no text layer and is reported as `no_tex
 `TRADE_NEWS` (RSS, excerpts of 300 characters, no article pages fetched) uses the same path once
 a feed is added to its connector config and its domain to `allow_domains`.
 
+## Retrieval Gateway (MCP server)
+
+Agents read data only through the gateway's four tools, run as `mi_app` so row-level
+security applies, and only from datasets that may be used now (`catalog.can_fetch`):
+
+| Tool | Returns |
+| --- | --- |
+| `list_datasets(topic)` | usable datasets, the periods and documents they cover, how they may be quoted and cited |
+| `query_metric(metric, partner, commodity, flow, period_from, period_to, frequency, dataset, dimensions)` | trade flows (`metric="trade"`) or an indicator, with release date, preliminary flag and evidence id |
+| `search_documents(query, k, dataset)` | passages with title, pages, section, url and evidence id; text follows the dataset's retention |
+| `get_evidence(evidence_id)` | what the evidence supports, its source and locator, the quote where allowed, a citation line |
+
+Set `MI_GATEWAY_DSN` in `.env` to a login that acts as `mi_app` (`infra/dev_logins.sql`, `app_pw`), then:
+
+```powershell
+python -m mi.gateway.smoke                                   # the tools through MCP, in one process
+python -m mi.gateway.smoke --search "quy tắc xuất xứ hàng dệt may"
+npx @modelcontextprotocol/inspector python -m mi.gateway     # try the tools by hand (needs Node.js)
+```
+
+Each call is written to `ops.audit_events` (tool, arguments, rows, milliseconds); a server
+process allows `MI_GATEWAY_MAX_CALLS` calls (default 200).
+
 ## What was tested, and what was not
 
 Tested on PostgreSQL 16 (Linux): `db/build_db.sh` and `infra/db_init.sh` built the
