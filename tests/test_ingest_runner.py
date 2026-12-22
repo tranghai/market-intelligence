@@ -64,7 +64,12 @@ class FakeApis:
 
     def __init__(self):
         self.wb = {"TX.VAL.MRCH.CD.WT": {"2023": 354e9, "2024": 405e9, "2022": None},
-                   "TM.VAL.MRCH.CD.WT": {"2023": 326e9, "2024": 380e9}}
+                   "TM.VAL.MRCH.CD.WT": {"2023": 326e9, "2024": 380e9},
+                   "NE.EXP.GNFS.CD": {"2023": 376e9, "2024": 432e9},
+                   "NE.EXP.GNFS.ZS": {"2023": 86.7, "2024": 90.6},
+                   "NE.EXP.GNFS.KD.ZG": {"2023": -2.5, "2024": 14.3},   # growth may be negative
+                   "NY.GDP.MKTP.CD": {"2023": 434e9, "2024": 476e9},
+                   "BX.KLT.DINV.CD.WD": {"2023": 18.5e9, "2024": 20.2e9}}
         self.wb_country = "VNM"
         self.comtrade_iso_off = False
         self.nso_nov_export = "65,32"
@@ -436,13 +441,16 @@ class RunnerTest(unittest.TestCase):
         self.approve("WB_WDI_TRADE_VN")
         s = self.go("WB_WDI_TRADE_VN")
         self.assertEqual(s.state, "SUCCEEDED", s)
-        self.assertEqual((s.rows_new, s.rows_revised, s.raw_new), (4, 0, 2))
+        self.assertEqual((s.rows_new, s.rows_revised, s.raw_new), (14, 0, 7))
         self.assertEqual(self.q("""SELECT count(*) FROM obs.indicator_observations o JOIN catalog.source_datasets d
-                                   USING (dataset_id) WHERE d.dataset_code = 'WB_WDI_TRADE_VN' AND o.is_latest"""), 4)
+                                   USING (dataset_id) WHERE d.dataset_code = 'WB_WDI_TRADE_VN' AND o.is_latest"""), 14)
+        self.assertEqual(self.q("""SELECT o.value FROM obs.indicator_observations o JOIN ref.indicators i USING (indicator_id)
+                                   WHERE i.indicator_code = 'EXPORT_GS_GROWTH_WDI' AND o.period_start = '2023-01-01'
+                                     AND o.is_latest"""), -2.5)
         keys = self.admin.execute("""SELECT object_key FROM ingest.raw_assets a JOIN catalog.source_datasets d
                                      USING (dataset_id) WHERE d.dataset_code = 'WB_WDI_TRADE_VN'""").fetchall()
         self.admin.commit()
-        self.assertEqual(len(keys), 2)
+        self.assertEqual(len(keys), 7)
         for (k,) in keys:
             self.assertTrue(self.store.exists(k), k)
         self.assertTrue(all(c["outcome"] == "pass" for c in s.checks), s.checks)
@@ -450,7 +458,7 @@ class RunnerTest(unittest.TestCase):
     def test_3_rerun_changes_nothing(self):
         s = self.go("WB_WDI_TRADE_VN")
         self.assertEqual((s.state, s.rows_new, s.rows_revised, s.rows_unchanged, s.raw_new),
-                         ("SUCCEEDED", 0, 0, 4, 0))
+                         ("SUCCEEDED", 0, 0, 14, 0))
 
     def test_4_changed_value_is_a_revision(self):
         self.apis.wb["TX.VAL.MRCH.CD.WT"]["2024"] = 406e9
