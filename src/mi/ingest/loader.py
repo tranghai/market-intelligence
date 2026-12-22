@@ -4,6 +4,9 @@ Rules, the same as the export baseline loader (db/loaders/vn_export_baseline):
   * a grain is (dataset, indicator or flow keys, period); one row per grain is is_latest;
   * a value that did not change adds nothing;
   * a changed value adds revision_no + 1 and turns the old row's is_latest off;
+  * values are rounded to the stored scale (6 decimals for indicators, cents for trade values,
+    grams for weights) before they are compared, so a source that sends more decimals than the
+    column keeps (World Bank percentages, Comtrade values) does not read as revised on every run;
   * a release row (dataset, release_date, reference_period) is made only when rows are written.
 Points whose codes are not in ref.* are returned as skipped, not guessed.
 """
@@ -151,7 +154,7 @@ def load_indicators(conn: Any, dataset_id: UUID, run_id: UUID,
         return res
     with conn.cursor() as cur:
         cur.execute("""CREATE TEMP TABLE _ip (seq int, ind_sys text, ind_code text, geo_sys text, geo_code text,
-                       period_start date, period_end date, frequency text, value numeric, ref_period text,
+                       period_start date, period_end date, frequency text, value numeric(30,6), ref_period text,
                        unit_code text, locator jsonb, raw_asset_id uuid, release_date date) ON COMMIT DROP""")
         with cur.copy("COPY _ip FROM STDIN") as cp:
             for seq, (p, asset, rel_date) in enumerate(items):
@@ -184,7 +187,7 @@ def load_trades(conn: Any, dataset_id: UUID, run_id: UUID,
     with conn.cursor() as cur:
         cur.execute("""CREATE TEMP TABLE _tp (seq int, rep_sys text, rep_code text, par_sys text, par_code text,
                        flow_code text, cmd_sys text, cmd_code text, period_start date, period_end date,
-                       frequency text, value_usd numeric, net_weight_kg numeric, ref_period text,
+                       frequency text, value_usd numeric(20,2), net_weight_kg numeric(20,3), ref_period text,
                        raw_asset_id uuid, release_date date, dims jsonb, is_prelim boolean, quote text,
                        locator jsonb) ON COMMIT DROP""")
         with cur.copy("COPY _tp FROM STDIN") as cp:

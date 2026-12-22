@@ -66,7 +66,7 @@ class FakeApis:
         self.wb = {"TX.VAL.MRCH.CD.WT": {"2023": 354e9, "2024": 405e9, "2022": None},
                    "TM.VAL.MRCH.CD.WT": {"2023": 326e9, "2024": 380e9},
                    "NE.EXP.GNFS.CD": {"2023": 376e9, "2024": 432e9},
-                   "NE.EXP.GNFS.ZS": {"2023": 86.7, "2024": 90.6},
+                   "NE.EXP.GNFS.ZS": {"2023": 86.7, "2024": 90.6019837512943},   # the API sends more decimals than the column keeps
                    "NE.EXP.GNFS.KD.ZG": {"2023": -2.5, "2024": 14.3},   # growth may be negative
                    "NY.GDP.MKTP.CD": {"2023": 434e9, "2024": 476e9},
                    "BX.KLT.DINV.CD.WD": {"2023": 18.5e9, "2024": 20.2e9}}
