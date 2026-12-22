@@ -138,6 +138,7 @@ class DocumentItem:
     page_count: int | None = None
     parser: str | None = None
     injection_risk: str = "none"        # none, low, high
+    doc_number: str | None = None       # legal texts: 14/2026/TT-BCT, ties to doc.legal_register
 
 
 @dataclass

@@ -34,6 +34,22 @@ Chương II
 Hạt tiêu được coi là có xuất xứ thuần túy khi được trồng và thu hái tại lãnh thổ của một Bên ký kết, theo quy định của văn bản thử nghiệm này.
 """
 
+OLD_LAW = """BỘ THỬ NGHIỆM
+Số: 99/2020/TT-BCT
+Chương I
+Điều 1. Phạm vi
+Văn bản cũ, đã bị bãi bỏ, dùng để thử ngày hiệu lực.
+Điều 2. Quế
+Quế được coi là có xuất xứ thuần túy khi được trồng và thu hái tại lãnh thổ của một Bên, theo văn bản cũ này.
+"""
+REGISTER = [
+    {"doc_number": "99/2020/TT-BCT", "title": "Văn bản cũ thử nghiệm", "agreement": "TEST",
+     "effective_from": __import__("datetime").date(2020, 8, 1)},
+    {"doc_number": "98/2026/TT-BCT", "title": "Văn bản mới thử nghiệm", "agreement": "TEST",
+     "effective_from": __import__("datetime").date(2026, 5, 10),
+     "relations": [{"relation": "repeals", "to_doc": "99/2020/TT-BCT"}]},
+]
+
 
 @unittest.skipUnless(DB_READY, "needs psycopg and PGDATABASE (a built database)")
 class GatewayToolsTest(unittest.TestCase):
@@ -58,9 +74,15 @@ class GatewayToolsTest(unittest.TestCase):
         ingest.commit()
         f = Path(cls.tmp.name) / "Van ban cong truy xuat.txt"
         f.write_text(LAW, encoding="utf-8")
+        old = Path(cls.tmp.name) / "Van ban cu.txt"
+        old.write_text(OLD_LAW, encoding="utf-8")
         s = run_dataset(ingest, "VN_LEGAL_FTA_TEXTS", LocalStore(cls.tmp.name),
-                        config_override={"files": [str(f)], "source_urls": ["https://vbpl.vn/test/gateway"]})
+                        config_override={"files": [str(f), str(old)],
+                                         "source_urls": ["https://vbpl.vn/test/gateway", "https://vbpl.vn/test/old"]})
         assert s.state == "SUCCEEDED", s
+        from mi.docs.legal_register import DEFAULT_FILE, load, read
+        load(ingest, REGISTER + read(DEFAULT_FILE))
+        ingest.commit()
         cls.ingest = ingest
         cls.conn = psycopg.connect(autocommit=True)
         cls.conn.execute("SET ROLE mi_app")
@@ -123,6 +145,36 @@ class GatewayToolsTest(unittest.TestCase):
         self.assertIn("https://vbpl.vn/test/gateway", ev["citation"])
         self.assertIsNone(get_evidence(self.conn, "not-an-id"))
         self.__class__.qdrant = client
+
+        # Legal validity: the old text is repealed from 2026-05-10.
+        q = "quế xuất xứ thuần túy"
+        urls = lambda hits: {h["url"]: h for h in hits}  # noqa: E731
+        now = urls(search_documents(self.conn, client, "mi_chunks_v1", HashEmbedder(), q, k=5,
+                                    dataset="VN_LEGAL_FTA_TEXTS", as_of="2026-12-22"))
+        self.assertNotIn("https://vbpl.vn/test/old", now)
+        self.assertEqual(now["https://vbpl.vn/test/gateway"]["legal_status"], None)   # no number: not a register text
+        kept = urls(search_documents(self.conn, client, "mi_chunks_v1", HashEmbedder(), q, k=5,
+                                     dataset="VN_LEGAL_FTA_TEXTS", as_of="2026-12-22", include_expired=True))
+        old = kept["https://vbpl.vn/test/old"]
+        self.assertEqual((old["doc_number"], old["legal_status"], old["in_force_until"], old["repealed_by"]),
+                         ("99/2020/TT-BCT", "expired", "2026-05-10", ["98/2026/TT-BCT"]))
+        then = urls(search_documents(self.conn, client, "mi_chunks_v1", HashEmbedder(), q, k=5,
+                                     dataset="VN_LEGAL_FTA_TEXTS", as_of="2025-01-01"))
+        self.assertEqual(then["https://vbpl.vn/test/old"]["legal_status"], "in_force")
+        ev = get_evidence(self.conn, old["evidence_id"])
+        self.assertEqual((ev["target"]["doc_number"], ev["target"]["legal_status_today"]), ("99/2020/TT-BCT", "expired"))
+        self.assertIn("số 99/2020/TT-BCT", ev["citation"])
+
+    def test_legal_register(self):
+        st = lambda n, d: self.conn.execute("SELECT doc.legal_status(%s, %s)", (n, d)).fetchone()[0]  # noqa: E731
+        self.assertEqual(st("11/2020/TT-BCT", "2026-05-09"), "in_force")
+        self.assertEqual(st("11/2020/TT-BCT", "2026-05-10"), "expired")
+        self.assertEqual(st("14/2026/TT-BCT", "2026-01-01"), "not_yet")
+        self.assertEqual(st("14/2026/TT-BCT", "2026-12-22"), "in_force")
+        self.assertEqual(st("no/such/TT-BCT", "2026-12-22"), "unknown")
+        amended = self.conn.execute("SELECT amended_by FROM doc.v_legal_status WHERE doc_number = '05/2022/TT-BCT'"
+                                    ).fetchone()[0]
+        self.assertEqual(amended, ["32/2022/TT-BCT (2023-01-01)"])
 
     @unittest.skipIf(create_connected_server_and_client_session is None, "mcp 1.x not installed")
     def test_mcp_round_trip(self):

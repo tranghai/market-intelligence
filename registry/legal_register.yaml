@@ -1,0 +1,94 @@
+# Legal texts for the export brief: rules of origin under Viet Nam's FTAs.
+# Draft by Claude, 2026-12-22. Load with: python -m mi.docs.legal_register
+# Each date was read on the page in `source_url` on 22/12/2026; a date left empty was not
+# confirmed there. Relations say which text amends, repeals or corrects which; a repealed
+# text stops being in force on the repealing text's effective date.
+# To add a text: add an entry, rerun the loader. Documents are matched by their number
+# ("Số: 14/2026/TT-BCT" in the text, or a file name like EVFTA_14-2026_TT-BCT.pdf).
+texts:
+  # ---------- EVFTA ----------
+  - doc_number: 11/2020/TT-BCT
+    title: Quy định quy tắc xuất xứ hàng hóa trong Hiệp định EVFTA
+    agreement: EVFTA
+    issuer: Bộ Công Thương
+    issued_on: 2020-06-15
+    effective_from: 2020-08-01
+    source_url: https://trungtamwto.vn/chuyen-de/15605-bo-cong-thuong-ban-hanh-thong-tu-so-112020tt-bct-quy-dinh-ve-quy-tac-xuat-xu-hang-hoa-trong-evfta
+  - doc_number: 41/2022/TT-BCT
+    title: Sửa đổi, bổ sung một số điều của Thông tư 11/2020/TT-BCT (quy tắc xuất xứ EVFTA)
+    agreement: EVFTA
+    issuer: Bộ Công Thương
+    issued_on: 2022-12-30
+    effective_from: 2023-02-20
+    source_url: https://trungtamwto.vn/chuyen-de/32285-thong-tu-so-412022tt-bct-sua-doi-bo-sung-mot-so-dieu-cua-thong-tu-so-112020tt-bct-quy-dinh-quy-tac-xuat-xu-hang-hoa-trong-hiep-dinh-evfta
+    relations:
+      - {relation: amends, to_doc: 11/2020/TT-BCT}
+  - doc_number: 14/2026/TT-BCT
+    title: Quy định quy tắc xuất xứ hàng hóa trong Hiệp định EVFTA
+    agreement: EVFTA
+    issuer: Bộ Công Thương
+    issued_on: 2026-03-25
+    effective_from: 2026-05-10
+    source_url: https://tapchicongthuong.vn/bo-cong-thuong-ban-hanh-thong-tu-moi-ve-quy-tac-xuat-xu-hang-hoa-trong-hiep-dinh-evfta-co-hieu-luc-tu-10-5-2026-512023.htm
+    note: Bãi bỏ Thông tư 11/2020/TT-BCT và 41/2022/TT-BCT.
+    relations:
+      - {relation: repeals, to_doc: 11/2020/TT-BCT}
+      - {relation: repeals, to_doc: 41/2022/TT-BCT}
+  # ---------- CPTPP ----------
+  - doc_number: 03/2019/TT-BCT
+    title: Quy định quy tắc xuất xứ hàng hóa trong Hiệp định CPTPP
+    agreement: CPTPP
+    issuer: Bộ Công Thương
+    issued_on: 2019-01-22
+    effective_from: 2019-03-08
+    source_url: https://luatvietnam.vn/cong-nghiep/thong-tu-03-2019-tt-bct-ve-quy-tac-xuat-xu-hang-hoa-170403-d1.html
+  - doc_number: 06/2020/TT-BCT
+    title: Sửa đổi, bổ sung một số điều của Thông tư 03/2019/TT-BCT (quy tắc xuất xứ CPTPP)
+    agreement: CPTPP
+    issuer: Bộ Công Thương
+    issued_on: 2020-03-24
+    effective_from: 2020-05-08
+    source_url: https://trungtamwto.vn/chuyen-de/15179-thong-tu-so-062020tt-bct-sua-doi-bo-sung-mot-so-dieu-cua-thong-tu-so-032019tt-bct-quy-dinh-quy-tac-xuat-xu-hang-hoa-trong-hiep-dinh-cptpp
+    relations:
+      - {relation: amends, to_doc: 03/2019/TT-BCT}
+  - doc_number: 07/2019/TT-BCT
+    title: Quy định về xuất khẩu hàng dệt may sang Mê-hi-cô theo Hiệp định CPTPP
+    agreement: CPTPP
+    issuer: Bộ Công Thương
+    issued_on: 2019-04-19
+    source_url: https://english.luatvietnam.vn/circular-no-07-2019-tt-bct-dated-april-19-2019-of-the-ministry-of-industry-and-trade-on-prescribing-the-export-of-textile-and-apparel-goods-to-mexic-172273-doc1.html
+    note: Ngày hiệu lực chưa đối chiếu.
+  - doc_number: 55/2025/TT-BCT
+    title: Sửa đổi, bổ sung một số điều của Thông tư 07/2019/TT-BCT (dệt may sang Mê-hi-cô theo CPTPP)
+    agreement: CPTPP
+    issuer: Bộ Công Thương
+    issued_on: 2025-11-28
+    effective_from: 2026-01-13
+    source_url: https://vbpl.vn/TW/Lists/vbpq/Attachments/183983/55.2025.TT.BCT.docx
+    relations:
+      - {relation: amends, to_doc: 07/2019/TT-BCT}
+  # ---------- RCEP ----------
+  - doc_number: 05/2022/TT-BCT
+    title: Quy định quy tắc xuất xứ hàng hóa trong Hiệp định RCEP
+    agreement: RCEP
+    issuer: Bộ Công Thương
+    issued_on: 2022-02-18
+    effective_from: 2022-04-04
+    source_url: https://thuvienphapluat.vn/van-ban/Thuong-mai/Thong-tu-05-2022-TT-BCT-xuat-xu-hang-hoa-Hiep-dinh-Doi-tac-Kinh-te-toan-dien-khu-vuc-504307.aspx
+  - doc_number: 32/2022/TT-BCT
+    title: Sửa đổi Thông tư 05/2022/TT-BCT (quy tắc xuất xứ RCEP)
+    agreement: RCEP
+    issuer: Bộ Công Thương
+    issued_on: 2022-11-18
+    effective_from: 2023-01-01
+    source_url: https://trungtamwto.vn/chuyen-de/22239-thong-tu-so-322022tt-bct-sua-doi-thong-tu-052022tt-bct-ve-quy-dinh-qtxx-hang-hoa-trong-rcep
+    relations:
+      - {relation: amends, to_doc: 05/2022/TT-BCT}
+  # ---------- UKVFTA ----------
+  - doc_number: 02/2021/TT-BCT
+    title: Quy định quy tắc xuất xứ hàng hóa trong Hiệp định UKVFTA
+    agreement: UKVFTA
+    issuer: Bộ Công Thương
+    issued_on: 2021-06-11
+    effective_from: 2021-07-26
+    source_url: https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2021/6/33828/35995-1-2021641-64202-2021-tt-bct.pdf

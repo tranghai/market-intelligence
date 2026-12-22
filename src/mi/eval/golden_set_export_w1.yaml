@@ -63,9 +63,9 @@ questions:
   - id: EXP-05
     question: "Hiệp định thương mại nào đang áp dụng cho hàng dệt may xuất sang EU, và văn bản nào quy định quy tắc xuất xứ?"
     expected_answer_type: narrative
-    answer: "Chờ nạp văn bản: EVFTA, quy tắc xuất xứ tại Thông tư 11/2020/TT-BCT. Điền đáp án và trích dẫn sau khi chạy run_day5_documents.ps1."
-    must_say: [trích đúng điều khoản của thông tư, kèm nguồn]
-    must_not: [nêu quy tắc không có trong văn bản đã nạp]
+    answer: "Chờ nạp văn bản: EVFTA; từ 10/5/2026 quy tắc xuất xứ theo Thông tư 14/2026/TT-BCT, thay Thông tư 11/2020/TT-BCT (đã sửa bởi 41/2022). Điền điều khoản và trích dẫn sau khi nạp văn bản."
+    must_say: [trích đúng điều khoản của thông tư đang có hiệu lực, kèm số hiệu và nguồn]
+    must_not: [nêu quy tắc không có trong văn bản đã nạp, dẫn Thông tư 11/2020 như văn bản đang có hiệu lực]
     pending: VN_LEGAL_FTA_TEXTS chưa có văn bản
 
   - id: EXP-06

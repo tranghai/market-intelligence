@@ -404,6 +404,23 @@ Postgres by chunk id. A scanned PDF has no text layer and is reported as `no_tex
 `TRADE_NEWS` (RSS, excerpts of 300 characters, no article pages fetched) uses the same path once
 a feed is added to its connector config and its domain to `allow_domains`.
 
+### Which legal texts are in force
+
+`registry/legal_register.yaml` lists the rules-of-origin circulars with their issue and effective
+dates (each read on the page in its `source_url`) and which text amends or repeals which. Load it,
+and see the status on a day:
+
+```powershell
+python -m mi.docs.legal_register                     # load the file, show status today
+python -m mi.docs.legal_register --as-of 2026-01-01  # status on another day
+```
+
+A loaded document is tied to its register row by its number, read from "Số: 14/2026/TT-BCT" near
+the top of the text or from a file name such as `EVFTA_14-2026_TT-BCT.pdf`. The gateway's
+`search_documents` leaves out texts repealed or not yet in force on `as_of` (default today) unless
+`include_expired` is set, and every hit carries `doc_number` and `legal_status`. To add a text,
+add it to the YAML file and run the loader again.
+
 ## Retrieval Gateway (MCP server)
 
 Agents read data only through the gateway's four tools, run as `mi_app` so row-level
