@@ -65,6 +65,10 @@ if ("$exists".Trim() -eq "1") {
     "migrations\0007_comtrade_vn_partners.sql",   # Comtrade VN-reported: tracked markets only
     "migrations\0008_nso_monthly_report.sql",     # NSO monthly report: listing page
     "migrations\0009_customs_pdf_tables.sql",     # Customs PDF tables: groups, countries, connector
+    "migrations\0010_documents.sql",              # FTA texts and news into doc.* and Qdrant
+    "migrations\0011_wb_macro_indicators.sql",    # five more World Bank series (exports of goods and services, GDP, FDI)
+    "migrations\0012_legal_validity.sql",         # legal texts: register, amendments, repeals, in force on a day
+    "migrations\0013_customs_group_hs.sql",       # HS codes in each Customs commodity group (382/QD-CHQ)
     "seeds\load_reference_csv.sql",               # 34 + 63 provinces, crosswalk, HS, VSIC 2025 from db\reference\*.csv
     "roles_and_grants.sql"                         # mi_app, mi_ingest, mi_reviewer, mi_readonly
   )

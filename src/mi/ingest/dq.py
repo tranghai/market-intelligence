@@ -51,8 +51,11 @@ def run_checks(conn: Any, dataset_id: UUID, run_id: UUID, kind: str, result: Loa
     for code, sev, params in load_rules(conn, dataset_id):
         params = params or {}
         if code == "value_non_negative":
-            n = conn.execute(f"SELECT count(*) {this_run} AND x.{value_col} < 0", p).fetchone()[0]
-            add(code, sev, n, written)
+            skip_units = list(params.get("except_units") or []) if kind == "indicator" else []
+            extra = " AND x.unit_code <> ALL(%(exu)s)" if skip_units else ""
+            n = conn.execute(f"SELECT count(*) {this_run} AND x.{value_col} < 0{extra}",
+                             {**p, "exu": skip_units}).fetchone()[0]
+            add(code, sev, n, written, {"except_units": skip_units} if skip_units else None)
         elif code == "unit_present":
             if kind == "indicator":
                 n = conn.execute(f"SELECT count(*) {this_run} AND x.unit_code IS NULL", p).fetchone()[0]

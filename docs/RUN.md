@@ -113,8 +113,9 @@ Then run each file, in this order, with
 | 10 | `migrations/0007_comtrade_vn_partners.sql` | Comtrade with Viet Nam as reporter asks only for the 19 tracked markets and World |
 | 11 | `migrations/0008_nso_monthly_report.sql` | the NSO monthly report is found through its listing page |
 | 12 | `migrations/0009_customs_pdf_tables.sql` | Customs PDF tables: 59 commodity groups, 85 countries, the connector settings |
-| 13 | `seeds/load_reference_csv.sql` | 34 + 63 provinces, the crosswalk, and the pilot HS codes from `reference/*.csv` |
-| 14 | `roles_and_grants.sql` | the four group roles and their rights; must run last |
+| 13 | `migrations/0010_documents.sql` | FTA texts saved by hand: access policy and connector |
+| 14 | `seeds/load_reference_csv.sql` | 34 + 63 provinces, the crosswalk, and the pilot HS codes from `reference/*.csv` |
+| 15 | `roles_and_grants.sql` | the four group roles and their rights; must run last |
 
 The order matters: each file uses tables from the ones before it, and the grants must
 come after every table exists. Every file must finish with no `ERROR`; if one fails, drop
@@ -242,9 +243,9 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
-## Update a database you already built (migrations 0006 to 0009)
+## Update a database you already built (migrations 0006 to 0010)
 
-A database built before 0006, 0007, 0008 or 0009 needs these files, from the `db` folder. All are safe
+A database built before 0006, 0007, 0008, 0009 or 0010 needs these files, from the `db` folder. All are safe
 to run again and leave your loaded data as it is:
 
 ```powershell
@@ -254,6 +255,7 @@ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0006_w1_registry_fixes.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0007_comtrade_vn_partners.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0008_nso_monthly_report.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0009_customs_pdf_tables.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0010_documents.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
 ```
 
@@ -367,6 +369,32 @@ has not printed before stops the run (`unmapped_group`) until it is added to
 `src/mi/connectors/customs.py` and a migration; a country not yet mapped is skipped and
 listed in `ingest.quarantine_records`.
 
+### Which HS codes a commodity group covers
+
+Customs groups (`VN_CUSTOMS_GOODS`) are sets of HS codes, set by Cục Hải quan in Quyết định
+382/QĐ-CHQ of 13/3/2026 (the correlation table that replaced 3014/QĐ-TCHQ). Migration 0013
+stores them for coffee, seafood and the textile groups in `ref.customs_group_hs`, so that a
+Customs total can be compared with partner or Comtrade data for the same HS codes:
+
+```sql
+SELECT * FROM ref.customs_groups_for_hs('210390');   -- SEAFOOD, partial: only 21039012 is in the group
+SELECT * FROM ref.customs_groups_for_hs('520812');   -- TEXTILES and its line FABRICS
+```
+
+`full` means the code sits inside the group; `partial` means the code is broader than what
+the group takes (HS6 210390 also holds sauces), so figures at that code only approximate the
+group.
+
+0013 also makes both Comtrade datasets ask for these codes for coffee, seafood and textiles
+(about 85 codes a year, so `COMTRADE_API_KEY` is needed; the public preview stops at 500
+rows), and `obs.v_comtrade_by_customs_group` sums Comtrade rows per group with
+`codes_found` out of `codes_expected`. 8-digit national lines (seafood 21039012, textiles
+58063190) cannot be asked for, so the Comtrade sum leaves them out (`leaves_out_national_lines`).
+Run both Comtrade datasets again after applying it.
+
+Apply 0013 to an existing database from the `db` folder:
+`psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql`.
+
 
 | Path | Purpose |
 | --- | --- |
@@ -377,6 +405,88 @@ listed in `ingest.quarantine_records`.
 | `infra/qdrant_init.py`, `infra/qdrant_collections.py`, `infra/tools.Dockerfile` | Qdrant collection and the small Python image |
 | `registry/w1_export.yaml`, `scripts/registry_diff.py` | reviewed registry of the week 1 datasets and its check |
 | `src/mi/connectors/contract.py` | connector protocol, raw object key, retention trim, `can_fetch` helper |
+
+## Documents: FTA texts into doc.* and Qdrant
+
+Save the texts (PDF, .docx, HTML or text; save an old .doc as .docx) into `data\docs\fta\`
+and load them, with the address each came from:
+
+```powershell
+python -m pip install -e .[embed]          # BGE-M3 through FlagEmbedding; brings torch
+python infra\qdrant_init.py                # once: collection mi_chunks_v1 and alias mi_chunks
+python -m mi.ingest.run --dataset VN_LEGAL_FTA_TEXTS --file "data\docs\fta\TT-11-2020-TT-BCT.pdf" --source-url "https://..."
+python -m mi.docs.index                    # embeds the new chunks and writes them to Qdrant
+python -m mi.docs.search "quy tắc xuất xứ hàng dệt may trong EVFTA"
+```
+
+The runner splits each text by chapter and article (tables keep their header row on every
+chunk), writes `doc.documents`, a version, the chunks and one evidence row per chunk with its
+pages, section and character span, and queues the chunks in `ops.index_outbox`. The same file
+again adds nothing; changed text adds a version and queues the old chunks for deletion. The
+indexer embeds with BGE-M3 (GPU in fp16 if torch sees CUDA, otherwise CPU; the model, about
+2.3 GB, downloads on first use) and keeps no text in Qdrant: text and citations come from
+Postgres by chunk id. A scanned PDF has no text layer and is reported as `no_text`.
+
+`TRADE_NEWS` (RSS, excerpts of 300 characters, no article pages fetched) uses the same path once
+a feed is added to its connector config and its domain to `allow_domains`.
+
+### Which legal texts are in force
+
+`registry/legal_register.yaml` lists the rules-of-origin circulars with their issue and effective
+dates (each read on the page in its `source_url`) and which text amends or repeals which. Load it,
+and see the status on a day:
+
+```powershell
+python -m mi.docs.legal_register                     # load the file, show status today
+python -m mi.docs.legal_register --as-of 2026-01-01  # status on another day
+```
+
+A loaded document is tied to its register row by its number, read from "Số: 14/2026/TT-BCT" near
+the top of the text or from a file name such as `EVFTA_14-2026_TT-BCT.pdf`. The gateway's
+`search_documents` leaves out texts repealed or not yet in force on `as_of` (default today) unless
+`include_expired` is set, and every hit carries `doc_number` and `legal_status`. To add a text,
+add it to the YAML file and run the loader again.
+
+## Retrieval Gateway (MCP server)
+
+Agents read data only through the gateway's four tools, run as `mi_app` so row-level
+security applies, and only from datasets that may be used now (`catalog.can_fetch`):
+
+| Tool | Returns |
+| --- | --- |
+| `list_datasets(topic)` | usable datasets, the periods and documents they cover, how they may be quoted and cited |
+| `query_metric(metric, partner, commodity, flow, period_from, period_to, frequency, dataset, dimensions)` | trade flows (`metric="trade"`) or an indicator, with release date, preliminary flag and evidence id |
+| `search_documents(query, k, dataset)` | passages with title, pages, section, url and evidence id; text follows the dataset's retention |
+| `get_evidence(evidence_id)` | what the evidence supports, its source and locator, the quote where allowed, a citation line |
+
+Set `MI_GATEWAY_DSN` in `.env` to a login that acts as `mi_app` (`infra/dev_logins.sql`, `app_pw`), then:
+
+```powershell
+python -m mi.gateway.smoke                                   # the tools through MCP, in one process
+python -m mi.gateway.smoke --search "quy tắc xuất xứ hàng dệt may"
+npx @modelcontextprotocol/inspector python -m mi.gateway     # try the tools by hand (needs Node.js)
+```
+
+Each call is written to `ops.audit_events` (tool, arguments, rows, milliseconds); a server
+process allows `MI_GATEWAY_MAX_CALLS` calls (default 200).
+
+## Golden set: check the expected answers against the database
+
+`src/mi/eval/golden_set_export_w1.yaml` holds the week 1 export questions with their expected
+answers. `python -m mi.eval.golden_check` reads every expected number back through the gateway's
+`query_metric` (as `mi_app`, so only approved datasets count) and prints PASS, DIFF, MISSING or
+PENDING for each:
+
+```powershell
+python -m mi.eval.golden_check
+python -m mi.eval.golden_check --only EXP-03
+python -m mi.eval.golden_check --retrieval      # also search each FTA question (Qdrant and the embedder)
+```
+
+`src/mi/eval/golden_set_fta_w1.yaml` holds 15 rules-of-origin questions, each with the day it is
+asked (`as_of`) and the legal texts its answer rests on (`expected_doc_numbers`). With `--retrieval`
+each question goes through `search_documents` as of that day, and every expected text in force then
+must be among the hits: PASS, PARTIAL, MISS, or NOT_LOADED when the text is not loaded yet.
 
 ## What was tested, and what was not
 
