@@ -413,7 +413,9 @@ Apply 0013 to an existing database from the `db` folder:
 
 ## Documents: FTA texts into doc.* and Qdrant
 
-Save the texts (PDF, .docx, HTML or text; save an old .doc as .docx) into `data\docs\fta\`
+`python scripts/fetch_fta_texts.py` downloads the circulars listed in `registry/fta_sources.yaml`,
+checks each one (number, length, articles) and writes `sources.txt`; scans move to `data\docs\fta_scan`.
+Or by hand: save the texts (PDF, .docx, HTML or text; save an old .doc as .docx) into `data\docs\fta\`
 and load them, with the address each came from:
 
 ```powershell

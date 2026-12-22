@@ -19,3 +19,6 @@ data/
 .idea/
 .DS_Store
 Thumbs.db
+# run logs and patch files sent by hand
+logs/
+/*.patch

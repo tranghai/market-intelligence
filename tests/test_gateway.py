@@ -44,6 +44,7 @@ Quế được coi là có xuất xứ thuần túy khi được trồng và thu
 """
 REGISTER = [
     {"doc_number": "99/2020/TT-BCT", "title": "Văn bản cũ thử nghiệm", "agreement": "TEST",
+     "issuer": "Bộ Công Thương",
      "effective_from": __import__("datetime").date(2020, 8, 1)},
     {"doc_number": "98/2026/TT-BCT", "title": "Văn bản mới thử nghiệm", "agreement": "TEST",
      "effective_from": __import__("datetime").date(2026, 5, 10),
@@ -171,6 +172,7 @@ class GatewayToolsTest(unittest.TestCase):
         ev = get_evidence(self.conn, old["evidence_id"])
         self.assertEqual((ev["target"]["doc_number"], ev["target"]["legal_status_today"]), ("99/2020/TT-BCT", "expired"))
         self.assertIn("số 99/2020/TT-BCT", ev["citation"])
+        self.assertTrue(ev["citation"].startswith("Bộ Công Thương, "), ev["citation"])
 
     def test_legal_register(self):
         st = lambda n, d: self.conn.execute("SELECT doc.legal_status(%s, %s)", (n, d)).fetchone()[0]  # noqa: E731

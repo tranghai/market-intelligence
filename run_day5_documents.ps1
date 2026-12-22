@@ -113,7 +113,7 @@ else { Run python @("infra\qdrant_init.py") }   # bản trong main sau PR 22 dù
 Write-Host "== 5. Nạp văn bản trong data\docs\fta ==" -ForegroundColor Cyan
 $dir = Join-Path $Repo "data\docs\fta"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
-$files = @(Get-ChildItem $dir -File | Where-Object { $_.Extension -in ".pdf", ".docx", ".html", ".htm", ".txt", ".md" })
+$files = @(Get-ChildItem $dir -File | Where-Object { $_.Extension -in ".pdf", ".docx", ".html", ".htm", ".txt", ".md" -and $_.Name -ne "sources.txt" })
 # Bảng số liệu Hải quan/NSO không phải thông tư: bỏ qua để không lẫn vào kết quả tìm quy tắc xuất xứ
 $notFta = @($files | Where-Object { $_.Name -match '^(customs|nso)_' })
 if ($notFta) {
@@ -136,9 +136,10 @@ $runArgs = @("-m", "mi.ingest.run", "--dataset", "VN_LEGAL_FTA_TEXTS")
 $withUrl = ($files | Where-Object { $urls.ContainsKey($_.Name) }).Count -eq $files.Count
 foreach ($f in $files) {
     $runArgs += @("--file", $f.FullName)
-    if ($withUrl) { $runArgs += @("--source-url", $urls[$f.Name]) }
+    # File chưa có link thì ghi nguồn theo tên file; các file khác vẫn giữ link của mình
+    $runArgs += @("--source-url", $(if ($urls[$f.Name]) { $urls[$f.Name] } else { "file:" + $f.Name }))
 }
-if (-not $withUrl) { Write-Host "Không đủ link cho mọi file trong sources.txt, nên nguồn ghi theo tên file." }
+if (-not $withUrl) { Write-Host ("Chưa có link trong sources.txt, nguồn ghi theo tên file: " + (($files | Where-Object { -not $urls.ContainsKey($_.Name) } | ForEach-Object Name) -join ", ")) }
 & python @runArgs
 $loadExit = $LASTEXITCODE
 

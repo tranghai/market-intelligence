@@ -56,8 +56,8 @@ texts:
     agreement: CPTPP
     issuer: Bộ Công Thương
     issued_on: 2019-04-19
-    source_url: https://english.luatvietnam.vn/circular-no-07-2019-tt-bct-dated-april-19-2019-of-the-ministry-of-industry-and-trade-on-prescribing-the-export-of-textile-and-apparel-goods-to-mexic-172273-doc1.html
-    note: Ngày hiệu lực chưa đối chiếu.
+    effective_from: 2019-06-20
+    source_url: https://www.vietnamtradeportal.gov.vn/kcfinder/upload/files/07_2019_TT-BCT.pdf
   - doc_number: 55/2025/TT-BCT
     title: Sửa đổi, bổ sung một số điều của Thông tư 07/2019/TT-BCT (dệt may sang Mê-hi-cô theo CPTPP)
     agreement: CPTPP

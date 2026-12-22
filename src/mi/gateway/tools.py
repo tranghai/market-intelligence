@@ -265,7 +265,8 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
         elif ev["kind"] == "chunk":
             cur.execute("""SELECT x.title, c.page_from, c.page_to, c.section_path, v.is_current, x.doc_number,
                                   doc.legal_status(x.doc_number, current_date) AS legal_status_today,
-                                  ls.effective_from, ls.in_force_until, ls.repealed_by, ls.amended_by
+                                  ls.effective_from, ls.in_force_until, ls.repealed_by, ls.amended_by,
+                                  (SELECT g.issuer FROM doc.legal_register g WHERE g.doc_number = x.doc_number) AS issuer
                            FROM doc.document_chunks c JOIN doc.document_versions v USING (version_id)
                            JOIN doc.documents x USING (document_id)
                            LEFT JOIN doc.v_legal_status ls ON ls.doc_number = x.doc_number
@@ -281,7 +282,7 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
         where = f"{where} (số {target['doc_number']})"
     loc = ev["locator"] or {}
     pages = loc.get("page") or loc.get("page_from")
-    ev["citation"] = ", ".join(str(x) for x in [ev["publisher"], where,
+    ev["citation"] = ", ".join(str(x) for x in [target.get("issuer") or ev["publisher"], where,
                                                 f"trang {pages}" if pages else None,
                                                 ev["origin_title"],
                                                 ev["source_url"], f"truy cập {str(ev['retrieved_at'])[:10]}"] if x)
