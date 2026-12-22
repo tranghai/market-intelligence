@@ -427,6 +427,18 @@ npx @modelcontextprotocol/inspector python -m mi.gateway     # try the tools by 
 Each call is written to `ops.audit_events` (tool, arguments, rows, milliseconds); a server
 process allows `MI_GATEWAY_MAX_CALLS` calls (default 200).
 
+## Golden set: check the expected answers against the database
+
+`src/mi/eval/golden_set_export_w1.yaml` holds the week 1 export questions with their expected
+answers. `python -m mi.eval.golden_check` reads every expected number back through the gateway's
+`query_metric` (as `mi_app`, so only approved datasets count) and prints PASS, DIFF, MISSING or
+PENDING for each:
+
+```powershell
+python -m mi.eval.golden_check
+python -m mi.eval.golden_check --only EXP-03
+```
+
 ## What was tested, and what was not
 
 Tested on PostgreSQL 16 (Linux): `db/build_db.sh` and `infra/db_init.sh` built the

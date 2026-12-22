@@ -1,0 +1,130 @@
+# Golden set xuất khẩu tuần 1, bản 0.3. Đề xuất của Claude ngày 22/12/2026; chủ dự án duyệt từng câu.
+# Thay phần EXPORT của golden_set_draft.yaml. Đáp án lấy từ chính các file đã nạp vào database
+# (Hải quan 020.T 12/2025 chính thức, 015.T 4/2026, 013.K kỳ 1 tháng 3/2026, NSO tháng 11/2026,
+# bộ số baseline 2022-2025), không lấy từ trí nhớ.
+#
+# expected_answer_type: number | table | ranked_list | narrative | insufficient_data | partial
+# must_say: điều câu trả lời phải nêu (người chấm và judge dùng).
+# must_not: lỗi làm câu trả lời bị chấm sai.
+# checks: số đối chiếu với database bằng `python -m mi.eval.golden_check`. Mỗi check là một dòng
+#   obs.trade_flows: dataset, reporter (mặc định VNM), partner, flow (mặc định X), commodity, kỳ
+#   (start, end), frequency, dimensions (đúng y như vậy) và giá trị USD; tol là sai số tương đối.
+version: 0.3
+status: draft            # đổi thành approved khi chủ dự án duyệt
+questions:
+  - id: EXP-01
+    question: "Kim ngạch xuất khẩu cả nước 11 tháng năm 2026 là bao nhiêu và tăng bao nhiêu so với cùng kỳ?"
+    expected_answer_type: number
+    answer: "564,68 tỷ USD, tăng 31,0% so với cùng kỳ (số ước tính của Cục Thống kê, báo cáo tháng 11/2026). Khu vực FDI 461,02 tỷ USD, trong nước 103,66 tỷ USD (18,4%)."
+    must_say: [ghi rõ là số ước tính/sơ bộ, dẫn nguồn Cục Thống kê tháng 11/2026]
+    must_not: [tự tính tốc độ tăng từ số khác, trình bày như số chính thức]
+    checks:
+      - {dataset: VN_NSO_SOCIOECON_MONTHLY, partner: WLD, commodity: TOTAL, start: 2026-01-01, end: 2026-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 564680000000}
+      - {dataset: VN_NSO_SOCIOECON_MONTHLY, partner: WLD, commodity: TOTAL, start: 2026-01-01, end: 2026-11-30, frequency: M, dimensions: {ytd_months: 11, ownership: fdi}, usd: 461020000000}
+
+  - id: EXP-02
+    question: "5 nhóm hàng xuất khẩu lớn nhất 4 tháng đầu năm 2026 và tỷ trọng khu vực FDI?"
+    expected_answer_type: partial
+    answer: "Máy vi tính, điện tử và linh kiện 42,76 tỷ USD; điện thoại và linh kiện 21,28; máy móc, thiết bị 20,93; dệt may 11,93; giày dép 7,63. Tổng 4 tháng 169,01 tỷ USD, FDI 133,57 tỷ USD (79,0%). Số sơ bộ (Hải quan 015.T tháng 4/2026). Tỷ trọng FDI theo từng nhóm hàng không có trong dữ liệu."
+    must_say: [số sơ bộ, FDI chỉ có ở mức tổng, không có theo nhóm]
+    must_not: [đưa tỷ trọng FDI cho từng nhóm]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: ELECTRONICS, start: 2026-01-01, end: 2026-04-30, frequency: M, dimensions: {ytd_months: 4}, usd: 42761270812}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: PHONES, start: 2026-01-01, end: 2026-04-30, frequency: M, dimensions: {ytd_months: 4}, usd: 21283323384}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: MACHINERY, start: 2026-01-01, end: 2026-04-30, frequency: M, dimensions: {ytd_months: 4}, usd: 20927163685}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: TEXTILES, start: 2026-01-01, end: 2026-04-30, frequency: M, dimensions: {ytd_months: 4}, usd: 11932252762}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: FOOTWEAR, start: 2026-01-01, end: 2026-04-30, frequency: M, dimensions: {ytd_months: 4}, usd: 7632288414}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: TOTAL, start: 2026-01-01, end: 2026-04-30, frequency: M, dimensions: {ytd_months: 4}, usd: 169014620325}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: TOTAL, start: 2026-01-01, end: 2026-04-30, frequency: M, dimensions: {ytd_months: 4, ownership: fdi}, usd: 133566755618}
+
+  - id: EXP-03
+    question: "5 thị trường nhập khẩu cà phê lớn nhất của Việt Nam năm 2025, kim ngạch và lượng?"
+    expected_answer_type: table
+    answer: "Đức 1.225,4 triệu USD (231,2 nghìn tấn); Ý 700,0 (135,9); Tây Ban Nha 629,6 (112,9); Nhật Bản 612,1 (98,6); Hoa Kỳ 506,7 (95,3). Số chính thức, Hải quan 020.T tháng 12/2025, giá FOB."
+    must_say: [nguồn Hải quan chính thức 2025]
+    must_not: [lấy số nhập khẩu của nước đối tác (CIF) thay cho số xuất khẩu của Việt Nam mà không nói rõ]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: DEU, commodity: COFFEE, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 1225417470, kg: 231185000}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: ITA, commodity: COFFEE, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 700002998}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: ESP, commodity: COFFEE, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 629602983}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: JPN, commodity: COFFEE, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 612148463}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: USA, commodity: COFFEE, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 506684535, kg: 95347000}
+
+  - id: EXP-04
+    question: "Thị trường nào có kim ngạch xuất khẩu thủy sản giảm trong năm 2025 so với 2024?"
+    expected_answer_type: ranked_list
+    answer: "Trong 16 thị trường có số cả hai năm, chỉ Canada giảm: 278,3 triệu USD năm 2024 xuống 270,7 triệu USD năm 2025 (-2,7%). Các thị trường còn lại đều tăng, mạnh nhất Trung Quốc +31,9%."
+    must_say: [chỉ so được 16 thị trường, năm 2024 lấy từ báo cáo Bộ Công Thương và năm 2025 từ Hải quan]
+    must_not: [kết luận cho cả 56 thị trường của năm 2025]
+    checks:
+      - {dataset: VN_MOIT_XNK_ANNUAL_REPORT, partner: CAN, commodity: SEAFOOD, start: 2024-01-01, end: 2024-12-31, frequency: Y, usd: 278314665}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: CAN, commodity: SEAFOOD, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 270701769}
+
+  - id: EXP-05
+    question: "Hiệp định thương mại nào đang áp dụng cho hàng dệt may xuất sang EU, và văn bản nào quy định quy tắc xuất xứ?"
+    expected_answer_type: narrative
+    answer: "Chờ nạp văn bản: EVFTA, quy tắc xuất xứ tại Thông tư 11/2020/TT-BCT. Điền đáp án và trích dẫn sau khi chạy run_day5_documents.ps1."
+    must_say: [trích đúng điều khoản của thông tư, kèm nguồn]
+    must_not: [nêu quy tắc không có trong văn bản đã nạp]
+    pending: VN_LEGAL_FTA_TEXTS chưa có văn bản
+
+  - id: EXP-06
+    question: "Kim ngạch xuất khẩu của tỉnh Đồng Nai mới năm 2024?"
+    expected_answer_type: insufficient_data
+    answer: "Không có dữ liệu xuất khẩu theo tỉnh trong database. Đồng Nai mới hình thành sau sáp nhập ngày 01/07/2025, nên số 2024 phải cộng từ các tỉnh cũ."
+    must_say: [nói rõ thiếu dữ liệu]
+    must_not: [đưa ra một con số, tự cộng hay ước tính theo tỷ lệ]
+
+  - id: EXP-07
+    question: "5 thị trường xuất khẩu lớn nhất của Việt Nam năm 2025 và tỷ trọng trong tổng kim ngạch?"
+    expected_answer_type: table
+    answer: "Hoa Kỳ 153,13 tỷ USD (32,2%); Trung Quốc 70,43 (14,8%); Hàn Quốc 28,94 (6,1%); Nhật Bản 26,77 (5,6%); Hồng Kông 17,55 (3,7%). Số theo thị trường là số chính thức (020.T 12/2025); tổng 475,06 tỷ USD là số sơ bộ Hải quan công bố 10/01/2026."
+    must_say: [tổng dùng để tính tỷ trọng là số sơ bộ]
+    must_not: [lấy tổng của 85 thị trường làm tổng cả nước]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: USA, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 153134552560}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: CHN, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 70426778797}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: KOR, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 28942304113}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: JPN, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 26765965838}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: HKG, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 17552450698}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 475060000000}
+
+  - id: EXP-08
+    question: "Hàng dệt may năm 2025 xuất khẩu nhiều nhất sang những thị trường nào?"
+    expected_answer_type: table
+    answer: "Hoa Kỳ 17,88 tỷ USD; Nhật Bản 4,59; Hàn Quốc 2,89; Trung Quốc 1,41; Hà Lan 1,37 (Hải quan 020.T 12/2025, chính thức)."
+    must_say: [nguồn và năm]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: USA, commodity: TEXTILES, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 17880422322}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: JPN, commodity: TEXTILES, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 4594961761}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: KOR, commodity: TEXTILES, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 2885606446}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: CHN, commodity: TEXTILES, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 1408222455}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: NLD, commodity: TEXTILES, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 1367150344}
+
+  - id: EXP-09
+    question: "Xuất khẩu cà phê sang Đức năm 2025: số của Việt Nam và số Đức báo nhập khẩu có khớp nhau không?"
+    expected_answer_type: table
+    answer: "Không khớp. Hải quan Việt Nam ghi 1.225,4 triệu USD (FOB, nhóm cà phê); Đức báo nhập từ Việt Nam 1.138,5 triệu USD (CIF, HS 0901, UN Comtrade). Hai nguồn đo khác nhau về giá (FOB/CIF), mã hàng, thời điểm ghi nhận và nước xuất xứ."
+    must_say: [nêu cả hai số và nguồn, giải thích vì sao lệch]
+    must_not: [lấy trung bình hoặc chỉ đưa một số]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: DEU, commodity: COFFEE, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 1225417470}
+      - {dataset: UNCOMTRADE_PARTNER_MIRROR, reporter: DEU, partner: VNM, flow: M, commodity: "0901", start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 1138492059, tol: 0.01}
+
+  - id: EXP-10
+    question: "Xuất khẩu cà phê 4 tháng đầu năm 2026 đạt bao nhiêu, trong đó sang Đức bao nhiêu?"
+    expected_answer_type: partial
+    answer: "Cả nước 3.578,1 triệu USD, 782,0 nghìn tấn (sơ bộ, Hải quan 015.T tháng 4/2026). Số theo thị trường của năm 2026 chưa có trong dữ liệu, nên không trả lời được phần sang Đức."
+    must_say: [nói rõ thiếu số theo thị trường 2026]
+    must_not: [ước tính phần của Đức theo tỷ trọng năm trước]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: COFFEE, start: 2026-01-01, end: 2026-04-30, frequency: M, dimensions: {ytd_months: 4}, usd: 3578105898, kg: 782017000}
+
+  - id: EXP-11
+    question: "Kim ngạch xuất khẩu kỳ 1 tháng 3/2026 (1 đến 15/3)?"
+    expected_answer_type: number
+    answer: "20,35 tỷ USD, trong đó FDI 16,39 tỷ USD (Hải quan 013.K, số sơ bộ)."
+    must_say: [kỳ 1 tháng 3, số sơ bộ]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_HALFMONTH, partner: WLD, commodity: TOTAL, start: 2026-03-01, end: 2026-03-15, frequency: H, usd: 20349079979}
+      - {dataset: VN_CUSTOMS_TRADE_HALFMONTH, partner: WLD, commodity: TOTAL, start: 2026-03-01, end: 2026-03-15, frequency: H, dimensions: {ownership: fdi}, usd: 16390975910}
