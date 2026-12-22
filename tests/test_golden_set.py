@@ -43,6 +43,41 @@ class GoldenSetTest(unittest.TestCase):
         res = golden_check.run(data, lambda **kw: {"rows": []})
         self.assertEqual([r["state"] for r in res], ["PENDING", "MISSING"])
 
+    def test_fta_file(self):
+        from datetime import date
+        reg = {t["doc_number"] for t in yaml.safe_load(
+            (REGISTRY / "legal_register.yaml").read_text(encoding="utf-8"))["texts"]}
+        data = golden_check.load(golden_check.FTA_FILE)
+        self.assertEqual(len(data["questions"]), 15)
+        for q in data["questions"]:
+            self.assertIsInstance(q["as_of"], date, q["id"])
+            self.assertTrue(q["answer"], q["id"])
+            for d in q["expected_doc_numbers"]:
+                self.assertIn(d, reg, q["id"])
+
+    def test_judge_retrieval(self):
+        q = {"id": "F", "as_of": "2026-12-22", "expected_doc_numbers": ["14/2026/TT-BCT", "11/2020/TT-BCT"]}
+        status = lambda d, day: {"14/2026/TT-BCT": "in_force", "11/2020/TT-BCT": "expired"}[d]  # noqa: E731
+        hit = {"doc_number": "14/2026/TT-BCT", "legal_status": "in_force"}
+        self.assertEqual(golden_check.judge_retrieval(q, [hit], status, lambda d: True)["state"], "PASS")
+        self.assertEqual(golden_check.judge_retrieval(q, [], status, lambda d: True)["state"], "MISS")
+        self.assertEqual(golden_check.judge_retrieval(q, [hit], status, lambda d: False)["state"], "NOT_LOADED")
+        two = {**q, "expected_doc_numbers": ["03/2019/TT-BCT", "06/2020/TT-BCT"]}
+        res = golden_check.judge_retrieval(two, [{"doc_number": "03/2019/TT-BCT"}], lambda d, day: "in_force",
+                                           lambda d: True)
+        self.assertEqual((res["state"], res["missing"]), ("PARTIAL", ["06/2020/TT-BCT"]))
+
+    def test_run_retrieval_states(self):
+        data = {"questions": [{"id": "A", "as_of": "2026-12-22", "question": "x", "expected_doc_numbers": []},
+                              {"id": "B", "as_of": "2026-12-22", "question": "x",
+                               "expected_doc_numbers": ["02/2021/TT-BCT"]}]}
+        self.assertEqual([r["state"] for r in golden_check.run(data, lambda **kw: {"rows": []})],
+                         ["MANUAL", "SKIPPED"])
+        res = golden_check.run(data, lambda **kw: {"rows": []},
+                               search=lambda question, day: [{"doc_number": "02/2021/TT-BCT"}],
+                               status=lambda d, day: "in_force", loaded=lambda d: True)
+        self.assertEqual([r["state"] for r in res], ["MANUAL", "PASS"])
+
 
 if __name__ == "__main__":
     unittest.main()

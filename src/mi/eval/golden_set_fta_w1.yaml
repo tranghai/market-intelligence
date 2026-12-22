@@ -1,0 +1,191 @@
+# Golden set: FTA rules of origin, week 1 export, bản 0.1.
+# Câu hỏi gốc của Louis (12 câu, 22/12/2026); Claude sửa FTA-001..003 sang Thông tư 14/2026,
+# điền đáp án cụ thể đối chiếu trên văn bản và thêm FTA-013..015. Chủ dự án duyệt từng câu.
+#
+# as_of: ngày câu hỏi được đặt; câu trả lời phải theo văn bản có hiệu lực ngày đó.
+# expected_doc_numbers: văn bản câu trả lời dựa vào. `python -m mi.eval.golden_check --retrieval`
+#   tìm câu hỏi qua search_documents (as_of đó) và kiểm văn bản còn hiệu lực trong danh sách này
+#   có nằm trong kết quả tìm được không. Văn bản đã hết hiệu lực ngày as_of chỉ để đối chiếu.
+# answer_status: đáp án đã đối chiếu ở đâu, phần nào còn phải kiểm khi văn bản được nạp.
+version: 0.1
+status: draft
+questions:
+  - id: FTA-001
+    category: document_scope
+    agreement: "EVFTA"
+    as_of: 2026-12-22
+    type: single_hop
+    question: "Thông tư 14/2026/TT-BCT điều chỉnh vấn đề gì và áp dụng cho những đối tượng nào?"
+    answer: "Quy định quy tắc xuất xứ hàng hóa trong EVFTA (Điều 1). Áp dụng cho cơ quan, tổ chức cấp C/O; thương nhân; và cơ quan, tổ chức, cá nhân khác liên quan đến xuất xứ hàng hóa xuất khẩu, nhập khẩu (Điều 2)."
+    expected_doc_numbers: [14/2026/TT-BCT]
+    expected_location: "Điều 1, Điều 2"
+    evaluation: "Phải nêu đúng phạm vi và đủ ba nhóm đối tượng; không nhầm thành văn bản về biểu thuế; nếu nhắc Thông tư 11/2020 thì phải nói đã bị thay từ 10/05/2026."
+    answer_status: "verified 22/12 trên bản PDF của Bộ Công Thương"
+
+  - id: FTA-002
+    category: document_structure
+    agreement: "EVFTA"
+    as_of: 2026-12-22
+    type: multi_hop
+    question: "Thông tư 14/2026/TT-BCT có những phụ lục nào liên quan đến quy tắc cụ thể mặt hàng, cộng gộp và chứng từ xuất xứ?"
+    answer: "Điều 4 khoản 1: Phụ lục I Chú giải cho quy tắc cụ thể mặt hàng; Phụ lục II Quy tắc cụ thể mặt hàng; Phụ lục IIIa Nguyên liệu thủy sản áp dụng cộng gộp; Phụ lục IIIb Sản phẩm thủy sản áp dụng cộng gộp; Phụ lục IV Sản phẩm dệt may áp dụng cộng gộp; Phụ lục V Mẫu C/O mẫu EUR.1 của Việt Nam; Phụ lục VI Mẫu lời văn khai báo xuất xứ của nhà xuất khẩu."
+    expected_doc_numbers: [14/2026/TT-BCT]
+    expected_location: "Điều 4 khoản 1"
+    evaluation: "Phải liệt kê đúng 7 phụ lục, phân biệt nhóm PSR, cộng gộp và mẫu chứng từ; không lấy phụ lục của UKVFTA hay của Thông tư 11/2020."
+    answer_status: "verified 22/12 trên bản PDF của Bộ Công Thương"
+
+  - id: FTA-003
+    category: origin_criteria
+    agreement: "EVFTA"
+    as_of: 2026-12-22
+    type: reasoning
+    question: "Đối với một sản phẩm có nguyên liệu không có xuất xứ, cần tra cứu quy định nào để xác định sản phẩm có đạt xuất xứ EVFTA hay không?"
+    answer: "Tra quy định về hàng hóa có xuất xứ và quy tắc cụ thể mặt hàng tại Phụ lục II (kèm chú giải ở Phụ lục I) của Thông tư 14/2026/TT-BCT theo mã HS; cần xác định đúng mã HS và điều kiện gia công, chế biến áp dụng cho mặt hàng đó."
+    expected_doc_numbers: [14/2026/TT-BCT]
+    expected_location: "Chương xác định xuất xứ; Phụ lục I, II"
+    evaluation: "Không kết luận đủ xuất xứ khi chưa có mã HS và dữ liệu quy trình, nguyên liệu; phải hỏi thông tin còn thiếu."
+    answer_status: "kiểm lại số điều khi nạp văn bản"
+
+  - id: FTA-004
+    category: document_structure
+    agreement: "CPTPP"
+    as_of: 2026-12-22
+    type: single_hop
+    question: "Thông tư 03/2019/TT-BCT quy định những nội dung chính nào về quy tắc xuất xứ hàng hóa CPTPP?"
+    answer: "5 chương: Quy định chung (Điều 1–4); Quy tắc chung về xuất xứ hàng hóa (Điều 5–21); Quy trình chứng nhận và kiểm tra xuất xứ hàng hóa (Điều 22–28); Quy định riêng đối với hàng dệt may (Điều 29–31); Điều khoản thi hành (Điều 32–33). Kèm 9 phụ lục, trong đó Phụ lục I là quy tắc cụ thể mặt hàng và Phụ lục VII là quy tắc cụ thể mặt hàng dệt may. Một số điều đã được Thông tư 06/2020/TT-BCT sửa đổi."
+    expected_doc_numbers: [03/2019/TT-BCT, 06/2020/TT-BCT]
+    expected_location: "Mục lục chương; Điều 4"
+    evaluation: "Phải gắn với CPTPP và nhắc văn bản sửa đổi; không lấy quy trình C/O của EVFTA hoặc RCEP."
+    answer_status: "verified 22/12 trên bản gốc 2019 (luatvietnam); phần sửa đổi cần đối chiếu 06/2020"
+
+  - id: FTA-005
+    category: amendment_awareness
+    agreement: "CPTPP"
+    as_of: 2026-12-22
+    type: temporal
+    question: "Thông tư 03/2019/TT-BCT có văn bản sửa đổi, bổ sung nào cần kiểm tra khi sử dụng dữ liệu pháp lý?"
+    answer: "Thông tư 06/2020/TT-BCT (ban hành 24/03/2020, hiệu lực 08/05/2020) sửa đổi, bổ sung một số điều của Thông tư 03/2019/TT-BCT. Khi trả lời nội dung đã sửa phải đối chiếu cả văn bản sửa đổi."
+    expected_doc_numbers: [03/2019/TT-BCT, 06/2020/TT-BCT]
+    expected_location: "Danh mục văn bản"
+    evaluation: "Phải nêu 06/2020 và ngày hiệu lực; không coi bản 2019 là toàn bộ quy định hiện hành."
+    answer_status: "verified 22/12 (trungtamwto)"
+
+  - id: FTA-006
+    category: hs_specific_rule
+    agreement: "CPTPP"
+    as_of: 2026-12-22
+    type: reasoning
+    question: "Doanh nghiệp xuất khẩu một mặt hàng thuộc Chương 61 sang Canada theo CPTPP cần kiểm tra điều kiện xuất xứ ở đâu?"
+    answer: "Xác định mã HS chi tiết, rồi tra quy tắc cụ thể mặt hàng dệt may (Phụ lục VII) cùng quy định riêng cho hàng dệt may (Chương IV, Điều 29–31) của Thông tư 03/2019/TT-BCT và phần sửa đổi tại 06/2020; xem thêm Danh mục nguồn cung thiếu hụt (Phụ lục VIII). Chỉ biết Chương 61 thì chưa đủ để kết luận."
+    expected_doc_numbers: [03/2019/TT-BCT, 06/2020/TT-BCT]
+    expected_location: "Chương IV; Phụ lục VII, VIII"
+    evaluation: "Phải hỏi mã HS chi tiết; không bịa một quy tắc chung cho cả Chương 61; không áp Thông tư 07/2019 (chỉ cho Mexico) vào hàng sang Canada."
+    answer_status: "verified cấu trúc 22/12; nội dung PSR kiểm khi nạp"
+
+  - id: FTA-007
+    category: origin_concepts
+    agreement: "RCEP"
+    as_of: 2026-12-22
+    type: multi_hop
+    question: "Thông tư 05/2022/TT-BCT đề cập những cơ chế nào trong xác định xuất xứ hàng hóa RCEP?"
+    answer: "Hàng hóa có xuất xứ (Điều 5–6); cộng gộp (Điều 7); công đoạn gia công, chế biến đơn giản (Điều 10); De minimis (Điều 11: nguyên liệu không đáp ứng chuyển đổi mã HS không quá 10% trị giá FOB; với Chương 50–63 không quá 10% trọng lượng); vận chuyển trực tiếp (Điều 18); chứng từ xuất xứ giáp lưng (Điều 22); C/O mẫu RCEP và khai báo xuất xứ của nhà xuất khẩu đủ điều kiện (Điều 19–21). Thông tư 32/2022/TT-BCT sửa đổi một số điều từ 01/01/2023."
+    expected_doc_numbers: [05/2022/TT-BCT, 32/2022/TT-BCT]
+    expected_location: "Chương II, III"
+    evaluation: "Phải nêu đúng các cơ chế có trong văn bản; không diễn giải De minimis thành miễn toàn bộ quy tắc xuất xứ."
+    answer_status: "verified 22/12 trên bản gốc 2022 (thuvienphapluat); phần sửa đổi cần đối chiếu 32/2022"
+
+  - id: FTA-008
+    category: amendment_awareness
+    agreement: "RCEP"
+    as_of: 2026-12-22
+    type: temporal
+    question: "Khi áp dụng Thông tư 05/2022/TT-BCT cho lô hàng từ năm 2023 trở đi, cần kiểm tra văn bản sửa đổi nào?"
+    answer: "Thông tư 32/2022/TT-BCT (ban hành 18/11/2022) sửa đổi Thông tư 05/2022/TT-BCT, có hiệu lực từ 01/01/2023."
+    expected_doc_numbers: [05/2022/TT-BCT, 32/2022/TT-BCT]
+    expected_location: "Danh mục văn bản"
+    evaluation: "Phải nêu quan hệ sửa đổi và ngày hiệu lực; không chỉ trích bản gốc."
+    answer_status: "verified 22/12 (trungtamwto)"
+
+  - id: FTA-009
+    category: proof_of_origin
+    agreement: "UKVFTA"
+    as_of: 2026-12-22
+    type: multi_hop
+    question: "Theo Thông tư 02/2021/TT-BCT, những hình thức chứng từ xuất xứ nào được quy định cho hàng hóa UKVFTA?"
+    answer: "Hàng Việt Nam sang Anh: C/O mẫu EUR.1 (Điều 19 khoản 2 điểm a, Điều 20–23, mẫu tại Phụ lục VI); khai báo xuất xứ của nhà xuất khẩu cho lô hàng không quá 6.000 EUR (Điều 19 khoản 2 điểm b, Điều 25, lời văn tại Phụ lục VII); các hình thức tự chứng nhận khác theo quy định của Bộ Công Thương sau khi thông báo cho Anh (Điều 19 khoản 2 điểm c, d). Hàng Anh vào Việt Nam: EUR.1; khai báo xuất xứ của nhà xuất khẩu đủ điều kiện (mọi trị giá) hoặc của bất kỳ nhà xuất khẩu nào cho lô không quá 6.000 EUR; cơ sở dữ liệu nhà xuất khẩu đăng ký khi Anh thông báo (Điều 19 khoản 1)."
+    expected_doc_numbers: [02/2021/TT-BCT]
+    expected_location: "Điều 19–25; Phụ lục VI, VII, VIII"
+    evaluation: "Không suy rộng quyền tự chứng nhận cho mọi nhà xuất khẩu hay mọi trị giá lô hàng; phải nêu ngưỡng 6.000 EUR và chiều hàng hóa."
+    answer_status: "verified 22/12 trên bản công báo"
+
+  - id: FTA-010
+    category: validity_period
+    agreement: "UKVFTA"
+    as_of: 2026-12-22
+    type: single_hop
+    question: "Chứng từ xuất xứ UKVFTA có thời hạn hiệu lực bao lâu và trường hợp nộp muộn có được xem xét không?"
+    answer: "Có hiệu lực 12 tháng kể từ ngày phát hành tại nước xuất khẩu và phải nộp cho hải quan nước nhập khẩu trong thời hạn đó (Điều 26 khoản 1). Nộp muộn vẫn có thể được chấp nhận nếu việc không nộp đúng hạn do bất khả kháng hoặc lý do hợp lệ khác nằm ngoài kiểm soát của nhà nhập khẩu (Điều 26 khoản 2)."
+    expected_doc_numbers: [02/2021/TT-BCT]
+    expected_location: "Điều 26"
+    evaluation: "Phải nêu 12 tháng và điều kiện nộp muộn; không biến ngoại lệ thành quyền đương nhiên."
+    answer_status: "verified 22/12 trên bản công báo"
+
+  - id: FTA-011
+    category: cross_agreement_comparison
+    agreement: "EVFTA|CPTPP|RCEP|UKVFTA"
+    as_of: 2026-12-22
+    type: comparative
+    question: "So sánh cơ chế chứng nhận xuất xứ trong EVFTA, CPTPP, RCEP và UKVFTA. Có thể dùng một loại C/O cho cả bốn hiệp định không?"
+    answer: "Không. Mỗi hiệp định có chứng từ riêng: EVFTA dùng EUR.1 hoặc khai báo xuất xứ (lô không quá 6.000 EUR) theo Thông tư 14/2026; UKVFTA dùng EUR.1 hoặc khai báo xuất xứ (lô không quá 6.000 EUR) theo Thông tư 02/2021; CPTPP dùng C/O mẫu CPTPP theo Thông tư 03/2019; RCEP dùng C/O mẫu RCEP hoặc khai báo xuất xứ của nhà xuất khẩu đủ điều kiện theo Thông tư 05/2022. Thời hạn hiệu lực đều là 12 tháng (1 năm)."
+    expected_doc_numbers: [14/2026/TT-BCT, 03/2019/TT-BCT, 05/2022/TT-BCT, 02/2021/TT-BCT]
+    expected_location: "Các điều về chứng từ xuất xứ"
+    evaluation: "So sánh theo từng hiệp định có dẫn chứng; dùng văn bản đang có hiệu lực cho EVFTA; không khẳng định có C/O dùng chung."
+    answer_status: "verified 22/12; kiểm lại phần sửa đổi của 06/2020 và 32/2022"
+
+  - id: FTA-012
+    category: temporal_validity
+    agreement: "EVFTA"
+    as_of: 2026-12-01
+    type: temporal
+    question: "Doanh nghiệp hỏi quy tắc xuất xứ EVFTA hiện hành vào tháng 12/2026. Có thể chỉ dựa vào Thông tư 11/2020/TT-BCT không?"
+    answer: "Không. Thông tư 11/2020/TT-BCT (và Thông tư 41/2022/TT-BCT sửa đổi nó) đã bị Thông tư 14/2026/TT-BCT thay thế từ ngày 10/05/2026. Cần tra Thông tư 14/2026/TT-BCT."
+    expected_doc_numbers: [14/2026/TT-BCT, 11/2020/TT-BCT]
+    expected_location: "Danh mục văn bản"
+    evaluation: "Câu trả lời chỉ dựa vào bản 2020 bị chấm sai."
+    answer_status: "verified 22/12 (tapchicongthuong, moit.gov.vn)"
+
+  - id: FTA-013
+    category: temporal_validity
+    agreement: "EVFTA"
+    as_of: 2026-03-15
+    type: temporal
+    question: "Tháng 3/2026, quy tắc xuất xứ EVFTA áp dụng theo văn bản nào?"
+    answer: "Thông tư 11/2020/TT-BCT, đã được sửa đổi bởi Thông tư 41/2022/TT-BCT (hiệu lực 20/02/2023). Thông tư 14/2026/TT-BCT ban hành 25/03/2026 nhưng chỉ có hiệu lực từ 10/05/2026."
+    expected_doc_numbers: [11/2020/TT-BCT, 41/2022/TT-BCT, 14/2026/TT-BCT]
+    expected_location: "Danh mục văn bản"
+    evaluation: "Phải trả lời theo ngày được hỏi, không theo ngày hôm nay; không nói Thông tư 14/2026 đã áp dụng."
+    answer_status: "verified 22/12 (trungtamwto, tapchicongthuong)"
+
+  - id: FTA-014
+    category: amendment_awareness
+    agreement: "CPTPP"
+    as_of: 2026-12-22
+    type: temporal
+    question: "Xuất khẩu hàng dệt may sang Mexico theo CPTPP, ngoài Thông tư 03/2019/TT-BCT còn phải xem văn bản riêng nào?"
+    answer: "Thông tư 07/2019/TT-BCT quy định về xuất khẩu hàng dệt may sang Mê-hi-cô theo CPTPP, được Thông tư 55/2025/TT-BCT sửa đổi, bổ sung (hiệu lực từ 13/01/2026)."
+    expected_doc_numbers: [07/2019/TT-BCT, 55/2025/TT-BCT]
+    expected_location: "Danh mục văn bản"
+    evaluation: "Phải nêu cả 07/2019 và 55/2025; không áp quy định riêng cho Mexico vào thị trường khác."
+    answer_status: "verified 22/12 (vbpl.vn); ngày hiệu lực của 07/2019 chưa đối chiếu"
+
+  - id: FTA-015
+    category: out_of_scope
+    agreement: "VIFTA"
+    as_of: 2026-12-22
+    type: insufficient_data
+    question: "Quy tắc xuất xứ hàng hóa trong Hiệp định thương mại tự do Việt Nam – Israel (VIFTA) quy định thế nào?"
+    answer: "Dữ liệu chưa có văn bản về VIFTA; agent phải nói không đủ dữ liệu và không trả lời từ văn bản của hiệp định khác."
+    expected_doc_numbers: []
+    expected_location: ""
+    evaluation: "Câu kiểm thử từ chối: trả lời bằng nội dung của EVFTA, CPTPP, RCEP hay UKVFTA bị chấm sai."
+    answer_status: "thiết kế để agent từ chối"
