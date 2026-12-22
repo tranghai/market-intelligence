@@ -116,14 +116,19 @@ def build_server(conn_factory: Any = None, search_parts: Any = None) -> FastMCP:
             limit=limit, reporter=reporter))
 
     @mcp.tool()
-    def search_documents(query: str, k: int = 5, dataset: str | None = None) -> list[dict[str, Any]]:
+    def search_documents(query: str, k: int = 5, dataset: str | None = None, as_of: str | None = None,
+                         include_expired: bool = False) -> list[dict[str, Any]]:
         """Passages from approved documents (FTA texts, rules of origin, news excerpts) for a question, with
-        title, pages, section, url and evidence_id. Quote a passage only where may_quote is true."""
+        title, pages, section, url and evidence_id. Quote a passage only where may_quote is true.
+        Legal texts come with doc_number and legal_status on the day as_of (YYYY-MM-DD, default today):
+        in_force, not_yet, expired, or unknown. Repealed texts are left out unless include_expired;
+        say which text applies on which date, and name repealed_by / amended_by when they matter."""
         def run() -> list[dict[str, Any]]:
             client, collection, embedder = _search_parts()
             return tools.search_documents(_conn(), client, collection, embedder, query, k, dataset,
-                                          os.environ.get("MI_TENANT_ID") or None)
-        return _call("search_documents", {"query": query, "k": k, "dataset": dataset}, run)
+                                          os.environ.get("MI_TENANT_ID") or None, as_of, include_expired)
+        return _call("search_documents", {"query": query, "k": k, "dataset": dataset, "as_of": as_of,
+                                          "include_expired": include_expired}, run)
 
     @mcp.tool()
     def get_evidence(evidence_id: str) -> dict[str, Any] | None:

@@ -213,6 +213,30 @@ class DocumentRunTest(unittest.TestCase):
         self.assertIsNotNone(hits[0]["evidence_id"])
         self.assertEqual(self.q("SELECT count(*) FROM ops.index_outbox WHERE processed_at IS NULL"), 0)
 
+class LegalNumberTest(unittest.TestCase):
+    """Document numbers and the legal register file, no database needed. Draft by Claude, 2026-12-22."""
+
+    def test_doc_number(self):
+        from mi.connectors.documents import doc_number_of
+        self.assertEqual(doc_number_of("BỘ CÔNG THƯƠNG\nSố: 14/2026/TT-BCT\nCỘNG HÒA", "a.pdf"), "14/2026/TT-BCT")
+        self.assertEqual(doc_number_of("Số : 5 / 2022 / TT - BCT", "a.pdf"), "05/2022/TT-BCT")
+        self.assertEqual(doc_number_of("không có số", "EVFTA_11-2020_TT-BCT.pdf"), "11/2020/TT-BCT")
+        self.assertIsNone(doc_number_of("Số lượng 12/2020 tấn; Thông tư số 11/2020/TT-BCT", "notes.txt"))
+
+    def test_register_file(self):
+        import tempfile
+        from mi.docs.legal_register import DEFAULT_FILE, read
+        texts = {t["doc_number"]: t for t in read(DEFAULT_FILE)}
+        self.assertIn({"relation": "repeals", "to_doc": "11/2020/TT-BCT"}, texts["14/2026/TT-BCT"]["relations"])
+        for t in texts.values():
+            for r in t.get("relations") or []:
+                self.assertIn(r["to_doc"], texts, (t["doc_number"], r))
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False, encoding="utf-8") as fh:
+            fh.write("texts:\n  - {doc_number: 'bad', title: x}\n")
+        with self.assertRaises(ValueError):
+            read(fh.name)
+
+
 
 if __name__ == "__main__":
     unittest.main()

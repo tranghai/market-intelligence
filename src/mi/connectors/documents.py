@@ -34,6 +34,23 @@ def chunk_size(retention: str, excerpt_chars: int, configured: int) -> tuple[int
     return configured, min(200, configured // 8)
 
 
+_NUM_IN_TEXT = re.compile(r"S[ốỐ]\s*(?:hiệu)?\s*:?\s*(\d{1,4})\s*/\s*(\d{4})\s*/\s*([A-ZĐ]{2,}(?:\s*-\s*[A-ZĐ]{2,})+)")
+_NUM_IN_NAME = re.compile(r"(?<!\d)(\d{1,4})[-_.](\d{4})[-_.]?((?:TT|NĐ|ND|QĐ|QD|TTLT)[-_][A-ZĐ]{2,}(?:[-_][A-ZĐ]{2,})*)",
+                          re.IGNORECASE)
+
+
+def doc_number_of(text: str, file_name: str) -> str | None:
+    """The legal text's number, e.g. 14/2026/TT-BCT: from "Số: 14/2026/TT-BCT" near the top of
+    the text, else from a file name like EVFTA_14-2026_TT-BCT.pdf."""
+    m = _NUM_IN_TEXT.search(text[:4000])
+    if m:
+        return f"{int(m.group(1)):02d}/{m.group(2)}/{re.sub(r'\s+', '', m.group(3))}"
+    m = _NUM_IN_NAME.search(Path(file_name).stem)
+    if m:
+        return f"{int(m.group(1)):02d}/{m.group(2)}/{m.group(3).upper().replace('_', '-')}"
+    return None
+
+
 def build_document(payload: bytes, file_name: str, content_type: str, *, canonical_url: str, title: str | None,
                    doc_type: str, publisher: str | None, sector_codes: list[str], max_chars: int,
                    overlap: int, language: str = "vi") -> DocumentItem:
@@ -49,6 +66,7 @@ def build_document(payload: bytes, file_name: str, content_type: str, *, canonic
         chunks=[ChunkPiece(c.text, c.page_from, c.page_to, c.section_path, c.char_start, c.char_end) for c in chunks],
         text_sha256=hashlib.sha256(full.encode("utf-8")).hexdigest(),
         page_count=len(ex.pages) if ex.has_pages else None, parser=ex.parser, injection_risk=injection_risk(full),
+        doc_number=doc_number_of(full, file_name) if doc_type == "legal_text" else None,
     )
 
 

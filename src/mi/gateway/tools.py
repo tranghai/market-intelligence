@@ -167,12 +167,14 @@ def query_metric(conn: Any, metric: str = "trade", *, partner: list[str] | str |
                     "before comparing sources" if metric == "trade" else None}
 
 
-def _chunk_rows(conn: Any, chunk_ids: list[str]) -> dict[str, dict[str, Any]]:
+def _chunk_rows(conn: Any, chunk_ids: list[str], as_of: str) -> dict[str, dict[str, Any]]:
     if not chunk_ids:
         return {}
     sql = """
     SELECT c.chunk_id, c.text, c.page_from, c.page_to, c.section_path, x.title, x.canonical_url, x.doc_type,
            x.published_at, d.dataset_code, v.content_retention::text AS retention,
+           x.doc_number, doc.legal_status(x.doc_number, %s::date) AS legal_status,
+           ls.effective_from, ls.in_force_until, ls.repealed_by, ls.amended_by,
            COALESCE(r.may_quote, false) AS may_quote, r.excerpt_max_chars,
            (SELECT e.evidence_id FROM evidence.evidence_items e WHERE e.kind = 'chunk' AND e.target_id = c.chunk_id
              ORDER BY e.created_at LIMIT 1) AS evidence_id
@@ -181,26 +183,37 @@ def _chunk_rows(conn: Any, chunk_ids: list[str]) -> dict[str, dict[str, Any]]:
     JOIN doc.documents x ON x.document_id = v.document_id
     JOIN catalog.source_datasets d ON d.dataset_id = x.dataset_id
     LEFT JOIN catalog.dataset_rights r ON r.dataset_id = d.dataset_id
+    LEFT JOIN doc.v_legal_status ls ON ls.doc_number = x.doc_number
     WHERE c.chunk_id = ANY(%s::uuid[]) AND catalog.can_fetch(d.dataset_id) AND v.injection_risk <> 'high'"""
     with conn.cursor() as cur:
-        cur.execute(sql, (chunk_ids,))
+        cur.execute(sql, (as_of, chunk_ids))
         return {r["chunk_id"]: r for r in _rows(cur)}
 
 
 def search_documents(conn: Any, client: Any, collection: str, embedder: Any, query: str, k: int = 5,
-                     dataset: str | None = None, tenant: str | None = None) -> list[dict[str, Any]]:
+                     dataset: str | None = None, tenant: str | None = None, as_of: str | None = None,
+                     include_expired: bool = False) -> list[dict[str, Any]]:
     """Hybrid search; the text, rights and evidence come from Postgres, so a withdrawn document
-    or a dataset no longer approved drops out even if Qdrant still holds its points."""
+    or a dataset no longer approved drops out even if Qdrant still holds its points.
+
+    Legal texts are checked against doc.legal_register for the day as_of (default today): a text
+    already repealed or not yet in force drops out unless include_expired. Each hit says its
+    legal_status (in_force, not_yet, expired, unknown when the text is not in the register)."""
     from mi.docs.search import search
 
     k = max(1, min(int(k), 20))
-    points = search(client, collection, embedder, query, k=k, dataset=dataset, tenant=tenant)
-    rows = _chunk_rows(conn, [str(p.id) for p in points])
+    day = (date.fromisoformat(as_of) if as_of else date.today()).isoformat()
+    points = search(client, collection, embedder, query, k=min(k * 3, 60), dataset=dataset, tenant=tenant)
+    rows = _chunk_rows(conn, [str(p.id) for p in points], day)
     out = []
     for p in points:
         r = rows.get(str(p.id))
         if not r:
             continue
+        if r["legal_status"] in ("expired", "not_yet") and not include_expired:
+            continue
+        if len(out) >= k:
+            break
         text = r["text"] or ""
         if r["retention"] == "excerpt_only":
             text = text[: r["excerpt_max_chars"] or 300]
@@ -208,6 +221,9 @@ def search_documents(conn: Any, client: Any, collection: str, embedder: Any, que
                     "title": r["title"], "dataset_code": r["dataset_code"], "doc_type": r["doc_type"],
                     "pages": [r["page_from"], r["page_to"]], "section": " > ".join(r["section_path"] or []),
                     "url": r["canonical_url"], "published_at": r["published_at"], "may_quote": r["may_quote"],
+                    "doc_number": r["doc_number"], "legal_status": r["legal_status"] if r["doc_number"] else None,
+                    "status_on": day, "effective_from": r["effective_from"], "in_force_until": r["in_force_until"],
+                    "repealed_by": r["repealed_by"], "amended_by": r["amended_by"],
                     "text": text[:MAX_TEXT] if r["retention"] != "metadata_only" else None})
     return out
 
@@ -244,9 +260,13 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
                         (ev["target_id"],))
             target = (_rows(cur) or [{}])[0]
         elif ev["kind"] == "chunk":
-            cur.execute("""SELECT x.title, c.page_from, c.page_to, c.section_path, v.is_current
+            cur.execute("""SELECT x.title, c.page_from, c.page_to, c.section_path, v.is_current, x.doc_number,
+                                  doc.legal_status(x.doc_number, current_date) AS legal_status_today,
+                                  ls.effective_from, ls.in_force_until, ls.repealed_by, ls.amended_by
                            FROM doc.document_chunks c JOIN doc.document_versions v USING (version_id)
-                           JOIN doc.documents x USING (document_id) WHERE c.chunk_id = %s""", (ev["target_id"],))
+                           JOIN doc.documents x USING (document_id)
+                           LEFT JOIN doc.v_legal_status ls ON ls.doc_number = x.doc_number
+                           WHERE c.chunk_id = %s""", (ev["target_id"],))
             target = (_rows(cur) or [{}])[0]
         elif ev["kind"] == "observation":
             cur.execute("""SELECT o.value, o.unit_code, o.period_start, o.period_end, o.is_latest
@@ -254,6 +274,8 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
             target = (_rows(cur) or [{}])[0]
     ev["target"] = target
     where = target.get("title") or ev["dataset_name"]
+    if target.get("doc_number"):
+        where = f"{where} (số {target['doc_number']})"
     loc = ev["locator"] or {}
     pages = loc.get("page") or loc.get("page_from")
     ev["citation"] = ", ".join(str(x) for x in [ev["publisher"], where,

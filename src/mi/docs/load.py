@@ -54,15 +54,16 @@ def load_documents(conn: Any, dataset_id: UUID, items: list[tuple[DocumentItem, 
         if row:
             document_id = row[0]
             conn.execute("""UPDATE doc.documents SET title = COALESCE(%s, title), publisher = COALESCE(%s, publisher),
-                            published_at = COALESCE(%s, published_at) WHERE document_id = %s""",
-                         (doc.title, doc.publisher, doc.published_at, document_id))
+                            published_at = COALESCE(%s, published_at), doc_number = COALESCE(%s, doc_number)
+                            WHERE document_id = %s""",
+                         (doc.title, doc.publisher, doc.published_at, doc.doc_number, document_id))
         else:
             document_id = conn.execute(
                 """INSERT INTO doc.documents (dataset_id, canonical_url, title, doc_type, publisher, language,
-                                              published_at, sector_codes)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING document_id""",
+                                              published_at, sector_codes, doc_number)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING document_id""",
                 (dataset_id, doc.canonical_url, doc.title, doc.doc_type, doc.publisher, doc.language,
-                 doc.published_at, doc.sector_codes)).fetchone()[0]
+                 doc.published_at, doc.sector_codes, doc.doc_number)).fetchone()[0]
             res.new_documents += 1
         cur = conn.execute("""SELECT version_id, version_no, text_sha256 FROM doc.document_versions
                               WHERE document_id = %s AND is_current""", (document_id,)).fetchone()

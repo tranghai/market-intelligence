@@ -49,7 +49,8 @@ GRANT INSERT ON ops.llm_usage, ops.api_usage, ops.audit_events, ops.security_eve
 -- mi_ingest: the data foundation. No DELETE on evidence; evidence updates are limited
 -- to redaction by the trigger from migration 0003.
 GRANT INSERT, UPDATE ON ALL TABLES IN SCHEMA catalog, ingest, ref, entity, obs, doc TO mi_ingest;
-GRANT DELETE ON doc.document_chunks, ingest.run_checkpoints, ingest.quarantine_records TO mi_ingest;
+GRANT DELETE ON doc.document_chunks, doc.legal_register, doc.legal_relations, ingest.run_checkpoints,
+  ingest.quarantine_records TO mi_ingest;
 GRANT INSERT, UPDATE ON evidence.evidence_items, evidence.evidence_relations,
                          evidence.source_credibility_assessments TO mi_ingest;
 GRANT INSERT, UPDATE ON ops.index_outbox, ops.llm_usage, ops.api_usage, ops.audit_events, ops.security_events TO mi_ingest;
