@@ -1,0 +1,329 @@
+From c23abe42abb3112bdc7924f868b46e43a66f2197 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 22:39:58 +0700
+Subject: [PATCH] Evidence for every number (migration 0014), gateway smoke
+ counts all datasets
+
+---
+ db/build_db.ps1                               |  1 +
+ db/build_db.sh                                |  1 +
+ .../vn_export_baseline/load_2_apply.sql       |  3 +
+ .../vn_export_baseline/test/test_loader.sh    |  5 ++
+ db/migrations/0014_evidence_for_numbers.sql   | 76 +++++++++++++++++++
+ docs/RUN.md                                   | 10 ++-
+ src/mi/gateway/smoke.py                       |  9 ++-
+ src/mi/gateway/tools.py                       |  3 +-
+ src/mi/ingest/loader.py                       |  9 ++-
+ tests/test_gateway.py                         |  5 ++
+ tests/test_ingest_runner.py                   | 11 +++
+ 11 files changed, 127 insertions(+), 6 deletions(-)
+ create mode 100644 db/migrations/0014_evidence_for_numbers.sql
+
+diff --git a/db/build_db.ps1 b/db/build_db.ps1
+index 0b4a52e..80bcc75 100644
+--- a/db/build_db.ps1
++++ b/db/build_db.ps1
+@@ -69,6 +69,7 @@ if ("$exists".Trim() -eq "1") {
+     "migrations\0011_wb_macro_indicators.sql",    # five more World Bank series (exports of goods and services, GDP, FDI)
+     "migrations\0012_legal_validity.sql",         # legal texts: register, amendments, repeals, in force on a day
+     "migrations\0013_customs_group_hs.sql",       # HS codes in each Customs commodity group (382/QD-CHQ)
++    "migrations\0014_evidence_for_numbers.sql",   # an evidence row for every latest number
+     "seeds\load_reference_csv.sql",               # 34 + 63 provinces, crosswalk, HS, VSIC 2025 from db\reference\*.csv
+     "roles_and_grants.sql"                         # mi_app, mi_ingest, mi_reviewer, mi_readonly
+   )
+diff --git a/db/build_db.sh b/db/build_db.sh
+index c13b8d8..b4c3682 100755
+--- a/db/build_db.sh
++++ b/db/build_db.sh
+@@ -32,6 +32,7 @@ FILES=(
+   migrations/0011_wb_macro_indicators.sql   # five more World Bank series (exports of goods and services, GDP, FDI)
+   migrations/0012_legal_validity.sql        # legal texts: register, amendments, repeals, in force on a day
+   migrations/0013_customs_group_hs.sql      # HS codes in each Customs commodity group (382/QD-CHQ)
++  migrations/0014_evidence_for_numbers.sql  # an evidence row for every latest number
+   seeds/load_reference_csv.sql              # 34 + 63 provinces, crosswalk, HS, VSIC 2025 from db/reference/*.csv
+   roles_and_grants.sql                      # mi_app, mi_ingest, mi_reviewer, mi_readonly
+ )
+diff --git a/db/loaders/vn_export_baseline/load_2_apply.sql b/db/loaders/vn_export_baseline/load_2_apply.sql
+index 6b5193f..c52412f 100644
+--- a/db/loaders/vn_export_baseline/load_2_apply.sql
++++ b/db/loaders/vn_export_baseline/load_2_apply.sql
+@@ -144,6 +144,9 @@ SELECT f.dataset_id, f.reporter_geo_id, f.partner_geo_id, f.flow_code, f.class_i
+ FROM _f f
+ WHERE f.cur_flow_id IS NULL OR f.cur_value IS DISTINCT FROM f.value_usd;
+ 
++-- Evidence for the rows just written, so they can be cited (migration 0014) --------
++SELECT evidence.cover_numbers(x.dataset_id) AS evidence_rows_added FROM (SELECT DISTINCT dataset_id FROM _f) x;
++
+ -- Summary ------------------------------------------------------------------------
+ \echo
+ \echo 'Raw asset (upload the CSV to the mi-raw bucket under this key to keep the original):'
+diff --git a/db/loaders/vn_export_baseline/test/test_loader.sh b/db/loaders/vn_export_baseline/test/test_loader.sh
+index e5f8cf4..9ff495f 100755
+--- a/db/loaders/vn_export_baseline/test/test_loader.sh
++++ b/db/loaders/vn_export_baseline/test/test_loader.sh
+@@ -47,4 +47,9 @@ ALLOW_PENDING=1 "$LOADER" "$TMP" "$DB" >/dev/null
+          WHERE c.code = 'COFFEE' AND t.is_latest")" = "1:1100000.00" ] || fail "latest revision"
+ [ "$(q 'SELECT count(*) FROM ingest.raw_assets')" = "2" ] || fail "expected one raw asset per file version"
+ echo "PASS"
++
++echo "7. every latest row has evidence"
++[ "$(q "SELECT count(*) FROM obs.trade_flows t WHERE t.is_latest AND NOT EXISTS
++         (SELECT 1 FROM evidence.evidence_items e WHERE e.kind = 'trade_flow' AND e.target_id = t.flow_id)")" = "0" ] || fail "rows without evidence"
++echo "PASS"
+ echo "All loader tests passed."
+diff --git a/db/migrations/0014_evidence_for_numbers.sql b/db/migrations/0014_evidence_for_numbers.sql
+new file mode 100644
+index 0000000..1527692
+--- /dev/null
++++ b/db/migrations/0014_evidence_for_numbers.sql
+@@ -0,0 +1,76 @@
++-- =====================================================================
++-- 0014: Evidence for every number. Draft by Claude, 2026-12-22.
++-- Runs after 0013. Safe to run more than once, and safe on a database that already has data.
++--
++-- Until now only rows read from a printed table or sentence (Customs PDF, NSO report) got an
++-- evidence row, and only when the value was new or changed. World Bank and Comtrade figures, and
++-- everything from the 2022-2025 baseline file, had none, so query_metric returned evidence_id null
++-- for them, including the largest 2025 markets, and a brief could not cite them.
++--
++-- evidence.cover_numbers(dataset): adds one evidence row for each latest trade flow or observation
++-- that has none, from what the row already stores: its raw file, that file's address, its release
++-- and its keys. It never invents a quote (quote_excerpt stays NULL). A figure that came through a
++-- compiled file of another dataset (the baseline CSV) is marked citation_hop 1, and origin_* names
++-- the publisher and the table given in the release note. The loaders call it after every load; this
++-- migration calls it once for the rows already there.
++-- =====================================================================
++\set ON_ERROR_STOP 1
++BEGIN;
++
++CREATE OR REPLACE FUNCTION evidence.cover_numbers(p_dataset uuid DEFAULT NULL)
++RETURNS integer LANGUAGE plpgsql AS $$
++DECLARE n_trade integer; n_obs integer;
++BEGIN
++  INSERT INTO evidence.evidence_items
++    (kind, target_id, target_period_start, raw_asset_id, dataset_id, locator, source_url, retrieved_at,
++     content_hash, origin_publisher, origin_title, citation_hop)
++  SELECT 'trade_flow', t.flow_id, t.period_start, a.raw_asset_id, t.dataset_id, k.loc, a.source_url, a.fetched_at,
++         encode(sha256(convert_to((k.loc || jsonb_build_object('value_usd', t.trade_value_usd,
++                                   'net_weight_kg', t.net_weight_kg))::text, 'UTF8')), 'hex'),
++         s.publisher, rel.notes, CASE WHEN a.dataset_id = t.dataset_id THEN 0 ELSE 1 END
++  FROM obs.trade_flows t
++  JOIN ingest.raw_assets a ON a.raw_asset_id = t.raw_asset_id
++  JOIN obs.dataset_releases rel ON rel.release_id = t.release_id
++  JOIN catalog.source_datasets d ON d.dataset_id = t.dataset_id
++  JOIN catalog.data_sources s ON s.source_id = d.source_id
++  JOIN ref.geographies rg ON rg.geo_id = t.reporter_geo_id
++  JOIN ref.geographies pg ON pg.geo_id = t.partner_geo_id
++  JOIN ref.classification_codes c ON c.class_id = t.class_id
++  CROSS JOIN LATERAL (SELECT jsonb_build_object(
++      'reporter', rg.code, 'partner', pg.code, 'flow', t.flow_code, 'commodity', c.system_code || ':' || c.code,
++      'period_start', t.period_start, 'period_end', t.period_end, 'frequency', t.frequency,
++      'dimensions', t.dimensions, 'release_date', rel.release_date) AS loc) k
++  WHERE t.is_latest AND (p_dataset IS NULL OR t.dataset_id = p_dataset)
++    AND NOT EXISTS (SELECT 1 FROM evidence.evidence_items e WHERE e.kind = 'trade_flow' AND e.target_id = t.flow_id)
++  ON CONFLICT (kind, target_id, content_hash) DO NOTHING;
++  GET DIAGNOSTICS n_trade = ROW_COUNT;
++
++  INSERT INTO evidence.evidence_items
++    (kind, target_id, target_period_start, raw_asset_id, dataset_id, locator, source_url, retrieved_at,
++     content_hash, origin_publisher, origin_title, citation_hop)
++  SELECT 'observation', o.observation_id, o.period_start, a.raw_asset_id, o.dataset_id, k.loc, a.source_url, a.fetched_at,
++         encode(sha256(convert_to((k.loc || jsonb_build_object('value', o.value, 'unit', o.unit_code))::text,
++                                  'UTF8')), 'hex'),
++         s.publisher, rel.notes, CASE WHEN a.dataset_id = o.dataset_id THEN 0 ELSE 1 END
++  FROM obs.indicator_observations o
++  JOIN ingest.raw_assets a ON a.raw_asset_id = o.raw_asset_id
++  JOIN obs.dataset_releases rel ON rel.release_id = o.release_id
++  JOIN catalog.source_datasets d ON d.dataset_id = o.dataset_id
++  JOIN catalog.data_sources s ON s.source_id = d.source_id
++  JOIN ref.indicators i ON i.indicator_id = o.indicator_id
++  JOIN ref.geographies g ON g.geo_id = o.geo_id
++  CROSS JOIN LATERAL (SELECT jsonb_build_object(
++      'indicator', i.indicator_code, 'geo', g.code, 'period_start', o.period_start, 'period_end', o.period_end,
++      'frequency', o.frequency, 'dimensions', o.dimensions, 'release_date', rel.release_date)
++      || COALESCE(o.source_locator, '{}'::jsonb) AS loc) k
++  WHERE o.is_latest AND (p_dataset IS NULL OR o.dataset_id = p_dataset)
++    AND NOT EXISTS (SELECT 1 FROM evidence.evidence_items e WHERE e.kind = 'observation' AND e.target_id = o.observation_id)
++  ON CONFLICT (kind, target_id, content_hash) DO NOTHING;
++  GET DIAGNOSTICS n_obs = ROW_COUNT;
++  RETURN n_trade + n_obs;
++END $$;
++COMMENT ON FUNCTION evidence.cover_numbers(uuid) IS
++  'Adds an evidence row to each latest trade flow or observation that has none; returns how many were added.';
++
++SELECT evidence.cover_numbers() AS evidence_rows_added;
++COMMIT;
+diff --git a/docs/RUN.md b/docs/RUN.md
+index e3371ec..4aec36a 100644
+--- a/docs/RUN.md
++++ b/docs/RUN.md
+@@ -243,9 +243,9 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
+ `app.tenant_id` per session so row-level security applies. Never let the app connect as
+ the table owner, because row-level security does not apply to the owner.
+ 
+-## Update a database you already built (migrations 0006 to 0010)
++## Update a database you already built (migrations 0006 to 0014)
+ 
+-A database built before 0006, 0007, 0008, 0009 or 0010 needs these files, from the `db` folder. All are safe
++A database built before 0006 to 0014 needs these files, from the `db` folder. All are safe
+ to run again and leave your loaded data as it is:
+ 
+ ```powershell
+@@ -256,13 +256,17 @@ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0007_comtrade_vn_partners.sql
+ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0008_nso_monthly_report.sql
+ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0009_customs_pdf_tables.sql
+ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0010_documents.sql
++psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0011_wb_macro_indicators.sql
++psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0012_legal_validity.sql
++psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql
++psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0014_evidence_for_numbers.sql
+ psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
+ ```
+ 
+ 0006 prints the five changed datasets with their new lags, 0007 the partner list for
+ Comtrade with Viet Nam as reporter, 0008 the NSO listing page, 0009 the two Customs
+ connector rows and the number of commodity groups (59), and the last file adds the
+-pilot HS codes. None of the migrations adds tables, so the grants need no rerun.
++pilot HS codes. 0014 prints how many numbers got an evidence row (0 when run again).
+ 
+ `checks/check_db.sql` is written for a fresh build. On a database where you already ran
+ the export loader, check 2 stops with an error because the loader registered three more
+diff --git a/src/mi/gateway/smoke.py b/src/mi/gateway/smoke.py
+index 92b7a68..c4c8600 100644
+--- a/src/mi/gateway/smoke.py
++++ b/src/mi/gateway/smoke.py
+@@ -18,7 +18,12 @@ from mi.gateway.server import build_server
+ 
+ 
+ def _show(title: str, result: object) -> object:
+-    data = json.loads(result.content[0].text) if result.content else None
++    # A list comes back as one content block per item; structuredContent holds all of it.
++    whole = getattr(result, "structuredContent", None)
++    if isinstance(whole, dict) and set(whole) == {"result"}:
++        data = whole["result"]
++    else:
++        data = json.loads(result.content[0].text) if result.content and not result.isError else None
+     print(f"\n== {title}{'  (ERROR)' if result.isError else ''}")
+     print(json.dumps(data, ensure_ascii=False, indent=1, default=str)[:3000] if data is not None else "(empty)")
+     return data
+@@ -36,6 +41,8 @@ async def run(search: str | None) -> int:
+         rows = sorted((r for r in (top or {}).get("rows", []) if r.get("partner") != "WLD"), key=lambda r: -(r.get("value_usd") or 0))[:8]
+         for r in rows:
+             print(f"  {r['partner']:4} {r['value_usd'] / 1e9:8.2f} tỷ USD  evidence {r['evidence_id']}")
++        every = (top or {}).get("rows", [])
++        print(f"rows with evidence: {sum(1 for r in every if r.get('evidence_id'))}/{len(every)}")
+         ev_id = next((r["evidence_id"] for r in rows if r.get("evidence_id")), None)
+         if ev_id:
+             _show("get_evidence " + ev_id, await c.call_tool("get_evidence", {"evidence_id": ev_id}))
+diff --git a/src/mi/gateway/tools.py b/src/mi/gateway/tools.py
+index 1f48c0d..b123f0d 100644
+--- a/src/mi/gateway/tools.py
++++ b/src/mi/gateway/tools.py
+@@ -234,7 +234,7 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
+         return None
+     sql = """
+     SELECT e.evidence_id, e.kind::text AS kind, e.target_id, e.locator, e.quote_excerpt, e.source_url,
+-           e.source_published_at, e.retrieved_at, d.dataset_code, d.name AS dataset_name, s.publisher,
++           e.source_published_at, e.retrieved_at, e.origin_publisher, e.origin_title, e.citation_hop, d.dataset_code, d.name AS dataset_name, s.publisher,
+            COALESCE(r.may_quote, false) AS may_quote, COALESCE(r.cite_only, false) AS cite_only,
+            COALESCE(r.attribution_required, true) AS attribution_required
+     FROM evidence.evidence_items e
+@@ -280,5 +280,6 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
+     pages = loc.get("page") or loc.get("page_from")
+     ev["citation"] = ", ".join(str(x) for x in [ev["publisher"], where,
+                                                 f"trang {pages}" if pages else None,
++                                                ev["origin_title"],
+                                                 ev["source_url"], f"truy cập {str(ev['retrieved_at'])[:10]}"] if x)
+     return ev
+diff --git a/src/mi/ingest/loader.py b/src/mi/ingest/loader.py
+index ab87340..fdbdf32 100644
+--- a/src/mi/ingest/loader.py
++++ b/src/mi/ingest/loader.py
+@@ -7,6 +7,8 @@ Rules, the same as the export baseline loader (db/loaders/vn_export_baseline):
+   * values are rounded to the stored scale (6 decimals for indicators, cents for trade values,
+     grams for weights) before they are compared, so a source that sends more decimals than the
+     column keeps (World Bank percentages, Comtrade values) does not read as revised on every run;
++  * every latest row ends up with evidence: the printed row or sentence where there is one, else
++    its raw file, release and keys (evidence.cover_numbers, migration 0014);
+   * a release row (dataset, release_date, reference_period) is made only when rows are written.
+ Points whose codes are not in ref.* are returned as skipped, not guessed.
+ """
+@@ -136,7 +138,10 @@ JOIN obs.trade_flows t
+  AND t.flow_code = f.flow_code AND t.class_id = f.class_id AND t.period_start = f.period_start
+  AND t.frequency = f.frequency AND t.dimensions = f.dims AND t.is_latest
+ JOIN ingest.raw_assets a ON a.raw_asset_id = f.raw_asset_id
+-WHERE f.changed AND f.quote IS NOT NULL
++WHERE f.quote IS NOT NULL
++  -- Also when nothing changed: a printed row that confirms a stored value is better evidence for it.
++  AND (f.changed OR (t.trade_value_usd IS NOT DISTINCT FROM f.value_usd
++                     AND t.net_weight_kg IS NOT DISTINCT FROM f.net_weight_kg AND t.is_preliminary = f.is_prelim))
+ ON CONFLICT (kind, target_id, content_hash) DO NOTHING;
+ """
+ 
+@@ -176,6 +181,7 @@ def load_indicators(conn: Any, dataset_id: UUID, run_id: UUID,
+         cur.execute("""SELECT ind_code, geo_code, period_start::text, cur_value, value FROM _if
+                        WHERE cur_id IS NOT NULL AND cur_value IS DISTINCT FROM value""")
+         res.revision_jumps = [dict(zip(("indicator", "geo", "period_start", "old", "new"), r)) for r in cur.fetchall()]
++        cur.execute("SELECT evidence.cover_numbers(%s)", (dataset_id,))
+     return res
+ 
+ 
+@@ -213,4 +219,5 @@ def load_trades(conn: Any, dataset_id: UUID, run_id: UUID,
+                        WHERE cur_id IS NOT NULL AND changed AND cur_value IS DISTINCT FROM value_usd""")
+         res.revision_jumps = [dict(zip(("reporter", "partner", "commodity", "period_start", "old", "new"), r))
+                               for r in cur.fetchall()]
++        cur.execute("SELECT evidence.cover_numbers(%s)", (dataset_id,))
+     return res
+diff --git a/tests/test_gateway.py b/tests/test_gateway.py
+index e964d85..b769b9a 100644
+--- a/tests/test_gateway.py
++++ b/tests/test_gateway.py
+@@ -114,6 +114,11 @@ class GatewayToolsTest(unittest.TestCase):
+                          ("USA", 2000000, "2025-01-01", False))
+         self.assertIn("FOB", res["note"])
+         self.assertEqual(row["reporter"], "VNM")
++        from mi.gateway.tools import get_evidence
++        ev = get_evidence(self.conn, row["evidence_id"])         # a baseline figure can be cited
++        self.assertEqual((ev["kind"], ev["target"]["value_usd"], ev["quote_excerpt"], ev["citation_hop"]),
++                         ("trade_flow", 2000000, None, 1))
++        self.assertIn("020.T", ev["citation"])
+         mirror = query_metric(self.conn, "trade", reporter="usa", partner="VNM", flow="M")
+         self.assertTrue(all(r["reporter"] == "USA" for r in mirror["rows"]), mirror)
+         none = query_metric(self.conn, "trade", partner="USA", commodity="TOTAL", dimensions={"ytd_months": 4})
+diff --git a/tests/test_ingest_runner.py b/tests/test_ingest_runner.py
+index c1d4fcc..c1cc344 100644
+--- a/tests/test_ingest_runner.py
++++ b/tests/test_ingest_runner.py
+@@ -454,11 +454,21 @@ class RunnerTest(unittest.TestCase):
+         for (k,) in keys:
+             self.assertTrue(self.store.exists(k), k)
+         self.assertTrue(all(c["outcome"] == "pass" for c in s.checks), s.checks)
++        self.assertEqual(self.without_evidence("WB_WDI_TRADE_VN"), 0)
++
++    def without_evidence(self, code):
++        return self.q("""SELECT count(*) FROM (
++            SELECT flow_id AS id, dataset_id FROM obs.trade_flows WHERE is_latest
++            UNION ALL SELECT observation_id, dataset_id FROM obs.indicator_observations WHERE is_latest) n
++            JOIN catalog.source_datasets d USING (dataset_id)
++            WHERE d.dataset_code = %s AND NOT EXISTS
++              (SELECT 1 FROM evidence.evidence_items e WHERE e.target_id = n.id)""", code)
+ 
+     def test_3_rerun_changes_nothing(self):
+         s = self.go("WB_WDI_TRADE_VN")
+         self.assertEqual((s.state, s.rows_new, s.rows_revised, s.rows_unchanged, s.raw_new),
+                          ("SUCCEEDED", 0, 0, 14, 0))
++        self.assertEqual(self.q("SELECT count(*) FROM evidence.evidence_items WHERE kind = 'observation'"), 14)
+ 
+     def test_4_changed_value_is_a_revision(self):
+         self.apis.wb["TX.VAL.MRCH.CD.WT"]["2024"] = 406e9
+@@ -521,6 +531,7 @@ class RunnerTest(unittest.TestCase):
+         from datetime import date
+         years = date.today().year - 2022
+         self.assertEqual(s.rows_new + s.rows_revised + s.rows_unchanged, 2 * len(cfg["cmdCode"]) * years)
++        self.assertEqual(self.without_evidence("UNCOMTRADE_PARTNER_MIRROR"), 0)
+         # Preview fallback: without a key the public preview is used.
+         self.assertTrue(any("/public/v1/preview/C/A/HS" in u for u, _ in self.apis.calls))
+         data_calls = [u for u, _ in self.apis.calls if "comtradeapi" in u and "/HS?" in u]
+-- 
+2.43.0
+

@@ -1,0 +1,60 @@
+﻿== 1. Kết nối database mi bằng mi_owner ==
+Kết nối được.
+== 2. Nhánh evidence-fix-clean ==
+Switched to a new branch 'evidence-fix-clean'
+[evidence-fix-clean 67f7161] Add scripts for running data ingestion and processing tasks
+ Date: Tue Dec 22 22:45:14 2026 +0700
+ 22 files changed, 6456 insertions(+)
+ create mode 100644 clean_fta_folder.ps1
+ create mode 100644 coverage_2024_2026.sql
+ create mode 100644 evidence_fix.patch
+ create mode 100644 fix_qdrant.ps1
+ create mode 100644 logs/clean_fta_20261222_2224.txt
+ create mode 100644 logs/evidence_fix_20261222_2242.txt
+ create mode 100644 logs/run_tonight_20261222_1903.txt
+ create mode 100644 logs/run_tonight_20261222_1904.txt
+ create mode 100644 logs/run_tonight_20261222_1919.txt
+ create mode 100644 logs/run_tonight_20261222_1936.txt
+ create mode 100644 logs/run_tonight_20261222_2051.txt
+ create mode 100644 logs/run_tonight_20261222_2054.txt
+ create mode 100644 logs/run_tonight_20261222_2101.txt
+ create mode 100644 logs/run_tonight_20261222_2228.txt
+ create mode 100644 run_day2_after_merge.ps1
+ create mode 100644 run_day3_customs.ps1
+ create mode 100644 run_day3_nso.ps1
+ create mode 100644 run_day5_documents.ps1
+ create mode 100644 run_day6_gateway.ps1
+ create mode 100644 run_evidence_fix.ps1
+ create mode 100644 run_tonight.ps1
+ create mode 100644 run_wb_indicators.ps1
+== 3. Áp dụng bản sửa tên nguồn ==
+Applying: Publisher names in citations: Cục Hải quan, Cục Thống kê (migration 0015)
+.git/rebase-apply/patch:110: trailing whitespace.
+           e.source_published_at, e.retrieved_at, 
+warning: 1 line adds whitespace errors.
+Using index info to reconstruct a base tree...
+M	db/build_db.ps1
+M	db/build_db.sh
+M	docs/RUN.md
+M	src/mi/gateway/tools.py
+M	tests/test_gateway.py
+Falling back to patching base and 3-way merge...
+Auto-merging tests/test_gateway.py
+CONFLICT (content): Merge conflict in tests/test_gateway.py
+Auto-merging src/mi/gateway/tools.py
+CONFLICT (content): Merge conflict in src/mi/gateway/tools.py
+Auto-merging docs/RUN.md
+CONFLICT (content): Merge conflict in docs/RUN.md
+Auto-merging db/build_db.sh
+CONFLICT (content): Merge conflict in db/build_db.sh
+Auto-merging db/build_db.ps1
+CONFLICT (content): Merge conflict in db/build_db.ps1
+error: Failed to merge in the changes.
+Patch failed at 0001 Publisher names in citations: Cục Hải quan, Cục Thống kê (migration 0015)
+hint: Use 'git am --show-current-patch=diff' to see the failed patch
+hint: When you have resolved this problem, run "git am --continue".
+hint: If you prefer to skip this patch, run "git am --skip" instead.
+hint: To restore the original branch and stop patching, run "git am --abort".
+hint: Disable this message with "git config set advice.mergeConflict false"
+DUNG: Bản sửa không khớp với code trên máy.
+Nhật ký: D:\SourceCode\market-intelligence\logs\publisher_names_20261222_2249.txt
