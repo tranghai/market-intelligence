@@ -33,7 +33,7 @@ async def run(search: str | None) -> int:
         top = _show("query_metric: top markets 2025, all goods", await c.call_tool("query_metric", {
             "commodity": ["TOTAL"], "frequency": "Y", "period_from": "2025-01-01", "period_to": "2025-12-31",
             "dataset": "VN_CUSTOMS_TRADE_MONTHLY", "limit": 200}))
-        rows = sorted((top or {}).get("rows", []), key=lambda r: -(r.get("value_usd") or 0))[:8]
+        rows = sorted((r for r in (top or {}).get("rows", []) if r.get("partner") != "WLD"), key=lambda r: -(r.get("value_usd") or 0))[:8]
         for r in rows:
             print(f"  {r['partner']:4} {r['value_usd'] / 1e9:8.2f} tỷ USD  evidence {r['evidence_id']}")
         ev_id = next((r["evidence_id"] for r in rows if r.get("evidence_id")), None)
