@@ -12,11 +12,11 @@
 sources:
   - source_code: VN_CUSTOMS
     name: Vietnam Customs statistics
-    publisher: Cuc Hai quan            # VERIFY current name after the 2025 changes
+    publisher: Cục Hải quan
     homepage_url: https://www.customs.gov.vn
   - source_code: VN_NSO
     name: National Statistics Office
-    publisher: Cuc Thong ke            # VERIFY current name
+    publisher: Cục Thống kê
     homepage_url: https://www.nso.gov.vn
   - source_code: UNCOMTRADE
     name: UN Comtrade

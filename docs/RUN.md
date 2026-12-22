@@ -243,9 +243,9 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
-## Update a database you already built (migrations 0006 to 0014)
+## Update a database you already built (migrations 0006 to 0015)
 
-A database built before 0006 to 0014 needs these files, from the `db` folder. All are safe
+A database built before 0006 to 0015 needs these files, from the `db` folder. All are safe
 to run again and leave your loaded data as it is:
 
 ```powershell
@@ -260,6 +260,7 @@ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0011_wb_macro_indicators.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0012_legal_validity.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0014_evidence_for_numbers.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0015_publisher_names.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
 ```
 

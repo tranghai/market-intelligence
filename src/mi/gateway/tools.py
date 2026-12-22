@@ -234,7 +234,10 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
         return None
     sql = """
     SELECT e.evidence_id, e.kind::text AS kind, e.target_id, e.locator, e.quote_excerpt, e.source_url,
-           e.source_published_at, e.retrieved_at, e.origin_publisher, e.origin_title, e.citation_hop, d.dataset_code, d.name AS dataset_name, s.publisher,
+           e.source_published_at, e.retrieved_at, 
+           -- rows written before migration 0015 hold the draft name; they are append-only
+           CASE WHEN e.origin_publisher LIKE '%%(VERIFY%%' THEN s.publisher ELSE e.origin_publisher END AS origin_publisher,
+           e.origin_title, e.citation_hop, d.dataset_code, d.name AS dataset_name, s.publisher,
            COALESCE(r.may_quote, false) AS may_quote, COALESCE(r.cite_only, false) AS cite_only,
            COALESCE(r.attribution_required, true) AS attribution_required
     FROM evidence.evidence_items e

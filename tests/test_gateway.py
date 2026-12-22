@@ -119,6 +119,8 @@ class GatewayToolsTest(unittest.TestCase):
         self.assertEqual((ev["kind"], ev["target"]["value_usd"], ev["quote_excerpt"], ev["citation_hop"]),
                          ("trade_flow", 2000000, None, 1))
         self.assertIn("020.T", ev["citation"])
+        self.assertTrue(ev["citation"].startswith("Cục Hải quan, "), ev["citation"])
+        self.assertEqual(ev["origin_publisher"], "Cục Hải quan")
         mirror = query_metric(self.conn, "trade", reporter="usa", partner="VNM", flow="M")
         self.assertTrue(all(r["reporter"] == "USA" for r in mirror["rows"]), mirror)
         none = query_metric(self.conn, "trade", partner="USA", commodity="TOTAL", dimensions={"ytd_months": 4})
