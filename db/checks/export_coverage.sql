@@ -1,5 +1,5 @@
 -- Dữ liệu xuất khẩu 2024-2026 đang có trong database, theo dataset, năm và loại kỳ.
--- Chạy trong pgAdmin (Query Tool, database mi) hoặc: psql -d mi -f coverage_2024_2026.sql
+-- Chạy trong pgAdmin (Query Tool, database mi) hoặc: psql -d mi -f db/checks/export_coverage.sql
 -- Draft by Claude, 2026-12-22.
 SELECT d.dataset_code,
        extract(year FROM t.period_start)::int                     AS nam,

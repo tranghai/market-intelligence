@@ -1,6 +1,6 @@
 # Data Foundation: DDL đề xuất (migration 0001)
 
-> Trong repo này các file đã chuyển chỗ: `schema.sql` → `db/migrations/0001_schema.sql`, `migration_0002_multi_sector.sql` → `db/migrations/0002_multi_sector.sql`, các seed → `db/seeds/`, `golden_set_draft.yaml` → `src/mi/eval/`, `qdrant_collections.py` → `infra/`. Cách build đầy đủ: `docs/RUN.md`.
+> Trong repo này các file đã chuyển chỗ: `schema.sql` → `db/migrations/0001_schema.sql`, `migration_0002_multi_sector.sql` → `db/migrations/0002_multi_sector.sql`, các seed → `db/seeds/`, `golden_set_draft.yaml` → `evals/golden/pilot_draft.yaml`, `qdrant_collections.py` → `infra/`. Cách build đầy đủ: `docs/RUN.md`.
 
 Bản đề xuất của Claude để chủ dự án review, ngày 2026-12-16. Chưa phải quyết định đã chốt.
 Giải thích chi tiết nằm trong Claude Doc "Data Foundation Market Intelligence: review, thiết kế thu thập dữ liệu, database và plan khởi động".
