@@ -1,0 +1,33 @@
+# Where to download each rules-of-origin text with a readable text layer (chinhphu.vn mostly has scans).
+# Draft by Claude, 2026-12-22. Used by: python scripts/fetch_fta_texts.py
+# urls are tried in order; a file is kept only when its number matches, it has min_chars of text and,
+# when min_articles is set, "Điều 1." to "Điều n." all appear. cite_url (optional): the page to cite.
+# method: seen_text = the text was read on 22/12/2026; unchecked = found by search only.
+texts:
+  - {name: EVFTA_14-2026_TT-BCT, doc_number: 14/2026/TT-BCT, min_chars: 60000, min_articles: 25, urls: [
+      "https://moit.gov.vn/upload/2005517/fck/files/Thong_tu_14_2026_TT_BCT_final_c0429.pdf",      # seen_text
+      "https://ecosys.gov.vn/Public/TT14.2026_TTBCTfinal.pdf"]}                                      # unchecked
+  - {name: EVFTA_11-2020_TT-BCT, doc_number: 11/2020/TT-BCT, min_chars: 40000, min_articles: 38, urls: [
+      "https://socongthuong.daklak.gov.vn/uploads/news/2020/thong-tu-so-11-tt-bct-ngay-15.06.2020-qtxx-trong-evfta.pdf"]}  # seen_text
+  - {name: CPTPP_03-2019_TT-BCT, doc_number: 03/2019/TT-BCT, min_chars: 30000, min_articles: 33, urls: [
+      "https://vietnamtradeportal.gov.vn/index.php?id=2067&r=site%2Fdisplay",                        # unchecked
+      "https://dichvuhaiquan.com.vn/van-ban/thong-tu-03-2019-tt-bct/",                               # unchecked
+      "https://thutucxuatnhapkhau.vn/thong-tu-03-2019-tt-bct/"]}                                     # unchecked
+  - {name: CPTPP_PhuLuc1_03-2019_TT-BCT, doc_number: 03/2019/TT-BCT, min_chars: 60000, urls: [
+      "https://trungtamwto.vn/download/23179/1_phu-luc-i-quy-tac-cu-the-mat-hang_fullhs2012.pdf"]}   # seen_text
+  - {name: CPTPP_PhuLuc7_DetMay_03-2019_TT-BCT, doc_number: 03/2019/TT-BCT, min_chars: 5000, urls: [
+      "https://trungtamwto.vn/download/18331/7_Phụ lục VII_Quy tắc cụ thể mặt hàng đối với hàng dệt may.pdf"]}  # unchecked
+  - {name: CPTPP_06-2020_TT-BCT, doc_number: 06/2020/TT-BCT, min_chars: 1500, urls: [
+      "https://haiquanonline.com.vn/master_ads/NDExOA==/0/docs_adv"]}                                # seen_text: main text, no annexes
+  - {name: CPTPP_07-2019_TT-BCT, doc_number: 07/2019/TT-BCT, min_chars: 5000, min_articles: 12, urls: [
+      "https://www.vietnamtradeportal.gov.vn/kcfinder/upload/files/07_2019_TT-BCT.pdf"]}             # seen_text
+  - {name: CPTPP_55-2025_TT-BCT, doc_number: 55/2025/TT-BCT, min_chars: 1500, urls: [
+      "https://vbpl.vn/TW/Lists/vbpq/Attachments/183983/55.2025.TT.BCT.docx"]}                       # unchecked
+  - {name: RCEP_05-2022_TT-BCT, doc_number: 05/2022/TT-BCT, min_chars: 30000, min_articles: 32, urls: [
+      "https://thuvienxuatnhapkhau.com/media/documents/2023/05/05-2022-tt-bct.doc?download=1",       # Word 97 file: needs Word
+      "https://thutucxuatnhapkhau.vn/thong-tu-05-2022-tt-bct/",                                      # unchecked
+      "https://caselaw.vn/van-ban-phap-luat/401550-thong-tu-so-05-2022-tt-bct-ngay-18-02-2022-cua-bo-truong-bo-cong-thuong-quy-dinh-ve-quy-tac-xuat-xu-hang-hoa-trong-hiep-dinh-doi-tac-kinh-te-toan-dien-khu-vuc"]}
+  - {name: RCEP_32-2022_TT-BCT, doc_number: 32/2022/TT-BCT, min_chars: 60000, urls: [
+      "https://www.ecus.vn/FileUpload/images/File/6cd659c4-a169-4e02-801b-a8c22f666105.pdf"]}        # seen_text
+  - {name: UKVFTA_02-2021_TT-BCT, doc_number: 02/2021/TT-BCT, min_chars: 60000, min_articles: 25, urls: [
+      "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2021/6/33828/35995-1-2021641-64202-2021-tt-bct.pdf"]}  # seen_text

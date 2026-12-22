@@ -44,6 +44,7 @@ Quế được coi là có xuất xứ thuần túy khi được trồng và thu
 """
 REGISTER = [
     {"doc_number": "99/2020/TT-BCT", "title": "Văn bản cũ thử nghiệm", "agreement": "TEST",
+     "issuer": "Bộ Công Thương",
      "effective_from": __import__("datetime").date(2020, 8, 1)},
     {"doc_number": "98/2026/TT-BCT", "title": "Văn bản mới thử nghiệm", "agreement": "TEST",
      "effective_from": __import__("datetime").date(2026, 5, 10),
@@ -119,6 +120,8 @@ class GatewayToolsTest(unittest.TestCase):
         self.assertEqual((ev["kind"], ev["target"]["value_usd"], ev["quote_excerpt"], ev["citation_hop"]),
                          ("trade_flow", 2000000, None, 1))
         self.assertIn("020.T", ev["citation"])
+        self.assertTrue(ev["citation"].startswith("Cục Hải quan, "), ev["citation"])
+        self.assertEqual(ev["origin_publisher"], "Cục Hải quan")
         mirror = query_metric(self.conn, "trade", reporter="usa", partner="VNM", flow="M")
         self.assertTrue(all(r["reporter"] == "USA" for r in mirror["rows"]), mirror)
         none = query_metric(self.conn, "trade", partner="USA", commodity="TOTAL", dimensions={"ytd_months": 4})
@@ -169,6 +172,7 @@ class GatewayToolsTest(unittest.TestCase):
         ev = get_evidence(self.conn, old["evidence_id"])
         self.assertEqual((ev["target"]["doc_number"], ev["target"]["legal_status_today"]), ("99/2020/TT-BCT", "expired"))
         self.assertIn("số 99/2020/TT-BCT", ev["citation"])
+        self.assertTrue(ev["citation"].startswith("Bộ Công Thương, "), ev["citation"])
 
     def test_legal_register(self):
         st = lambda n, d: self.conn.execute("SELECT doc.legal_status(%s, %s)", (n, d)).fetchone()[0]  # noqa: E731
