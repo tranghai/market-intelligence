@@ -383,7 +383,16 @@ SELECT * FROM ref.customs_groups_for_hs('520812');   -- TEXTILES and its line FA
 
 `full` means the code sits inside the group; `partial` means the code is broader than what
 the group takes (HS6 210390 also holds sauces), so figures at that code only approximate the
-group. Apply 0013 to an existing database from the `db` folder:
+group.
+
+0013 also makes both Comtrade datasets ask for these codes for coffee, seafood and textiles
+(about 85 codes a year, so `COMTRADE_API_KEY` is needed; the public preview stops at 500
+rows), and `obs.v_comtrade_by_customs_group` sums Comtrade rows per group with
+`codes_found` out of `codes_expected`. 8-digit national lines (seafood 21039012, textiles
+58063190) cannot be asked for, so the Comtrade sum leaves them out (`leaves_out_national_lines`).
+Run both Comtrade datasets again after applying it.
+
+Apply 0013 to an existing database from the `db` folder:
 `psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql`.
 
 

@@ -18,6 +18,15 @@
 --    approximates the group.
 -- 3. The coffee crosswalk row to HS 2101 (which also holds tea and maté extracts) becomes 210111 and
 --    210112, as in the decision.
+-- 4. ref.v_customs_group_comtrade_codes: the HS codes to ask UN Comtrade for, per group. Comtrade
+--    takes 2, 4 or 6 digits: a 5-digit prefix such as 58061 is asked for as 580610 (its only HS6
+--    line), and an 8-digit national line (21039012, 58063190, 43040010...) cannot be asked for, so
+--    it is listed with cmd_code NULL and the group's Comtrade figure leaves it out.
+-- 5. Both Comtrade datasets also ask for the codes of COFFEE, SEAFOOD and TEXTILES (earlier codes stay,
+--    so nothing loaded before changes meaning), and the HS codes they need are added to HS2022.
+--    About 85 codes a year: more than the public preview's 500 rows, so COMTRADE_API_KEY is needed.
+-- 6. obs.v_comtrade_by_customs_group: Comtrade rows summed per Customs group, with how many of the
+--    group's codes were found, so a partial sum is visible.
 -- =====================================================================
 \set ON_ERROR_STOP 1
 BEGIN;
@@ -94,6 +103,57 @@ WHERE a.system_code = 'VN_CUSTOMS_GOODS' AND a.code = 'COFFEE'
   AND b.system_code = 'HS2022' AND b.code IN ('210111', '210112')
 ON CONFLICT DO NOTHING;
 
+
+-- 4. HS codes per group, as Comtrade takes them
+CREATE OR REPLACE VIEW ref.v_customs_group_comtrade_codes AS
+SELECT c.code AS group_code, c.level, m.hs_prefix, m.valid_from, m.valid_to,
+       CASE WHEN length(m.hs_prefix) IN (2, 4, 6) THEN m.hs_prefix
+            WHEN length(m.hs_prefix) = 5 THEN m.hs_prefix || '0' END AS cmd_code
+FROM ref.customs_group_hs m
+JOIN ref.classification_codes c ON c.class_id = m.group_class_id;
+
+-- 5. HS codes Comtrade will return, and the two configs
+INSERT INTO ref.classification_codes (system_code, code, level)
+SELECT DISTINCT 'HS2022', v.cmd_code, CASE length(v.cmd_code) WHEN 2 THEN 1 WHEN 4 THEN 2 ELSE 3 END::smallint
+FROM ref.v_customs_group_comtrade_codes v
+WHERE v.group_code IN ('COFFEE', 'SEAFOOD', 'TEXTILES') AND v.cmd_code IS NOT NULL
+ON CONFLICT (system_code, code) DO NOTHING;
+
+UPDATE catalog.connector_configs c
+SET config = jsonb_set(c.config, '{cmdCode}', (
+      SELECT jsonb_agg(code ORDER BY first_pos, code)
+      FROM (SELECT code, min(pos) AS first_pos
+            FROM (SELECT e.code, e.pos FROM jsonb_array_elements_text(c.config->'cmdCode') WITH ORDINALITY AS e(code, pos)
+                  UNION ALL
+                  SELECT v.cmd_code, 1000 FROM ref.v_customs_group_comtrade_codes v
+                  WHERE v.group_code IN ('COFFEE', 'SEAFOOD', 'TEXTILES') AND v.cmd_code IS NOT NULL) a
+            GROUP BY code) b))
+FROM catalog.source_datasets d
+WHERE d.dataset_id = c.dataset_id AND d.dataset_code IN ('UNCOMTRADE_VN_REPORTED', 'UNCOMTRADE_PARTNER_MIRROR');
+
+-- 6. Comtrade figures per Customs group
+CREATE OR REPLACE VIEW obs.v_comtrade_by_customs_group WITH (security_invoker = true) AS
+WITH want AS (
+  SELECT group_code, cmd_code, count(cmd_code) OVER (PARTITION BY group_code) AS codes_expected,
+         bool_or(cmd_code IS NULL) OVER (PARTITION BY group_code) AS has_national_lines
+  FROM ref.v_customs_group_comtrade_codes
+  WHERE valid_to IS NULL
+)
+SELECT d.dataset_code, rg.code AS reporter, pg.code AS partner, t.flow_code, t.frequency,
+       t.period_start, t.period_end, w.group_code,
+       sum(t.trade_value_usd) AS trade_value_usd,
+       count(DISTINCT hs.code) AS codes_found,
+       max(w.codes_expected) AS codes_expected,
+       bool_or(w.has_national_lines) AS leaves_out_national_lines
+FROM obs.trade_flows t
+JOIN catalog.source_datasets d ON d.dataset_id = t.dataset_id
+JOIN ref.classification_codes hs ON hs.class_id = t.class_id AND hs.system_code = 'HS2022'
+JOIN want w ON w.cmd_code = hs.code
+JOIN ref.geographies rg ON rg.geo_id = t.reporter_geo_id
+JOIN ref.geographies pg ON pg.geo_id = t.partner_geo_id
+WHERE t.is_latest AND d.dataset_code LIKE 'UNCOMTRADE_%'
+GROUP BY d.dataset_code, rg.code, pg.code, t.flow_code, t.frequency, t.period_start, t.period_end, w.group_code;
+
 DO $$
 DECLARE r text;
 BEGIN
@@ -101,6 +161,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT SELECT ON ref.customs_group_hs TO %I', r);
       EXECUTE format('GRANT EXECUTE ON FUNCTION ref.customs_groups_for_hs(text, date) TO %I', r);
+      EXECUTE format('GRANT SELECT ON ref.v_customs_group_comtrade_codes, obs.v_comtrade_by_customs_group TO %I', r);
     END IF;
   END LOOP;
 END $$;

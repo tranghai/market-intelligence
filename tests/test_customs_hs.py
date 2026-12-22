@@ -71,6 +71,31 @@ class CustomsGroupHsTest(unittest.TestCase):
             WHERE a.system_code = 'VN_CUSTOMS_GOODS' AND a.code = 'COFFEE'""")}
         self.assertEqual(codes, {"0901", "210111", "210112"})
 
+    def test_comtrade_asks_for_group_codes(self):
+        rows = self.conn.execute("""
+            SELECT d.dataset_code, c.config->'cmdCode' FROM catalog.connector_configs c
+            JOIN catalog.source_datasets d USING (dataset_id)
+            WHERE d.dataset_code IN ('UNCOMTRADE_VN_REPORTED', 'UNCOMTRADE_PARTNER_MIRROR')""").fetchall()
+        self.assertEqual(len(rows), 2)
+        want = {r[0] for r in self.conn.execute("""
+            SELECT cmd_code FROM ref.v_customs_group_comtrade_codes
+            WHERE group_code IN ('COFFEE', 'SEAFOOD', 'TEXTILES') AND cmd_code IS NOT NULL""")}
+        self.assertIn("611710", want)                      # 61171 asked for as its HS6 line
+        self.assertNotIn("21039012", want)                 # 8-digit lines cannot be asked for
+        for code, cmd in rows:
+            self.assertEqual(len(cmd), len(set(cmd)), code)
+            self.assertTrue(want <= set(cmd), (code, sorted(want - set(cmd))))
+            self.assertIn("2101", cmd)                     # earlier codes stay
+        missing = self.conn.execute("""
+            SELECT count(*) FROM ref.v_customs_group_comtrade_codes v
+            WHERE v.cmd_code IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM ref.classification_codes h WHERE h.system_code = 'HS2022' AND h.code = v.cmd_code)
+              AND v.group_code IN ('COFFEE', 'SEAFOOD', 'TEXTILES')""").fetchone()[0]
+        self.assertEqual(missing, 0)                       # the loader would skip unknown codes
+
+    def test_group_view_reads(self):
+        self.conn.execute("SELECT * FROM obs.v_comtrade_by_customs_group LIMIT 1").fetchall()
+
 
 if __name__ == "__main__":
     unittest.main()
