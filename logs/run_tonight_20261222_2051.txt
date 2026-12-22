@@ -1,0 +1,197 @@
+== 0. Kiểm tra trước khi chạy (22/12/2026 20:51) ==
+Repo có file đã sửa, git pull có thể dừng:
+ M infra/qdrant_collections.py
+ M infra/qdrant_init.py
+Database mi: kết nối được bằng mi_owner.
+Qdrant (http://localhost:6343): đang chạy
+Văn bản FTA trong data\docs\fta: 3 file: 03-bct.signed.pdf, 05-bct.pdf, 11-bct.signed.pdf
+Bảng Hải quan mới trong data\customs\new: 0 file
+
+== 1. World Bank: 7 chỉ số (run_wb_indicators.ps1) ==
+== 1. Lấy code mới ==
+M	infra/qdrant_collections.py
+M	infra/qdrant_init.py
+Your branch is ahead of 'origin/main' by 3 commits.
+  (use "git push" to publish your local commits)
+Already on 'main'
+From https://github.com/tranghai/market-intelligence
+   be0fac5..b956ba8  main                -> origin/main
+ * [new branch]      qdrant-url-from-env -> origin/qdrant-url-from-env
+hint: Diverging branches can't be fast-forwarded, you need to either:
+hint:
+hint: 	git merge --no-ff
+hint:
+hint: or:
+hint:
+hint: 	git rebase
+hint:
+hint: Disable this message with "git config set advice.diverging false"
+fatal: Not possible to fast-forward, aborting.
+git pull --ff-only lỗi (mã 128)
+At D:\SourceCode\market-intelligence\run_wb_indicators.ps1:37 char:32
++ ... ODE -ne 0) { throw "$exe $($argv -join ' ') lỗi (mã $LASTEXITCODE)" }
++                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (git pull --ff-only lỗi (mã 128):String) [], RuntimeException
+    + FullyQualifiedErrorId : git pull --ff-only lỗi (mã 128)
+ 
+
+== 2. Retrieval Gateway và golden set xuất khẩu (run_day6_gateway.ps1) ==
+== 1. Lấy code mới và cài package (thêm mcp 1.30) ==
+M	infra/qdrant_collections.py
+M	infra/qdrant_init.py
+Your branch and 'origin/main' have diverged,
+and have 3 and 2 different commits each, respectively.
+  (use "git pull" if you want to integrate the remote branch with yours)
+Already on 'main'
+hint: Diverging branches can't be fast-forwarded, you need to either:
+hint:
+hint: 	git merge --no-ff
+hint:
+hint: or:
+hint:
+hint: 	git rebase
+hint:
+hint: Disable this message with "git config set advice.diverging false"
+fatal: Not possible to fast-forward, aborting.
+git pull --ff-only lỗi (mã 128)
+At D:\SourceCode\market-intelligence\run_day6_gateway.ps1:38 char:32
++ ... ODE -ne 0) { throw "$exe $($argv -join ' ') lỗi (mã $LASTEXITCODE)" }
++                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (git pull --ff-only lỗi (mã 128):String) [], RuntimeException
+    + FullyQualifiedErrorId : git pull --ff-only lỗi (mã 128)
+ 
+
+== 3. Bảng Hải quan mới trong data\customs\new ==
+Chưa có file, bỏ qua.
+
+== 4. Văn bản FTA: nạp, embed, golden set FTA (run_day5_documents.ps1) ==
+Kết nối database bằng mi_owner@localhost:5432
+psql: C:\Program Files\PostgreSQL\17\bin\psql.exe
+== 1. Lấy code mới, cài package và thư viện embed (FlagEmbedding, torch) ==
+M	infra/qdrant_collections.py
+M	infra/qdrant_init.py
+Your branch and 'origin/main' have diverged,
+and have 3 and 2 different commits each, respectively.
+  (use "git pull" if you want to integrate the remote branch with yours)
+Already on 'main'
+hint: Diverging branches can't be fast-forwarded, you need to either:
+hint:
+hint: 	git merge --no-ff
+hint:
+hint: or:
+hint:
+hint: 	git rebase
+hint:
+hint: Disable this message with "git config set advice.diverging false"
+fatal: Not possible to fast-forward, aborting.
+git pull --ff-only lỗi (mã 128)
+At D:\SourceCode\market-intelligence\run_day5_documents.ps1:53 char:32
++ ... ODE -ne 0) { throw "$exe $($argv -join ' ') lỗi (mã $LASTEXITCODE)" }
++                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (git pull --ff-only lỗi (mã 128):String) [], RuntimeException
+    + FullyQualifiedErrorId : git pull --ff-only lỗi (mã 128)
+ 
+
+== 5. Độ phủ dữ liệu xuất khẩu 2024-2026 ==
+               dataset_code               | nam  | tan_suat |   loai   | khu_vuc  | so_dong | so_thi_truong | so_mat_hang | ky_ket_thuc  | co_so_bo | agent_dung_duoc 
+------------------------------------------+------+----------+----------+----------+---------+---------------+-------------+--------------+----------+-----------------
+ UNCOMTRADE_PARTNER_MIRROR                | 2024 | Y        | ca_nam   |          |     899 |             1 |          91 | 12/31        | f        | t
+ UNCOMTRADE_PARTNER_MIRROR                | 2025 | Y        | ca_nam   |          |     904 |             1 |          91 | 12/31        | f        | t
+ VN_CUSTOMS_TRADE_HALFMONTH               | 2026 | H        | luy_ke   |          |     111 |             1 |          60 | 02/15, 03/15 | t        | t
+ VN_CUSTOMS_TRADE_HALFMONTH               | 2026 | H        | luy_ke   | fdi      |       2 |             1 |           1 | 02/15, 03/15 | t        | t
+ VN_CUSTOMS_TRADE_HALFMONTH               | 2026 | H        | trong_ky |          |     111 |             1 |          60 | 02/15, 03/15 | t        | t
+ VN_CUSTOMS_TRADE_HALFMONTH               | 2026 | H        | trong_ky | fdi      |       2 |             1 |           1 | 02/15, 03/15 | t        | t
+ VN_CUSTOMS_TRADE_MONTHLY                 | 2025 | M        | trong_ky |          |    1353 |            85 |          47 | 12/31        | f        | t
+ VN_CUSTOMS_TRADE_MONTHLY                 | 2025 | Y        | ca_nam   |          |    1417 |            86 |          47 | 12/31        | t        | t
+ VN_CUSTOMS_TRADE_MONTHLY                 | 2026 | M        | luy_ke   |          |      55 |             1 |          55 | 04/30        | t        | t
+ VN_CUSTOMS_TRADE_MONTHLY                 | 2026 | M        | luy_ke   | fdi      |       1 |             1 |           1 | 04/30        | t        | t
+ VN_CUSTOMS_TRADE_MONTHLY                 | 2026 | M        | trong_ky |          |      55 |             1 |          55 | 04/30        | t        | t
+ VN_CUSTOMS_TRADE_MONTHLY                 | 2026 | M        | trong_ky | fdi      |       1 |             1 |           1 | 04/30        | t        | t
+ VN_MOIT_XNK_ANNUAL_REPORT                | 2024 | Y        | ca_nam   |          |      91 |            16 |           7 | 12/31        | f        | t
+ VN_NSO_SOCIOECON_MONTHLY                 | 2026 | M        | luy_ke   |          |       8 |             3 |           1 | 10/31, 11/30 | t        | t
+ VN_NSO_SOCIOECON_MONTHLY                 | 2026 | M        | luy_ke   | domestic |       4 |             1 |           1 | 10/31, 11/30 | t        | t
+ VN_NSO_SOCIOECON_MONTHLY                 | 2026 | M        | luy_ke   | fdi      |       4 |             1 |           1 | 10/31, 11/30 | t        | t
+ VN_NSO_SOCIOECON_MONTHLY                 | 2026 | M        | trong_ky |          |       4 |             1 |           1 | 10/31, 11/30 | t        | t
+ VN_NSO_TRADE_ANNUAL                      | 2024 | Y        | ca_nam   |          |       5 |             5 |           1 | 12/31        | t        | t
+ WB_WDI_TRADE_VN / EXPORT_GS_GROWTH_WDI   | 2024 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / EXPORT_GS_GROWTH_WDI   | 2025 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / EXPORT_GS_PCT_GDP_WDI  | 2024 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / EXPORT_GS_PCT_GDP_WDI  | 2025 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / EXPORT_GS_VALUE_WDI    | 2024 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / EXPORT_GS_VALUE_WDI    | 2025 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / FDI_NET_INFLOW_WDI     | 2024 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / FDI_NET_INFLOW_WDI     | 2025 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / GDP_VALUE_WDI          | 2024 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / GDP_VALUE_WDI          | 2025 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / MERCH_EXPORT_VALUE_WDI | 2024 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / MERCH_EXPORT_VALUE_WDI | 2025 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / MERCH_IMPORT_VALUE_WDI | 2024 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+ WB_WDI_TRADE_VN / MERCH_IMPORT_VALUE_WDI | 2025 | Y        | chi_so   |          |       1 |             1 |           1 | 12/31        | f        | t
+(32 rows)
+
+
+== 6. UN Comtrade theo mã HS mới của nhóm hàng Hải quan (có sau khi merge PR 20) ==
+
+== 7. Golden set: số xuất khẩu và văn bản FTA ==
+Văn bản FTA chưa nạp được ở bước 4, nên chưa kiểm phần tìm văn bản (các câu FTA hiện SKIPPED).
+PASS       EXP-01  VN_NSO_SOCIOECON_MONTHLY VNM->WLD TOTAL 2026-01-01..2026-11-30 {'ytd_months': 11}  expected 564,680,000,000 got 564,680,000,000 (preliminary)
+PASS       EXP-01  VN_NSO_SOCIOECON_MONTHLY VNM->WLD TOTAL 2026-01-01..2026-11-30 {'ytd_months': 11, 'ownership': 'fdi'}  expected 461,020,000,000 got 461,020,000,000 (preliminary)
+PASS       EXP-02  VN_CUSTOMS_TRADE_MONTHLY VNM->WLD ELECTRONICS 2026-01-01..2026-04-30 {'ytd_months': 4}  expected 42,761,270,812 got 42,761,270,812 (preliminary)
+PASS       EXP-02  VN_CUSTOMS_TRADE_MONTHLY VNM->WLD PHONES 2026-01-01..2026-04-30 {'ytd_months': 4}  expected 21,283,323,384 got 21,283,323,384 (preliminary)
+PASS       EXP-02  VN_CUSTOMS_TRADE_MONTHLY VNM->WLD MACHINERY 2026-01-01..2026-04-30 {'ytd_months': 4}  expected 20,927,163,685 got 20,927,163,685 (preliminary)
+PASS       EXP-02  VN_CUSTOMS_TRADE_MONTHLY VNM->WLD TEXTILES 2026-01-01..2026-04-30 {'ytd_months': 4}  expected 11,932,252,762 got 11,932,252,762 (preliminary)
+PASS       EXP-02  VN_CUSTOMS_TRADE_MONTHLY VNM->WLD FOOTWEAR 2026-01-01..2026-04-30 {'ytd_months': 4}  expected 7,632,288,414 got 7,632,288,414 (preliminary)
+PASS       EXP-02  VN_CUSTOMS_TRADE_MONTHLY VNM->WLD TOTAL 2026-01-01..2026-04-30 {'ytd_months': 4}  expected 169,014,620,325 got 169,014,620,325 (preliminary)
+PASS       EXP-02  VN_CUSTOMS_TRADE_MONTHLY VNM->WLD TOTAL 2026-01-01..2026-04-30 {'ytd_months': 4, 'ownership': 'fdi'}  expected 133,566,755,618 got 133,566,755,618 (preliminary)
+PASS       EXP-03  VN_CUSTOMS_TRADE_MONTHLY VNM->DEU COFFEE 2025-01-01..2025-12-31  expected 1,225,417,470 got 1,225,417,470
+PASS       EXP-03  VN_CUSTOMS_TRADE_MONTHLY VNM->ITA COFFEE 2025-01-01..2025-12-31  expected 700,002,998 got 700,002,998
+PASS       EXP-03  VN_CUSTOMS_TRADE_MONTHLY VNM->ESP COFFEE 2025-01-01..2025-12-31  expected 629,602,983 got 629,602,983
+PASS       EXP-03  VN_CUSTOMS_TRADE_MONTHLY VNM->JPN COFFEE 2025-01-01..2025-12-31  expected 612,148,463 got 612,148,463
+PASS       EXP-03  VN_CUSTOMS_TRADE_MONTHLY VNM->USA COFFEE 2025-01-01..2025-12-31  expected 506,684,535 got 506,684,535
+PASS       EXP-04  VN_MOIT_XNK_ANNUAL_REPORT VNM->CAN SEAFOOD 2024-01-01..2024-12-31  expected 278,314,665 got 278,314,665
+PASS       EXP-04  VN_CUSTOMS_TRADE_MONTHLY VNM->CAN SEAFOOD 2025-01-01..2025-12-31  expected 270,701,769 got 270,701,769
+PASS       EXP-07  VN_CUSTOMS_TRADE_MONTHLY VNM->USA TOTAL 2025-01-01..2025-12-31  expected 153,134,552,560 got 153,134,552,560
+PASS       EXP-07  VN_CUSTOMS_TRADE_MONTHLY VNM->CHN TOTAL 2025-01-01..2025-12-31  expected 70,426,778,797 got 70,426,778,797
+PASS       EXP-07  VN_CUSTOMS_TRADE_MONTHLY VNM->KOR TOTAL 2025-01-01..2025-12-31  expected 28,942,304,113 got 28,942,304,113
+PASS       EXP-07  VN_CUSTOMS_TRADE_MONTHLY VNM->JPN TOTAL 2025-01-01..2025-12-31  expected 26,765,965,838 got 26,765,965,838
+PASS       EXP-07  VN_CUSTOMS_TRADE_MONTHLY VNM->HKG TOTAL 2025-01-01..2025-12-31  expected 17,552,450,698 got 17,552,450,698
+PASS       EXP-07  VN_CUSTOMS_TRADE_MONTHLY VNM->WLD TOTAL 2025-01-01..2025-12-31  expected 475,060,000,000 got 475,060,000,000 (preliminary)
+PASS       EXP-08  VN_CUSTOMS_TRADE_MONTHLY VNM->USA TEXTILES 2025-01-01..2025-12-31  expected 17,880,422,322 got 17,880,422,322
+PASS       EXP-08  VN_CUSTOMS_TRADE_MONTHLY VNM->JPN TEXTILES 2025-01-01..2025-12-31  expected 4,594,961,761 got 4,594,961,761
+PASS       EXP-08  VN_CUSTOMS_TRADE_MONTHLY VNM->KOR TEXTILES 2025-01-01..2025-12-31  expected 2,885,606,446 got 2,885,606,446
+PASS       EXP-08  VN_CUSTOMS_TRADE_MONTHLY VNM->CHN TEXTILES 2025-01-01..2025-12-31  expected 1,408,222,455 got 1,408,222,455
+PASS       EXP-08  VN_CUSTOMS_TRADE_MONTHLY VNM->NLD TEXTILES 2025-01-01..2025-12-31  expected 1,367,150,344 got 1,367,150,344
+PASS       EXP-09  VN_CUSTOMS_TRADE_MONTHLY VNM->DEU COFFEE 2025-01-01..2025-12-31  expected 1,225,417,470 got 1,225,417,470
+PASS       EXP-09  UNCOMTRADE_PARTNER_MIRROR DEU->VNM 0901 2025-01-01..2025-12-31  expected 1,138,492,059 got 1,138,492,059
+PASS       EXP-10  VN_CUSTOMS_TRADE_MONTHLY VNM->WLD COFFEE 2026-01-01..2026-04-30 {'ytd_months': 4}  expected 3,578,105,898 got 3,578,105,898 (preliminary)
+PASS       EXP-11  VN_CUSTOMS_TRADE_HALFMONTH VNM->WLD TOTAL 2026-03-01..2026-03-15  expected 20,349,079,979 got 20,349,079,979 (preliminary)
+PASS       EXP-11  VN_CUSTOMS_TRADE_HALFMONTH VNM->WLD TOTAL 2026-03-01..2026-03-15 {'ownership': 'fdi'}  expected 16,390,975,910 got 16,390,975,910 (preliminary)
+SKIPPED    FTA-001 retrieval (run with --retrieval)
+SKIPPED    FTA-002 retrieval (run with --retrieval)
+SKIPPED    FTA-003 retrieval (run with --retrieval)
+SKIPPED    FTA-004 retrieval (run with --retrieval)
+SKIPPED    FTA-005 retrieval (run with --retrieval)
+SKIPPED    FTA-006 retrieval (run with --retrieval)
+SKIPPED    FTA-007 retrieval (run with --retrieval)
+SKIPPED    FTA-008 retrieval (run with --retrieval)
+SKIPPED    FTA-009 retrieval (run with --retrieval)
+SKIPPED    FTA-010 retrieval (run with --retrieval)
+SKIPPED    FTA-011 retrieval (run with --retrieval)
+SKIPPED    FTA-012 retrieval (run with --retrieval)
+SKIPPED    FTA-013 retrieval (run with --retrieval)
+SKIPPED    FTA-014 retrieval (run with --retrieval)
+MANUAL     FTA-015 no source expected: judge the answer
+
+MANUAL 1, PASS 32, SKIPPED 14
+
+== Tóm tắt ==
+1. World Bank          LỖI              SUCCEEDED (lấy 7, nạp 0, cách ly 0)
+2. Gateway             LỖI              0 lần gọi tool trong 1 giờ qua; MI_GATEWAY_DSN có
+3. Hải quan mới        BỎ QUA           chưa có file trong data\customs\new
+4. Văn bản FTA         LỖI              0 văn bản, 0 đoạn, 0 đã embed; 0 file không có chữ (bản scan)
+5. Độ phủ 2024-2026    CÒN THIẾU        thiếu 020.T 12/2024 chính thức; 015.T 12/2024 (cả năm, khu vực FDI); 015.T 12/2025 (cả năm, khu vực FDI); 015.T mới nhất của 2026 (sau tháng 4)
+6. Comtrade mã HS mới  BỎ QUA           đã tải thành công trong 20 giờ qua (thêm -RefreshComtrade để tải lại)
+7. Golden set          OK               MANUAL 1, PASS 32, SKIPPED 14
+
+Nhật ký đầy đủ: D:\SourceCode\market-intelligence\logs\run_tonight_20261222_2051.txt
+Gửi em file nhật ký đó.
