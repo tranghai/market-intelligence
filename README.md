@@ -4,10 +4,10 @@ Market Intelligence & Deep Research platform: a multi-agent research system for 
 Vietnamese industries (export, maritime, e-commerce, F&B), built on a governed data
 foundation.
 
-This branch holds the data foundation: the PostgreSQL 16 schema and migrations, the
-week 1 export source registry, roles for tenant security, and a local stack with
-Qdrant and S3-compatible object storage in Docker. See [docs/architecture.md](docs/architecture.md)
-for the layers and [docs/RUN.md](docs/RUN.md) to run it.
+Working today: the PostgreSQL schema and migrations, the week 1 export sources with their
+connectors, document search over the FTA circulars (BGE-M3 and Qdrant), and the Retrieval
+Gateway (MCP) that agents read through. The research agents come next. See
+[docs/architecture.md](docs/architecture.md) for the layers and [docs/RUN.md](docs/RUN.md) to run it.
 
 ## Quick start
 
@@ -25,17 +25,33 @@ docker compose up -d                                           # Qdrant and MinI
 
 Every step, with checks and fixes: [docs/RUN.md](docs/RUN.md).
 
+## Everyday use (Windows)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\refresh_data.ps1   # load, check coverage, golden set
+python -m unittest discover -s tests                                         # tests
+```
+
 ## Layout
 
 ```
-db/            migrations (forward only), seeds, roles, checks, build scripts
-infra/         init scripts, Qdrant collection, tools image
-registry/      reviewed source and dataset registry (YAML)
-scripts/       registry vs catalog check
-src/mi/        Python package: connectors, later ingestion, processing, retrieval,
-               gateway (MCP server), agents, eval
-docs/          architecture, how to run, design notes
+src/mi/            the Python package
+  connectors/        one module per source; turns raw files into points or documents
+  ingest/            fetch, store, load, data quality checks, run log
+  docs/              text extraction, chunking, embedding, index, search, legal register
+  gateway/           MCP server: the only way agents read data
+  eval/              golden set checks
+  llm/               model and provider settings per role
+evals/golden/      golden questions (YAML): export_w1, fta_w1, pilot_draft (weeks 2 to 4)
+registry/          reviewed sources, FTA texts and legal register (YAML)
+db/                migrations (forward only), seeds, reference data, roles, checks, build scripts
+infra/             logins, Qdrant collection, tools image
+scripts/           command line helpers; scripts/windows/ holds the PowerShell entry points
+tests/             unit and database tests
+docs/              architecture, how to run, design notes
+data/, logs/       local only, ignored by git
 ```
 
-Status: draft for review. All week 1 datasets are pending a terms review, so no
-connector may fetch until each is approved with `catalog.approve_dataset`.
+Where new files go: code in `src/mi`, a repeatable command in `scripts`, a schema change in a new
+`db/migrations` file. One-time fix scripts and patches stay out of the repo root and are deleted
+once run. `run_fix_citations.ps1` in the root is one of these, waiting for its run.

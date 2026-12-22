@@ -22,8 +22,9 @@ from typing import Any, Callable
 
 import yaml
 
-DEFAULT_FILE = Path(__file__).with_name("golden_set_export_w1.yaml")
-FTA_FILE = Path(__file__).with_name("golden_set_fta_w1.yaml")
+GOLDEN_DIR = Path(__file__).resolve().parents[3] / "evals" / "golden"
+DEFAULT_FILE = GOLDEN_DIR / "export_w1.yaml"
+FTA_FILE = GOLDEN_DIR / "fta_w1.yaml"
 OK_STATES = {"PASS", "PENDING", "SKIPPED", "MANUAL"}
 
 

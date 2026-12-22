@@ -1,6 +1,6 @@
 # Architecture
 
-Eight layers, with a control plane beside them. Draft, 17 Dec 2026.
+Eight layers, with a control plane beside them. Draft, updated 23 Dec 2026.
 
 | Layer | What it holds | Store |
 | --- | --- | --- |
@@ -44,6 +44,20 @@ LangFuse), golden set evaluation, roles and row-level security.
 | Provinces 2008 to 2025 and from 2025, crosswalk | `db/reference/*.csv` loaded by `db/seeds/load_reference_csv.sql` |
 
 Still open: sources for weeks 2 to 4 in the registry, HS and VSIC 2025 full lists, connectors and parsers, backup and restore, retention periods (proposal only).
+
+## Which package does what
+
+| Layer | Code | State |
+| --- | --- | --- |
+| 2. Ingestion | `mi.connectors`, `mi.ingest` | built for the week 1 export sources; runs by hand, no scheduler |
+| 4. Processing | `mi.connectors` (parsing), `mi.ingest.dq`, `mi.docs` (extract, chunk, embed, index) | built; no OCR, so scanned PDFs are reported as `no_text` |
+| 6A, 6B. Retrieval | `mi.gateway.tools`, `mi.docs.search` | built; hybrid search without a reranker |
+| 7. Gateway | `mi.gateway` | built: 4 tools; web search not added yet |
+| 8. Agents | none yet | next step |
+| Evaluation | `mi.eval`, `evals/golden/` | numbers and retrieval checked; answer quality (RAGAS) not built |
+
+Imports go one way: `connectors` and `docs` do not import `ingest` or `gateway`; `gateway` may import
+`docs`; agents call the gateway through MCP and import neither `ingest` nor `docs`.
 
 ## Rules
 

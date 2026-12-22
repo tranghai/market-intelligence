@@ -401,6 +401,7 @@ Run both Comtrade datasets again after applying it.
 Apply 0013 to an existing database from the `db` folder:
 `psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql`.
 
+## Main files
 
 | Path | Purpose |
 | --- | --- |
@@ -410,7 +411,23 @@ Apply 0013 to an existing database from the `db` folder:
 | `infra/db_init.sh`, `infra/dev_logins.sql` | Linux and macOS build, then optional logins |
 | `infra/qdrant_init.py`, `infra/qdrant_collections.py`, `infra/tools.Dockerfile` | Qdrant collection and the small Python image |
 | `registry/w1_export.yaml`, `scripts/registry_diff.py` | reviewed registry of the week 1 datasets and its check |
+| `scripts/windows/` | Windows entry points, below |
 | `src/mi/connectors/contract.py` | connector protocol, raw object key, retention trim, `can_fetch` helper |
+
+### Windows scripts
+
+Each finds `psql`, reads `.env` and can be run again. Run with
+`powershell -ExecutionPolicy Bypass -File .\scripts\windows\<name>`:
+
+| Script | What it does |
+| --- | --- |
+| `refresh_data.ps1` | runs the three below, loads new Customs tables from `data\customs\new`, checks 2024 to 2026 coverage, refreshes Comtrade, runs the golden sets; log in `logs\` |
+| `load_world_bank.ps1` | the 7 World Bank indicators |
+| `setup_gateway.ps1` | the `mi_app_login` login and a test of the gateway tools |
+| `load_fta_documents.ps1` | loads and embeds the texts in `data\docs\fta`, then the FTA golden set |
+
+`refresh_data.ps1` does not fetch the NSO monthly report. For that:
+`python -m mi.ingest.run --dataset VN_NSO_SOCIOECON_MONTHLY`.
 
 ## Documents: FTA texts into doc.* and Qdrant
 
@@ -484,7 +501,7 @@ process allows `MI_GATEWAY_MAX_CALLS` calls (default 200).
 
 ## Golden set: check the expected answers against the database
 
-`src/mi/eval/golden_set_export_w1.yaml` holds the week 1 export questions with their expected
+`evals/golden/export_w1.yaml` holds the week 1 export questions with their expected
 answers. `python -m mi.eval.golden_check` reads every expected number back through the gateway's
 `query_metric` (as `mi_app`, so only approved datasets count) and prints PASS, DIFF, MISSING or
 PENDING for each:
@@ -495,7 +512,7 @@ python -m mi.eval.golden_check --only EXP-03
 python -m mi.eval.golden_check --retrieval      # also search each FTA question (Qdrant and the embedder)
 ```
 
-`src/mi/eval/golden_set_fta_w1.yaml` holds 15 rules-of-origin questions, each with the day it is
+`evals/golden/fta_w1.yaml` holds 15 rules-of-origin questions, each with the day it is
 asked (`as_of`) and the legal texts its answer rests on (`expected_doc_numbers`). With `--retrieval`
 each question goes through `search_documents` as of that day, and every expected text in force then
 must be among the hits: PASS, PARTIAL, MISS, or NOT_LOADED when the text is not loaded yet.

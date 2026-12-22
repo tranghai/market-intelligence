@@ -1,5 +1,5 @@
 # Golden set xuất khẩu tuần 1, bản 0.4. Đề xuất của Claude ngày 23/12/2026; chủ dự án duyệt từng câu.
-# Thay phần EXPORT của golden_set_draft.yaml. Đáp án lấy từ chính các file đã nạp vào database
+# Thay phần EXPORT của pilot_draft.yaml. Đáp án lấy từ chính các file đã nạp vào database
 # (Hải quan 020.T 12/2024 và 12/2025 chính thức, 015.T 12/2025 và 4/2026, 013.K kỳ 1 tháng 3/2026, NSO tháng 11/2026,
 # bộ số baseline 2022-2025), không lấy từ trí nhớ.
 #
@@ -66,7 +66,7 @@ questions:
       - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: CAN, commodity: SEAFOOD, start: 2024-01-01, end: 2024-12-31, frequency: Y, usd: 278400000, tol: 0.0002}
       - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: CAN, commodity: SEAFOOD, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 270701769}
 
-  # EXP-05 (FTA dệt may sang EU) chuyển sang golden_set_fta_w1.yaml: FTA-001..015.
+  # EXP-05 (FTA dệt may sang EU) chuyển sang fta_w1.yaml: FTA-001..015.
 
   - id: EXP-06
     question: "Kim ngạch xuất khẩu của tỉnh Đồng Nai mới năm 2024?"
