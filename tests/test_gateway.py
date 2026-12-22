@@ -91,6 +91,9 @@ class GatewayToolsTest(unittest.TestCase):
         self.assertEqual((row["partner"], row["value_usd"], row["period_start"], row["is_preliminary"]),
                          ("USA", 2000000, "2025-01-01", False))
         self.assertIn("FOB", res["note"])
+        self.assertEqual(row["reporter"], "VNM")
+        mirror = query_metric(self.conn, "trade", reporter="usa", partner="VNM", flow="M")
+        self.assertTrue(all(r["reporter"] == "USA" for r in mirror["rows"]), mirror)
         none = query_metric(self.conn, "trade", partner="USA", commodity="TOTAL", dimensions={"ytd_months": 4})
         self.assertEqual(none["rows"], [])
         cut = query_metric(self.conn, "trade", dimensions="any", limit=1)

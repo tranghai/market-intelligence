@@ -101,17 +101,19 @@ def build_server(conn_factory: Any = None, search_parts: Any = None) -> FastMCP:
     def query_metric(metric: str = "trade", partner: list[str] | None = None, commodity: list[str] | None = None,
                      flow: str = "X", period_from: str | None = None, period_to: str | None = None,
                      frequency: str | None = None, dataset: str | None = None, dimensions: Any = None,
-                     geo: str | None = None, limit: int = 100) -> dict[str, Any]:
+                     geo: str | None = None, limit: int = 100, reporter: str = "VNM") -> dict[str, Any]:
         """Numbers with release date, preliminary flag and evidence_id.
-        metric "trade": Viet Nam's trade flows. partner: ISO3 codes or WLD; commodity: Customs group codes
-        (COFFEE, SEAFOOD, TEXTILES ...), HS codes, or TOTAL; flow X or M; frequency Y, M or H;
-        period_from/period_to as YYYY-MM-DD. dimensions: omit for plain values, {"ytd_months": n} for
+        metric "trade": Viet Nam's trade flows. For what a market reports importing from Viet Nam
+        (partner mirror, CIF), set reporter to that market's ISO3, partner VNM, flow M.
+        partner: ISO3 codes or WLD; commodity: Customs group codes (COFFEE, SEAFOOD, TEXTILES ...),
+        HS codes, or TOTAL; flow X or M; frequency Y, M or H; period_from/period_to as YYYY-MM-DD. dimensions: omit for plain values, {"ytd_months": n} for
         year to date, {"ownership": "fdi"} for the FDI share, "any" for all. Any other metric is an
         indicator code (e.g. MERCH_EXPORT_VALUE_WDI) for geo (default VNM). At most 200 rows."""
         args = {k: v for k, v in locals().items()}
         return _call("query_metric", args, lambda: tools.query_metric(
             _conn(), metric, partner=partner, commodity=commodity, flow=flow, period_from=period_from,
-            period_to=period_to, frequency=frequency, dataset=dataset, dimensions=dimensions, geo=geo, limit=limit))
+            period_to=period_to, frequency=frequency, dataset=dataset, dimensions=dimensions, geo=geo,
+            limit=limit, reporter=reporter))
 
     @mcp.tool()
     def search_documents(query: str, k: int = 5, dataset: str | None = None) -> list[dict[str, Any]]:

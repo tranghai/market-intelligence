@@ -74,11 +74,13 @@ def _dims_filter(dimensions: Any, col: str, params: dict[str, Any]) -> str:
 def query_metric(conn: Any, metric: str = "trade", *, partner: list[str] | str | None = None,
                  commodity: list[str] | str | None = None, flow: str = "X", period_from: str | None = None,
                  period_to: str | None = None, frequency: str | None = None, dataset: str | None = None,
-                 dimensions: Any = None, geo: str | None = None, limit: int = 100) -> dict[str, Any]:
+                 dimensions: Any = None, geo: str | None = None, limit: int = 100,
+                 reporter: str = "VNM") -> dict[str, Any]:
     """Numbers with their release and evidence.
 
-    metric "trade": obs.trade_flows (reporter Viet Nam). Any other value is an indicator code from
-    ref.indicators (or an external code such as a World Bank series id), read from
+    metric "trade": obs.trade_flows, reported by Viet Nam unless reporter names another country (the
+    partner mirror: reporter = the market, partner = VNM, flow M, CIF values). Any other value is an
+    indicator code from ref.indicators (or an external code such as a World Bank series id), read from
     obs.indicator_observations for geo (default VNM).
     dimensions: None means plain values only ({}), "any" means every breakdown, an object such as
     {"ytd_months": 11} keeps rows containing it.
@@ -88,6 +90,7 @@ def query_metric(conn: Any, metric: str = "trade", *, partner: list[str] | str |
     if metric == "trade":
         where = " AND t.flow_code = %(flow)s"
         params["flow"] = flow.upper()
+        params["rep"] = (reporter or "VNM").upper()
         if partner:
             params["partner"] = [p.upper() for p in ([partner] if isinstance(partner, str) else partner)]
             where += " AND pg.code = ANY(%(partner)s)"
@@ -108,7 +111,7 @@ def query_metric(conn: Any, metric: str = "trade", *, partner: list[str] | str |
             where += " AND d.dataset_code = %(ds)s"
         where += _dims_filter(dimensions, "t.dimensions", params)
         sql = f"""
-        SELECT d.dataset_code, pg.code AS partner, pg.name_vi AS partner_name, t.flow_code AS flow,
+        SELECT d.dataset_code, rg.code AS reporter, pg.code AS partner, pg.name_vi AS partner_name, t.flow_code AS flow,
                c.system_code AS commodity_system, c.code AS commodity, c.name_vi AS commodity_name,
                t.period_start, t.period_end, t.frequency, t.dimensions, t.trade_value_usd AS value_usd,
                t.net_weight_kg, t.is_preliminary, rel.release_date, t.revision_no,
@@ -116,7 +119,7 @@ def query_metric(conn: Any, metric: str = "trade", *, partner: list[str] | str |
                  WHERE e.kind = 'trade_flow' AND e.target_id = t.flow_id ORDER BY e.created_at DESC LIMIT 1) AS evidence_id
         FROM obs.trade_flows t
         JOIN catalog.source_datasets d ON d.dataset_id = t.dataset_id
-        JOIN ref.geographies rg ON rg.geo_id = t.reporter_geo_id AND rg.code = 'VNM'
+        JOIN ref.geographies rg ON rg.geo_id = t.reporter_geo_id AND rg.code = %(rep)s
         JOIN ref.geographies pg ON pg.geo_id = t.partner_geo_id
         JOIN ref.classification_codes c ON c.class_id = t.class_id
         JOIN obs.dataset_releases rel ON rel.release_id = t.release_id
