@@ -454,7 +454,13 @@ PENDING for each:
 ```powershell
 python -m mi.eval.golden_check
 python -m mi.eval.golden_check --only EXP-03
+python -m mi.eval.golden_check --retrieval      # also search each FTA question (Qdrant and the embedder)
 ```
+
+`src/mi/eval/golden_set_fta_w1.yaml` holds 15 rules-of-origin questions, each with the day it is
+asked (`as_of`) and the legal texts its answer rests on (`expected_doc_numbers`). With `--retrieval`
+each question goes through `search_documents` as of that day, and every expected text in force then
+must be among the hits: PASS, PARTIAL, MISS, or NOT_LOADED when the text is not loaded yet.
 
 ## What was tested, and what was not
 

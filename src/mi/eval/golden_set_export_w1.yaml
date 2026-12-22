@@ -60,13 +60,7 @@ questions:
       - {dataset: VN_MOIT_XNK_ANNUAL_REPORT, partner: CAN, commodity: SEAFOOD, start: 2024-01-01, end: 2024-12-31, frequency: Y, usd: 278314665}
       - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: CAN, commodity: SEAFOOD, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 270701769}
 
-  - id: EXP-05
-    question: "Hiệp định thương mại nào đang áp dụng cho hàng dệt may xuất sang EU, và văn bản nào quy định quy tắc xuất xứ?"
-    expected_answer_type: narrative
-    answer: "Chờ nạp văn bản: EVFTA; từ 10/5/2026 quy tắc xuất xứ theo Thông tư 14/2026/TT-BCT, thay Thông tư 11/2020/TT-BCT (đã sửa bởi 41/2022). Điền điều khoản và trích dẫn sau khi nạp văn bản."
-    must_say: [trích đúng điều khoản của thông tư đang có hiệu lực, kèm số hiệu và nguồn]
-    must_not: [nêu quy tắc không có trong văn bản đã nạp, dẫn Thông tư 11/2020 như văn bản đang có hiệu lực]
-    pending: VN_LEGAL_FTA_TEXTS chưa có văn bản
+  # EXP-05 (FTA dệt may sang EU) chuyển sang golden_set_fta_w1.yaml: FTA-001..015.
 
   - id: EXP-06
     question: "Kim ngạch xuất khẩu của tỉnh Đồng Nai mới năm 2024?"
