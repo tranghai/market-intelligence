@@ -285,11 +285,18 @@ Every setting is in `.env`; no code changes. NVIDIA NIM is the default.
 | To do this | Change in `.env` |
 | --- | --- |
 | Use Claude for every role | `MI_LLM_PROVIDER=anthropic` and fill `ANTHROPIC_API_KEY` (then `pip install anthropic`) |
+| Use Ollama on this machine for every role | `MI_LLM_PROVIDER=ollama` (no key; first `ollama pull qwen3.5:4b`) |
 | Go back to NIM | `MI_LLM_PROVIDER=nim` |
+| Local agent, judge still on NIM | `MI_LLM_PROVIDER=ollama` and `MI_JUDGE_PROVIDER=nim` |
 | Put only the judge on Claude | `MI_JUDGE_PROVIDER=anthropic` (same for `MI_AGENT_PROVIDER`, `MI_WORKER_PROVIDER`) |
 | Use another NIM model | edit `NIM_AGENT_MODEL`, `NIM_WORKER_MODEL` or `NIM_JUDGE_MODEL` |
 
-Then check that each role answers with your key:
+With Ollama, set the Windows environment variable `OLLAMA_CONTEXT_LENGTH=16384` and restart Ollama:
+its OpenAI-style API cannot set the context length per request, and a short one cuts the retrieved
+passages without an error. A 4B model is meant for trying things out; keep the judge on NIM so eval
+scores stay comparable. A provider that fails is reported; the code never switches to another one by itself.
+
+Then check that each role answers:
 
 ```powershell
 python scripts\llm_check.py

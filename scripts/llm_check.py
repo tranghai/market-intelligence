@@ -67,6 +67,17 @@ def probe_nim() -> int:
     return 0 if ok else 1
 
 
+MIN_CONTEXT = 16384   # retrieved passages plus instructions need about this much
+
+
+def ollama_context_note(ps: dict, models: set[str]) -> list[str]:
+    """Warnings for loaded Ollama models whose context is too short, from GET /api/ps."""
+    return [f"WARN  ollama  {m['name']} runs with a context of {m['context_length']} tokens; long prompts are cut. "
+            f"Set OLLAMA_CONTEXT_LENGTH={MIN_CONTEXT} for the Ollama server and restart it."
+            for m in ps.get("models", [])
+            if m.get("name") in models and 0 < (m.get("context_length") or 0) < MIN_CONTEXT]
+
+
 def load_dotenv(path: Path) -> None:
     """Plain KEY=VALUE lines; lines starting with # are skipped. Values already set win."""
     if not path.exists():
@@ -99,10 +110,20 @@ def main() -> int:
         except urllib.error.HTTPError as exc:
             failed += 1
             detail = exc.read().decode(errors="replace")[:200]
-            print(f"FAIL  {s.role:7} HTTP {exc.code} for {s.model}: {detail}")
+            hint = f" (run: ollama pull {s.model})" if s.provider == "ollama" and exc.code == 404 else ""
+            print(f"FAIL  {s.role:7} HTTP {exc.code} for {s.model}: {detail}{hint}")
         except Exception as exc:  # report every role, then exit non-zero
             failed += 1
-            print(f"FAIL  {s.role:7} {type(exc).__name__}: {exc}")
+            hint = f" (is Ollama running at {s.base_url}?)" if s.provider == "ollama" else ""
+            print(f"FAIL  {s.role:7} {type(exc).__name__}: {exc}{hint}")
+    local = [s for s in roles if s.provider == "ollama"]
+    if local:
+        try:
+            with urllib.request.urlopen(local[0].base_url.removesuffix("/v1") + "/api/ps", timeout=10) as resp:
+                for line in ollama_context_note(json.load(resp), {s.model for s in local}):
+                    print(line)
+        except Exception as exc:  # only a check; the calls above already said whether it answers
+            print(f"NOTE  could not read the context length from Ollama: {type(exc).__name__}")
     return 1 if failed else 0
 
 

@@ -1,11 +1,16 @@
 """Settings tests for mi.llm; no network. Run: python -m unittest discover -s tests"""
+import json
+import os
 import sys
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from mi.llm import DEFAULT_MODELS, LLMConfigError, all_settings, settings_for  # noqa: E402
+from mi.llm import DEFAULT_MODELS, LLMConfigError, all_settings, complete, settings_for  # noqa: E402
 
 
 class LLMSettingsTest(unittest.TestCase):
@@ -30,6 +35,42 @@ class LLMSettingsTest(unittest.TestCase):
         self.assertEqual(settings_for("agent", env).model, "meta/llama-3.3-70b-instruct")
         self.assertEqual(settings_for("worker", env).model, DEFAULT_MODELS["nim"]["worker"])
         self.assertEqual(settings_for("agent", env).base_url, "http://x/v1")
+
+    def test_ollama_needs_no_key(self):
+        s = settings_for("agent", {"MI_LLM_PROVIDER": "ollama"})
+        self.assertEqual((s.provider, s.model, s.base_url),
+                         ("ollama", DEFAULT_MODELS["ollama"]["agent"], "http://localhost:11434/v1"))
+        self.assertTrue(s.api_key)
+        env = {"MI_LLM_PROVIDER": "ollama", "MI_JUDGE_PROVIDER": "nim", "OLLAMA_WORKER_MODEL": "qwen3.5:9b"}
+        self.assertEqual([(r.provider, r.model) for r in all_settings(env)][1:],
+                         [("ollama", "qwen3.5:9b"), ("nim", DEFAULT_MODELS["nim"]["judge"])])
+
+    def test_ollama_call(self):
+        seen = {}
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen["path"] = self.path
+                seen["body"] = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                out = json.dumps({"choices": [{"message": {"content": "Hà Nội"}}]}).encode()
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(out)
+
+            def log_message(self, *args):
+                pass
+
+        srv = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        env = {"MI_AGENT_PROVIDER": "ollama", "OLLAMA_AGENT_MODEL": "m:1b",
+               "OLLAMA_BASE_URL": f"http://127.0.0.1:{srv.server_port}/v1/"}
+        try:
+            with mock.patch.dict(os.environ, env):
+                self.assertEqual(complete("agent", "x"), "Hà Nội")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        self.assertEqual((seen["path"], seen["body"]["model"]), ("/v1/chat/completions", "m:1b"))
 
     def test_bad_values_refused(self):
         with self.assertRaises(LLMConfigError):

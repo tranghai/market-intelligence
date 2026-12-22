@@ -20,6 +20,13 @@ class ProbeFilterTest(unittest.TestCase):
                   "black-forest-labs/flux.1-dev", "nvidia/nemotron-parse"]:
             self.assertFalse(llm_check.is_chat_model(m), m)
 
+    def test_short_ollama_context_is_reported(self):
+        ps = {"models": [{"name": "a:4b", "context_length": 4096}, {"name": "b:4b", "context_length": 32768},
+                         {"name": "other", "context_length": 2048}]}
+        notes = llm_check.ollama_context_note(ps, {"a:4b", "b:4b"})
+        self.assertEqual(len(notes), 1)
+        self.assertIn("a:4b", notes[0])
+
 
 if __name__ == "__main__":
     unittest.main()
