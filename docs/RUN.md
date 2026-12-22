@@ -40,7 +40,7 @@ is expected to work but has not been tested yet.
    | `MI_DB` | name of the database, `mi` unless you want another |
    | `MI_APP_PASSWORD` and the other three `MI_*_PASSWORD` | fill the ones you want a login for; an empty one is skipped |
    | `PG_PORT`, `PG_USER`, `PG_PASSWORD` | your PostgreSQL, used only by the optional registry check in Docker |
-   | `QDRANT_HTTP_PORT`, `QDRANT_GRPC_PORT` | `6333` and `6334`, or other free ports (for example `6343`, `6344`) if another Qdrant already uses them |
+   | `QDRANT_HTTP_PORT`, `QDRANT_GRPC_PORT` | `6333` and `6334`, or other free ports (for example `6343`, `6344`) if another Qdrant already uses them; then set `MI_QDRANT_URL` to the same HTTP port (for example `http://localhost:6343`), or the scripts reach the other Qdrant |
    | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | object storage admin; the password needs at least 8 characters |
    | `MINIO_IMAGE` | leave as is (MinIO AIStor); it needs the free license file at `infra/minio.license` (request it at https://min.io/pricing) |
    | passwords with `$` | wrap the value in single quotes, for example `'abc$def'`, or Compose drops the `$` part |
