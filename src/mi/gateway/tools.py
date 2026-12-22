@@ -15,6 +15,7 @@ import json
 import re
 from datetime import date, datetime
 from decimal import Decimal
+from itertools import zip_longest
 from typing import Any
 from uuid import UUID
 
@@ -190,42 +191,106 @@ def _chunk_rows(conn: Any, chunk_ids: list[str], as_of: str) -> dict[str, dict[s
         return {r["chunk_id"]: r for r in _rows(cur)}
 
 
+AGREEMENT_NAMES = re.compile(r"\b(EVFTA|CPTPP|RCEP|UKVFTA)\b", re.IGNORECASE)
+DOC_NUMBERS = re.compile(r"\b(\d{1,4})/(\d{4})/([A-ZĐ]{2,}(?:-[A-ZĐ]{2,})+)")
+MAX_RELATED = 2
+
+
+def _agreements(query: str, agreement: str | None) -> list[str]:
+    """Agreements to search, each on its own: the one asked for, or every one the question names."""
+    if agreement:
+        return [agreement.strip().upper()]
+    return list(dict.fromkeys(m.upper() for m in AGREEMENT_NAMES.findall(query)))
+
+
+def _agreement_documents(conn: Any, agreement: str) -> list[str]:
+    return [str(r[0]) for r in conn.execute(
+        """SELECT x.document_id FROM doc.documents x JOIN doc.legal_register g ON g.doc_number = x.doc_number
+           WHERE upper(g.agreement) = %s""", (agreement,)).fetchall()]
+
+
+def _related(conn: Any, query: str, hits: list[dict[str, Any]], day: str) -> list[tuple[str, str]]:
+    """(doc_number, why) of loaded texts the answer also depends on: named in the question, or amending,
+    correcting, or amended by a text already found. A relation counts from the day it takes effect."""
+    have = {h["doc_number"] for h in hits if h["doc_number"]}
+    want: dict[str, str] = {}
+    for n, y, body in DOC_NUMBERS.findall(query):
+        want.setdefault(f"{int(n):02d}/{y}/{body}", "named in the question")
+    for num in dict.fromkeys(h["doc_number"] for h in hits if h["doc_number"]):
+        for from_doc, relation, to_doc in conn.execute(
+                """SELECT r.from_doc, r.relation, r.to_doc FROM doc.legal_relations r
+                   JOIN doc.legal_register g ON g.doc_number = r.from_doc
+                   WHERE r.relation IN ('amends', 'corrects') AND %s IN (r.from_doc, r.to_doc)
+                     AND COALESCE(r.effective_on, g.effective_from) <= %s::date
+                   ORDER BY r.from_doc""", (num, day)).fetchall():
+            if from_doc == num:
+                want.setdefault(to_doc, f"{relation[:-1] + 'ed'} by {num}")
+            else:
+                want.setdefault(from_doc, f"{relation} {num}")
+    loaded = {r[0] for r in conn.execute("SELECT DISTINCT doc_number FROM doc.documents WHERE doc_number = ANY(%s)",
+                                         (list(want),)).fetchall()}
+    return [(n, why) for n, why in want.items() if n not in have and n in loaded][:MAX_RELATED]
+
+
 def search_documents(conn: Any, client: Any, collection: str, embedder: Any, query: str, k: int = 5,
                      dataset: str | None = None, tenant: str | None = None, as_of: str | None = None,
-                     include_expired: bool = False) -> list[dict[str, Any]]:
+                     include_expired: bool = False, agreement: str | None = None) -> list[dict[str, Any]]:
     """Hybrid search; the text, rights and evidence come from Postgres, so a withdrawn document
     or a dataset no longer approved drops out even if Qdrant still holds its points.
 
     Legal texts are checked against doc.legal_register for the day as_of (default today): a text
     already repealed or not yet in force drops out unless include_expired. Each hit says its
-    legal_status (in_force, not_yet, expired, unknown when the text is not in the register)."""
+    legal_status (in_force, not_yet, expired, unknown when the text is not in the register).
+
+    Agreements: with agreement, or when the question names EVFTA, CPTPP, RCEP or UKVFTA, only that
+    agreement's texts are searched; for several, each is searched on its own and the hits take turns,
+    so a comparison sees all of them. An agreement with no loaded text falls back to the whole set.
+    After the k hits come up to MAX_RELATED more, one passage from each text that amends, corrects or
+    is amended by a text found, or that the question names; related says why it is there."""
     from mi.docs.search import search
 
     k = max(1, min(int(k), 20))
     day = (date.fromisoformat(as_of) if as_of else date.today()).isoformat()
-    points = search(client, collection, embedder, query, k=min(k * 3, 60), dataset=dataset, tenant=tenant)
-    rows = _chunk_rows(conn, [str(p.id) for p in points], day)
-    out = []
-    for p in points:
-        r = rows.get(str(p.id))
-        if not r:
-            continue
-        if r["legal_status"] in ("expired", "not_yet") and not include_expired:
-            continue
-        if len(out) >= k:
-            break
-        text = r["text"] or ""
-        if r["retention"] == "excerpt_only":
-            text = text[: r["excerpt_max_chars"] or 300]
-        out.append({"chunk_id": r["chunk_id"], "evidence_id": r["evidence_id"], "score": round(float(p.score), 4),
-                    "title": r["title"], "dataset_code": r["dataset_code"], "doc_type": r["doc_type"],
-                    "pages": [r["page_from"], r["page_to"]], "section": " > ".join(r["section_path"] or []),
-                    "url": r["canonical_url"], "published_at": r["published_at"], "may_quote": r["may_quote"],
-                    "doc_number": r["doc_number"], "legal_status": r["legal_status"] if r["doc_number"] else None,
-                    "status_on": day, "effective_from": r["effective_from"], "in_force_until": r["in_force_until"],
-                    "repealed_by": r["repealed_by"], "amended_by": r["amended_by"],
-                    "text": text[:MAX_TEXT] if r["retention"] != "metadata_only" else None})
-    return out
+
+    def look(limit: int, document_ids: list[str] | None = None) -> list[dict[str, Any]]:
+        points = search(client, collection, embedder, query, k=min(limit * 3, 60), dataset=dataset, tenant=tenant,
+                        document_ids=document_ids)
+        rows = _chunk_rows(conn, [str(p.id) for p in points], day)
+        out = []
+        for p in points:
+            r = rows.get(str(p.id))
+            if not r or (r["legal_status"] in ("expired", "not_yet") and not include_expired):
+                continue
+            if len(out) >= limit:
+                break
+            out.append(_hit(r, float(p.score), day))
+        return out
+
+    lists = [look(k, ids) for a in _agreements(query, agreement) if (ids := _agreement_documents(conn, a))]
+    if lists:
+        turns = [h for group in zip_longest(*lists) for h in group if h]
+        hits = turns[:k]
+    else:
+        hits = look(k)
+    for num, why in _related(conn, query, hits, day):
+        ids = [str(r[0]) for r in conn.execute("SELECT document_id FROM doc.documents WHERE doc_number = %s",
+                                               (num,)).fetchall()]
+        hits += [{**h, "related": why} for h in look(1, ids)]
+    return hits
+
+
+def _hit(r: dict[str, Any], score: float, day: str) -> dict[str, Any]:
+    text = r["text"] or ""
+    if r["retention"] == "excerpt_only":
+        text = text[: r["excerpt_max_chars"] or 300]
+    return {"chunk_id": r["chunk_id"], "evidence_id": r["evidence_id"], "score": round(score, 4),
+            "title": r["title"], "dataset_code": r["dataset_code"], "doc_type": r["doc_type"],
+            "pages": [r["page_from"], r["page_to"]], "section": " > ".join(r["section_path"] or []),
+            "url": r["canonical_url"], "published_at": r["published_at"], "may_quote": r["may_quote"],
+            "doc_number": r["doc_number"], "legal_status": r["legal_status"] if r["doc_number"] else None,
+            "status_on": day, "effective_from": r["effective_from"], "in_force_until": r["in_force_until"],
+            "repealed_by": r["repealed_by"], "amended_by": r["amended_by"], "related": None,
+            "text": text[:MAX_TEXT] if r["retention"] != "metadata_only" else None}
 
 
 def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
@@ -233,7 +298,13 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", evidence_id or ""):
         return None
     sql = """
-    SELECT e.evidence_id, e.kind::text AS kind, e.target_id, e.locator, e.quote_excerpt, e.source_url,
+    SELECT e.evidence_id, e.kind::text AS kind, e.target_id, e.locator, e.quote_excerpt,
+           -- evidence is append-only: an address found after loading is on the document or the raw file
+           CASE WHEN e.source_url IS NULL OR e.source_url LIKE 'file:%%' THEN COALESCE(
+                  (SELECT x.canonical_url FROM doc.document_chunks c JOIN doc.document_versions v USING (version_id)
+                    JOIN doc.documents x USING (document_id) WHERE e.kind = 'chunk' AND c.chunk_id = e.target_id),
+                  (SELECT a.source_url FROM ingest.raw_assets a WHERE a.raw_asset_id = e.raw_asset_id),
+                  e.source_url) ELSE e.source_url END AS source_url,
            e.source_published_at, e.retrieved_at, 
            -- rows written before migration 0015 hold the draft name; they are append-only
            CASE WHEN e.origin_publisher LIKE '%%(VERIFY%%' THEN s.publisher ELSE e.origin_publisher END AS origin_publisher,
@@ -285,5 +356,6 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
     ev["citation"] = ", ".join(str(x) for x in [target.get("issuer") or ev["publisher"], where,
                                                 f"trang {pages}" if pages else None,
                                                 ev["origin_title"],
-                                                ev["source_url"], f"truy cập {str(ev['retrieved_at'])[:10]}"] if x)
+                                                None if (ev["source_url"] or "").startswith("file:") else ev["source_url"],
+                                                f"truy cập {str(ev['retrieved_at'])[:10]}"] if x)
     return ev

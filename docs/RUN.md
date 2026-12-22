@@ -243,9 +243,9 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
-## Update a database you already built (migrations 0006 to 0015)
+## Update a database you already built (migrations 0006 to 0016)
 
-A database built before 0006 to 0015 needs these files, from the `db` folder. All are safe
+A database built before 0006 to 0016 needs these files, from the `db` folder. All are safe
 to run again and leave your loaded data as it is:
 
 ```powershell
@@ -261,6 +261,7 @@ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0012_legal_validity.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0014_evidence_for_numbers.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0015_publisher_names.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0016_market_names.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
 ```
 
@@ -429,7 +430,9 @@ python -m mi.docs.search "quy tắc xuất xứ hàng dệt may trong EVFTA"
 The runner splits each text by chapter and article (tables keep their header row on every
 chunk), writes `doc.documents`, a version, the chunks and one evidence row per chunk with its
 pages, section and character span, and queues the chunks in `ops.index_outbox`. The same file
-again adds nothing; changed text adds a version and queues the old chunks for deletion. The
+again adds nothing, unless the chunker changed since (`CHUNKER` in `src/mi/docs/chunk.py`); changed text adds a
+version and queues the old chunks for deletion. A file loaded without its address and given again with
+`--source-url` keeps its document and gets the address. The
 indexer embeds with BGE-M3 (GPU in fp16 if torch sees CUDA, otherwise CPU; the model, about
 2.3 GB, downloads on first use) and keeps no text in Qdrant: text and citations come from
 Postgres by chunk id. A scanned PDF has no text layer and is reported as `no_text`.
@@ -451,7 +454,9 @@ python -m mi.docs.legal_register --as-of 2026-01-01  # status on another day
 A loaded document is tied to its register row by its number, read from "Số: 14/2026/TT-BCT" near
 the top of the text or from a file name such as `EVFTA_14-2026_TT-BCT.pdf`. The gateway's
 `search_documents` leaves out texts repealed or not yet in force on `as_of` (default today) unless
-`include_expired` is set, and every hit carries `doc_number` and `legal_status`. To add a text,
+`include_expired` is set. A question that names EVFTA, CPTPP, RCEP or UKVFTA (or the `agreement` argument)
+is searched in that agreement's texts, each agreement on its own, and up to 2 extra hits bring the texts that
+amend or are amended by a hit (`related`). Every hit carries `doc_number` and `legal_status`. To add a text,
 add it to the YAML file and run the loader again.
 
 ## Retrieval Gateway (MCP server)

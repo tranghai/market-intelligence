@@ -20,7 +20,9 @@ from mi.env import load_dotenv
 
 
 def search(client: Any, collection: str, embedder: Embedder, query: str, k: int = 5,
-           dataset: str | None = None, tenant: str | None = None) -> list[Any]:
+           dataset: str | None = None, tenant: str | None = None,
+           document_ids: list[str] | None = None) -> list[Any]:
+    """Hybrid search. document_ids keeps the search to those documents."""
     from qdrant_client import models
 
     v = embedder.embed([query])[0]
@@ -28,6 +30,8 @@ def search(client: Any, collection: str, embedder: Embedder, query: str, k: int 
             models.FieldCondition(key="tenant_scope", match=models.MatchAny(any=["shared"] + ([tenant] if tenant else [])))]
     if dataset:
         must.append(models.FieldCondition(key="dataset_code", match=models.MatchValue(value=dataset)))
+    if document_ids is not None:
+        must.append(models.FieldCondition(key="document_id", match=models.MatchAny(any=document_ids)))
     flt = models.Filter(must=must, must_not=[models.FieldCondition(key="injection_risk",
                                                                     match=models.MatchValue(value="high"))])
     limit = max(20, k * 4)

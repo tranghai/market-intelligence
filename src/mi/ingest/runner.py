@@ -257,6 +257,9 @@ def _store_raw(conn: Any, store: ObjectStore, ds: dict[str, Any], run_id: UUID, 
                          (dataset_id, rec.sha256)).fetchone()
     if found:
         asset_id, outcome = found[0], "unchanged"
+        if rec.source_url and not rec.source_url.startswith("file:"):    # its address became known later
+            conn.execute("""UPDATE ingest.raw_assets SET source_url = %s WHERE raw_asset_id = %s
+                            AND (source_url IS NULL OR source_url LIKE 'file:%%')""", (rec.source_url, asset_id))
     else:
         key = raw_object_key(ds["source_code"], ds["dataset_code"], str(run_id), rec.fetched_at, rec.file_name)
         if ds["may_store_raw"]:

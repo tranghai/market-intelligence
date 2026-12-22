@@ -2,7 +2,10 @@
 
 Rules:
   * a document is (dataset, canonical_url); its current version is the one is_current;
-  * the same text again (same text_sha256) adds nothing;
+  * the same text again (same text_sha256) adds nothing, unless it was split by an older chunker
+    ("+chunk2" in document_versions.parser): then it is a new version with new chunks;
+  * a file loaded without its address (canonical_url "file:name") and given again with one keeps its
+    document: the address is filled in, and no second copy is made;
   * new text adds version_no + 1, turns the old version's is_current off, and queues the old
     chunks for deletion from Qdrant (ops.index_outbox, op delete);
   * every new chunk gets an evidence row (kind chunk) with its pages, section and character span,
@@ -15,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timezone
 from typing import Any
@@ -37,6 +41,22 @@ def _sha(s: str) -> str:
     return hashlib.sha256(s.encode("utf-8")).hexdigest()
 
 
+def _chunker(parser: str | None) -> str:
+    m = re.search(r"\+chunk(\d+)$", parser or "")
+    return m.group(1) if m else ""
+
+
+def _same_file(conn: Any, dataset_id: UUID, asset_id: UUID, url: str) -> UUID | None:
+    """The document already holding this exact file, when one of the two addresses is only a file name."""
+    row = conn.execute("""SELECT d.document_id FROM doc.documents d
+                          JOIN doc.document_versions v ON v.document_id = d.document_id AND v.is_current
+                          WHERE d.dataset_id = %s AND v.raw_asset_id = %s
+                            AND (d.canonical_url LIKE 'file:%%' OR %s LIKE 'file:%%')
+                          ORDER BY d.canonical_url LIKE 'file:%%', d.document_id LIMIT 1""",
+                       (dataset_id, asset_id, url)).fetchone()
+    return row[0] if row else None
+
+
 def load_documents(conn: Any, dataset_id: UUID, items: list[tuple[DocumentItem, UUID, date]],
                    embedding_model: str) -> DocLoadResult:
     """items: (document, raw_asset_id, release_date). Runs inside the caller's transaction."""
@@ -51,8 +71,11 @@ def load_documents(conn: Any, dataset_id: UUID, items: list[tuple[DocumentItem, 
     for doc, asset_id, rel_date in items:
         row = conn.execute("SELECT document_id FROM doc.documents WHERE dataset_id = %s AND canonical_url = %s",
                            (dataset_id, doc.canonical_url)).fetchone()
-        if row:
-            document_id = row[0]
+        document_id = row[0] if row else _same_file(conn, dataset_id, asset_id, doc.canonical_url)
+        if document_id:
+            if not doc.canonical_url.startswith("file:"):
+                conn.execute("UPDATE doc.documents SET canonical_url = %s WHERE document_id = %s AND canonical_url <> %s",
+                             (doc.canonical_url, document_id, doc.canonical_url))
             conn.execute("""UPDATE doc.documents SET title = COALESCE(%s, title), publisher = COALESCE(%s, publisher),
                             published_at = COALESCE(%s, published_at), doc_number = COALESCE(%s, doc_number)
                             WHERE document_id = %s""",
@@ -65,9 +88,9 @@ def load_documents(conn: Any, dataset_id: UUID, items: list[tuple[DocumentItem, 
                 (dataset_id, doc.canonical_url, doc.title, doc.doc_type, doc.publisher, doc.language,
                  doc.published_at, doc.sector_codes, doc.doc_number)).fetchone()[0]
             res.new_documents += 1
-        cur = conn.execute("""SELECT version_id, version_no, text_sha256 FROM doc.document_versions
+        cur = conn.execute("""SELECT version_id, version_no, text_sha256, parser FROM doc.document_versions
                               WHERE document_id = %s AND is_current""", (document_id,)).fetchone()
-        if cur and cur[2] == doc.text_sha256:
+        if cur and cur[2] == doc.text_sha256 and _chunker(cur[3]) == _chunker(doc.parser):
             res.unchanged += 1
             continue
         if cur:

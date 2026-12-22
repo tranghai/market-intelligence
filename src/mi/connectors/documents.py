@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from mi.connectors.contract import ChunkPiece, DocumentItem, FetchContext, ParsedBatch, RawRecord, Release
-from mi.docs.chunk import chunk_document
+from mi.docs.chunk import CHUNKER, chunk_document
 from mi.docs.extract import extract, injection_risk
 
 CONTENT_TYPES = {".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -65,7 +65,7 @@ def build_document(payload: bytes, file_name: str, content_type: str, *, canonic
         doc_type=doc_type, publisher=publisher, language=language, sector_codes=sector_codes,
         chunks=[ChunkPiece(c.text, c.page_from, c.page_to, c.section_path, c.char_start, c.char_end) for c in chunks],
         text_sha256=hashlib.sha256(full.encode("utf-8")).hexdigest(),
-        page_count=len(ex.pages) if ex.has_pages else None, parser=ex.parser, injection_risk=injection_risk(full),
+        page_count=len(ex.pages) if ex.has_pages else None, parser=f"{ex.parser}+chunk{CHUNKER}", injection_risk=injection_risk(full),
         doc_number=doc_number_of(full, file_name) if doc_type == "legal_text" else None,
     )
 
