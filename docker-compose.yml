@@ -55,6 +55,8 @@ services:
       - qdrant
     # Shares Qdrant's network so that infra/qdrant_collections.py can reach localhost:6333.
     network_mode: "service:qdrant"
+    environment:
+      MI_QDRANT_URL: http://localhost:6333   # inside Qdrant's network; QDRANT_HTTP_PORT only changes the host side
     volumes:
       - ./:/work:ro
     command: ["python", "/work/infra/qdrant_init.py"]

@@ -4,12 +4,14 @@ Một collection dùng chung `mi_chunks_v1` + lọc payload theo tenant, thay v�
 collection cho mỗi tenant. Đổi model embedding thì tạo `mi_chunks_v2` và chuyển alias.
 Chạy: python qdrant_collections.py  (cần qdrant-client >= 1.12, Qdrant đang chạy)
 """
+import os
+
 from qdrant_client import QdrantClient, models
 
 COLLECTION = "mi_chunks_v1"
 ALIAS = "mi_chunks"
 
-client = QdrantClient(url="http://localhost:6333")
+client = QdrantClient(url=os.environ.get("MI_QDRANT_URL", "http://localhost:6333"))
 
 client.create_collection(
     collection_name=COLLECTION,

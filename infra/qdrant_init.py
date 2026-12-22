@@ -2,9 +2,12 @@
 
 Draft by Claude, 2026-12-17. qdrant_collections.py creates the collection at
 import time and fails if it already exists, so this wrapper checks first and
-can be run any number of times. It expects Qdrant on localhost:6333, which is
-true inside the qdrant-init service (it shares Qdrant's network).
+can be run any number of times. It talks to MI_QDRANT_URL (default
+http://localhost:6333, which is right inside the qdrant-init service, as it shares
+Qdrant's network). Run on your own machine with QDRANT_HTTP_PORT set to another port,
+set MI_QDRANT_URL to that port first, or it reaches whatever else listens on 6333.
 """
+import os
 import pathlib
 import runpy
 import sys
@@ -12,7 +15,7 @@ import time
 
 from qdrant_client import QdrantClient
 
-URL = "http://localhost:6333"
+URL = os.environ.get("MI_QDRANT_URL", "http://localhost:6333")
 COLLECTION = "mi_chunks_v1"
 ALIAS = "mi_chunks"
 SCRIPT = pathlib.Path(__file__).resolve().parent / "qdrant_collections.py"
@@ -31,6 +34,7 @@ def wait_for_qdrant(client: QdrantClient, tries: int = 30) -> None:
 
 def main() -> None:
     client = QdrantClient(url=URL)
+    print(f"Qdrant: {URL}")
     wait_for_qdrant(client)
     if client.collection_exists(COLLECTION):
         print(f"collection {COLLECTION} exists, nothing to do")
