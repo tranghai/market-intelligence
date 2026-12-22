@@ -1,6 +1,6 @@
-# Golden set xuất khẩu tuần 1, bản 0.3. Đề xuất của Claude ngày 22/12/2026; chủ dự án duyệt từng câu.
+# Golden set xuất khẩu tuần 1, bản 0.4. Đề xuất của Claude ngày 23/12/2026; chủ dự án duyệt từng câu.
 # Thay phần EXPORT của golden_set_draft.yaml. Đáp án lấy từ chính các file đã nạp vào database
-# (Hải quan 020.T 12/2025 chính thức, 015.T 4/2026, 013.K kỳ 1 tháng 3/2026, NSO tháng 11/2026,
+# (Hải quan 020.T 12/2024 và 12/2025 chính thức, 015.T 12/2025 và 4/2026, 013.K kỳ 1 tháng 3/2026, NSO tháng 11/2026,
 # bộ số baseline 2022-2025), không lấy từ trí nhớ.
 #
 # expected_answer_type: number | table | ranked_list | narrative | insufficient_data | partial
@@ -9,7 +9,7 @@
 # checks: số đối chiếu với database bằng `python -m mi.eval.golden_check`. Mỗi check là một dòng
 #   obs.trade_flows: dataset, reporter (mặc định VNM), partner, flow (mặc định X), commodity, kỳ
 #   (start, end), frequency, dimensions (đúng y như vậy) và giá trị USD; tol là sai số tương đối.
-version: 0.3
+version: 0.4
 status: draft            # đổi thành approved khi chủ dự án duyệt
 questions:
   - id: EXP-01
@@ -50,14 +50,20 @@ questions:
       - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: JPN, commodity: COFFEE, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 612148463}
       - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: USA, commodity: COFFEE, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 506684535, kg: 95347000}
 
+  # Số USD chính xác chỉ có cho Canada 2025; các số khác đọc từ kết quả SQL ngày 23/12/2026, làm tròn
+  # 0,1 triệu USD, nên tol rộng đúng bằng phần làm tròn.
   - id: EXP-04
     question: "Thị trường nào có kim ngạch xuất khẩu thủy sản giảm trong năm 2025 so với 2024?"
     expected_answer_type: ranked_list
-    answer: "Trong 16 thị trường có số cả hai năm, chỉ Canada giảm: 278,3 triệu USD năm 2024 xuống 270,7 triệu USD năm 2025 (-2,7%). Các thị trường còn lại đều tăng, mạnh nhất Trung Quốc +31,9%."
-    must_say: [chỉ so được 16 thị trường, năm 2024 lấy từ báo cáo Bộ Công Thương và năm 2025 từ Hải quan]
-    must_not: [kết luận cho cả 56 thị trường của năm 2025]
+    answer: "13 trong 56 thị trường có số cả hai năm giảm. Theo số tiền giảm (triệu USD, 2024 xuống 2025): Israel 102,3 xuống 76,1 (-25,6%); Nga 231,4 xuống 214,5 (-7,3%); Canada 278,4 xuống 270,7 (-2,8%); Romania 32,7 xuống 27,7 (-15,4%); Chile 25,2 xuống 20,6 (-18,2%); Campuchia 36,5 xuống 33,2 (-9,0%); Algeria 6,5 xuống 3,7 (-43,1%); Đan Mạch 50,9 xuống 49,6 (-2,5%); Belarus 2,5 xuống 1,4 (-43,9%); New Zealand 21,4 xuống 20,3 (-5,3%); Hy Lạp 8,3 xuống 7,9 (-5,7%); Indonesia 17,3 xuống 17,0 (-1,8%); Senegal 1,0 xuống 0,9 (-12,7%). Số chính thức, Hải quan 020.T tháng 12/2024 và 12/2025."
+    must_say: [cả hai năm lấy từ Hải quan 020.T chính thức, tỷ lệ giảm lớn của Algeria và Belarus là trên kim ngạch rất nhỏ]
+    must_not: [kết luận chỉ Canada giảm, trộn số 2024 của Bộ Công Thương với số 2025 của Hải quan]
     checks:
-      - {dataset: VN_MOIT_XNK_ANNUAL_REPORT, partner: CAN, commodity: SEAFOOD, start: 2024-01-01, end: 2024-12-31, frequency: Y, usd: 278314665}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: ISR, commodity: SEAFOOD, start: 2024-01-01, end: 2024-12-31, frequency: Y, usd: 102300000, tol: 0.0005}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: ISR, commodity: SEAFOOD, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 76100000, tol: 0.0007}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: RUS, commodity: SEAFOOD, start: 2024-01-01, end: 2024-12-31, frequency: Y, usd: 231400000, tol: 0.0003}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: RUS, commodity: SEAFOOD, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 214500000, tol: 0.0003}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: CAN, commodity: SEAFOOD, start: 2024-01-01, end: 2024-12-31, frequency: Y, usd: 278400000, tol: 0.0002}
       - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: CAN, commodity: SEAFOOD, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 270701769}
 
   # EXP-05 (FTA dệt may sang EU) chuyển sang golden_set_fta_w1.yaml: FTA-001..015.
@@ -72,7 +78,7 @@ questions:
   - id: EXP-07
     question: "5 thị trường xuất khẩu lớn nhất của Việt Nam năm 2025 và tỷ trọng trong tổng kim ngạch?"
     expected_answer_type: table
-    answer: "Hoa Kỳ 153,13 tỷ USD (32,2%); Trung Quốc 70,43 (14,8%); Hàn Quốc 28,94 (6,1%); Nhật Bản 26,77 (5,6%); Hồng Kông 17,55 (3,7%). Số theo thị trường là số chính thức (020.T 12/2025); tổng 475,06 tỷ USD là số sơ bộ Hải quan công bố 10/01/2026."
+    answer: "Hoa Kỳ 153,13 tỷ USD (32,2%); Trung Quốc 70,43 (14,8%); Hàn Quốc 28,94 (6,1%); Nhật Bản 26,77 (5,6%); Hồng Kông 17,55 (3,7%). Số theo thị trường là số chính thức (020.T 12/2025); tổng 475,06 tỷ USD là số sơ bộ (015.T 12/2025)."
     must_say: [tổng dùng để tính tỷ trọng là số sơ bộ]
     must_not: [lấy tổng của 85 thị trường làm tổng cả nước]
     checks:
@@ -81,7 +87,7 @@ questions:
       - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: KOR, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 28942304113}
       - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: JPN, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 26765965838}
       - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: HKG, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 17552450698}
-      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 475060000000}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 475059570223, tol: 0.0000001}
 
   - id: EXP-08
     question: "Hàng dệt may năm 2025 xuất khẩu nhiều nhất sang những thị trường nào?"

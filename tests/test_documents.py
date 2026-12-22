@@ -79,6 +79,30 @@ class ChunkTest(unittest.TestCase):
         for c in chunks:                      # the span points at the text in the page-joined document
             self.assertEqual(RULES_TEXT[c.char_end - 8:c.char_end], c.text[-8:])
 
+    def test_mentions_are_not_headings(self):
+        from mi.docs.chunk import heading_level
+        for line in ("Phụ lục II ban hành kèm theo Thông tư này, những nguyên liệu đó phải có xuất xứ",
+                     "Điều 5 Thông tư này và được sử dụng làm nguyên liệu", "Chương II Thông tư này",
+                     "Điều 7 và Điều 8 Thông tư này", "Phụ lục I hoặc Phụ lục II"):
+            self.assertIsNone(heading_level(line), line)
+        for line, level in (("Phụ lục II", 0), ("PHỤ LỤC II: QUY TẮC CỤ THỂ", 0), ("Chương 61 Quần áo và hàng may mặc", 1),
+                            ("CHƯƠNG II", 1), ("Mục 1. Quy định chung", 2), ("Điều 7. Cộng gộp", 3), ("Article 5", 3)):
+            self.assertEqual(heading_level(line), level, line)
+
+    def test_one_article_per_label(self):
+        """RCEP 05/2022: Điều 7 is short, and used to be stored under the label of Điều 8."""
+        text = ("CHƯƠNG II\nCÁCH XÁC ĐỊNH XUẤT XỨ\nĐiều 7. Cộng gộp\nHàng hóa theo quy định tại\n"
+                "Điều 5 Thông tư này được coi là có xuất xứ.\nĐiều 8. Hàm lượng giá trị khu vực\n1. Công thức trực tiếp.\n"
+                "Nguyên liệu nêu tại\nPhụ lục II ban hành kèm theo Thông tư này phải có xuất xứ thuần túy.\n"
+                "Điều 9. Vận chuyển\nHàng hóa giữ nguyên xuất xứ khi vận chuyển trực tiếp.\n")
+        chunks = chunk_text([text])
+        self.assertEqual([c.section_path for c in chunks],
+                         [["CHƯƠNG II", "Điều 7. Cộng gộp"], ["CHƯƠNG II", "Điều 8. Hàm lượng giá trị khu vực"],
+                          ["CHƯƠNG II", "Điều 9. Vận chuyển"]])
+        self.assertIn("Phụ lục II ban hành", chunks[1].text)
+        toc = chunk_text(["Mục lục\n" + "\n".join(f"Điều {i}. Tên điều {i}" for i in range(1, 6))])
+        self.assertEqual([c.section_path for c in toc], [[]])       # a contents list belongs to no article
+
     def test_table_chunks_repeat_header(self):
         rows = [["Mã HS", "Mô tả", "Quy tắc"]] + [[f"61{i:02d}", f"Áo loại {i}", "Cắt may"] for i in range(30)]
         chunks = chunk_table(rows, 4, max_chars=200)
@@ -212,6 +236,32 @@ class DocumentRunTest(unittest.TestCase):
         self.assertEqual(hits[0]["section"], "Chương II > Điều 4. Cà phê")
         self.assertIsNotNone(hits[0]["evidence_id"])
         self.assertEqual(self.q("SELECT count(*) FROM ops.index_outbox WHERE processed_at IS NULL"), 0)
+
+    def test_z_address_added_later_and_new_chunker(self):
+        from unittest import mock
+
+        from mi.connectors import documents
+        f = Path(self.tmp.name) / "CPTPP_97-2020_TT-BCT.txt"
+        f.write_text(RULES_TEXT.replace("Cà phê", "Ca cao"), encoding="utf-8")
+        url = "https://congbao.example.vn/97-2020"
+        with mock.patch.object(documents, "CHUNKER", 1):
+            self.assertEqual(self.run_files([str(f)], []).docs_new, 1)
+        doc = lambda: self.admin.execute("""SELECT count(DISTINCT d.document_id), max(d.canonical_url), max(v.version_no)
+                                            FROM doc.documents d JOIN doc.document_versions v USING (document_id)
+                                            WHERE d.doc_number = '97/2020/TT-BCT'""").fetchone()  # noqa: E731
+        self.assertEqual(doc(), (1, "file:CPTPP_97-2020_TT-BCT.txt", 1))
+        s = self.run_files([str(f)], [url])                   # same text, newer chunker, address now known
+        self.assertEqual(s.docs_new, 1, s)
+        self.assertEqual(doc(), (1, url, 2))
+        for urls in ([url], []):                              # again, with and without the address
+            s = self.run_files([str(f)], urls)
+            self.assertEqual((s.docs_new, s.docs_unchanged), (0, 1), s)
+            self.assertEqual(doc(), (1, url, 2))
+        self.assertEqual(self.q("SELECT source_url FROM ingest.raw_assets WHERE source_url LIKE '%%97-2020%%'"), url)
+        self.assertEqual(self.q("""SELECT count(*) FROM evidence.evidence_items e JOIN doc.document_chunks c
+                                   ON c.chunk_id = e.target_id JOIN doc.document_versions v USING (version_id)
+                                   JOIN doc.documents d USING (document_id) WHERE d.doc_number = '97/2020/TT-BCT'
+                                     AND v.is_current AND e.source_url <> %s""", url), 0)
 
 class LegalNumberTest(unittest.TestCase):
     """Document numbers and the legal register file, no database needed. Draft by Claude, 2026-12-22."""

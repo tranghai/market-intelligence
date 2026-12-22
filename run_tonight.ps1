@@ -141,9 +141,9 @@ if ($cusFiles) {
     $withUrl = @($cusFiles | Where-Object { $urls.ContainsKey($_.Name) }).Count -eq $cusFiles.Count
     foreach ($f in $cusFiles) {
         $argv += @("--file", $f.FullName)
-        if ($withUrl) { $argv += @("--source-url", $urls[$f.Name]) }
+        $argv += @("--source-url", $(if ($urls[$f.Name]) { $urls[$f.Name] } else { "file:" + $f.Name }))
     }
-    if (-not $withUrl) { Say "sources.txt không có link cho mọi file, nên ngày công bố lấy theo ngày in trên bảng." "Yellow" }
+    if (-not $withUrl) { Say ("Chưa có link trong sources.txt, ngày công bố lấy theo ngày in trên bảng: " + (($cusFiles | Where-Object { -not $urls.ContainsKey($_.Name) } | ForEach-Object Name) -join ", ")) "Yellow" }
     $code = Exec "python" $argv
     Exec "psql" @("-X", "-d", $db, "-c", "SELECT d.dataset_code, q.check_code, q.outcome, q.rows_failed FROM ingest.dq_results q JOIN ingest.ingestion_runs r USING (run_id) JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code LIKE 'VN_CUSTOMS_TRADE_%' AND r.started_at > now() - interval '1 hour' AND q.outcome <> 'pass' ORDER BY 1, 2;") | Out-Null
     Note "3. Hải quan mới" $(if ($code -eq 0) { "OK" } else { "LỖI" }) ("tháng: " + (LastRun "VN_CUSTOMS_TRADE_MONTHLY") + "; nửa tháng: " + (LastRun "VN_CUSTOMS_TRADE_HALFMONTH"))
@@ -163,7 +163,7 @@ if (-not $docs) {
 } else {
     $code = if ($Gpu) { Child "run_day5_documents.ps1" @("-Gpu") } else { Child "run_day5_documents.ps1" @() }
     $chunks = Q "SELECT count(DISTINCT d.document_id) || ' văn bản, ' || count(c.chunk_id) || ' đoạn, ' || count(c.indexed_at) || ' đã embed' FROM doc.documents d JOIN doc.document_versions v ON v.document_id = d.document_id AND v.is_current LEFT JOIN doc.document_chunks c ON c.version_id = v.version_id JOIN catalog.source_datasets s ON s.dataset_id = d.dataset_id WHERE s.dataset_code = 'VN_LEGAL_FTA_TEXTS'"
-    $noText = Q "SELECT count(DISTINCT q.detail->>'file') FROM ingest.quarantine_records q JOIN ingest.ingestion_runs r USING (run_id) JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code = 'VN_LEGAL_FTA_TEXTS' AND r.started_at > now() - interval '3 hours' AND q.reason_code = 'no_text'"
+    $noText = Q "SELECT count(DISTINCT q.detail->>'file') FROM ingest.quarantine_records q JOIN ingest.ingestion_runs r USING (run_id) JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code = 'VN_LEGAL_FTA_TEXTS' AND r.run_id = (SELECT r2.run_id FROM ingest.ingestion_runs r2 JOIN ingest.ingestion_jobs j2 USING (job_id) WHERE j2.dataset_id = d.dataset_id ORDER BY r2.started_at DESC LIMIT 1) AND q.reason_code = 'no_text'"
     if (-not $noText) { $noText = "0" }
     $state = if ($code -ne 0) { "LỖI" } elseif ([int]$noText -gt 0) { "CHƯA ĐỦ" } else { "OK" }
     $ftaOk = ($code -eq 0) -and $chunks -and -not $chunks.StartsWith("0 ")

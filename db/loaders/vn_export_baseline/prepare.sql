@@ -16,7 +16,7 @@
 BEGIN;
 
 INSERT INTO catalog.data_sources (source_code, name, publisher, publisher_type, homepage_url, country_code, default_authority_score) VALUES
- ('VN_MOIT',     'Ministry of Industry and Trade', 'Bo Cong Thuong', 'government', 'https://moit.gov.vn', 'VN', 0.90),
+ ('VN_MOIT',     'Ministry of Industry and Trade', 'Bộ Công Thương', 'government', 'https://moit.gov.vn', 'VN', 0.90),
  ('MI_RESEARCH', 'Market Intelligence team compilations', 'Market Intelligence project', 'tenant', NULL, 'VN', 0.50)
 ON CONFLICT (source_code) DO NOTHING;
 

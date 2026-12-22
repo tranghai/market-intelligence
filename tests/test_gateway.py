@@ -114,7 +114,7 @@ class GatewayToolsTest(unittest.TestCase):
         self.assertEqual((row["partner"], row["value_usd"], row["period_start"], row["is_preliminary"]),
                          ("USA", 2000000, "2025-01-01", False))
         self.assertIn("FOB", res["note"])
-        self.assertEqual(row["reporter"], "VNM")
+        self.assertEqual((row["reporter"], row["partner_name"]), ("VNM", "Hoa Kỳ"))
         from mi.gateway.tools import get_evidence
         ev = get_evidence(self.conn, row["evidence_id"])         # a baseline figure can be cited
         self.assertEqual((ev["kind"], ev["target"]["value_usd"], ev["quote_excerpt"], ev["citation_hop"]),
@@ -173,6 +173,55 @@ class GatewayToolsTest(unittest.TestCase):
         self.assertEqual((ev["target"]["doc_number"], ev["target"]["legal_status_today"]), ("99/2020/TT-BCT", "expired"))
         self.assertIn("số 99/2020/TT-BCT", ev["citation"])
         self.assertTrue(ev["citation"].startswith("Bộ Công Thương, "), ev["citation"])
+
+    def test_z_agreements_and_related(self):
+        """After test_search_and_evidence, whose Qdrant it adds to."""
+        if qdrant_client is None:
+            self.skipTest("qdrant-client not installed")
+        from mi.docs.embed import HashEmbedder
+        from mi.docs.index import process
+        from mi.gateway.tools import get_evidence, search_documents
+        from mi.ingest.runner import run_dataset
+        from mi.ingest.storage import LocalStore
+        rule = "Điều 9. Cộng gộp\nCộng gộp xuất xứ: nguyên liệu của Bên này dùng tại Bên kia được coi là có xuất xứ. "
+        files = []
+        for name, num, extra in (("EVFTA_14-2026_TT-BCT", "14/2026", "cộng gộp xuất xứ " * 6), ("RCEP_05-2022_TT-BCT", "05/2022", ""),
+                                 ("CPTPP_03-2019_TT-BCT", "03/2019", ""), ("CPTPP_06-2020_TT-BCT", "06/2020", None)):
+            f = Path(self.tmp.name) / f"{name}.txt"
+            body = "Điều 1. Sửa đổi\nThay thế mẫu chứng nhận." if extra is None else rule + extra
+            f.write_text(f"Số: {num}/TT-BCT\n{body}\n", encoding="utf-8")
+            files.append(str(f))
+        s = run_dataset(self.ingest, "VN_LEGAL_FTA_TEXTS", LocalStore(self.tmp.name), config_override={"files": files})
+        self.assertEqual(s.state, "SUCCEEDED", s)
+        client = self.__class__.qdrant
+        self.assertEqual(process(self.ingest, client, "mi_chunks_v1", HashEmbedder())["failed"], 0)
+
+        def ask(q, **kw):
+            return search_documents(self.conn, client, "mi_chunks_v1", HashEmbedder(), q, as_of="2026-12-22", **kw)
+        nums = lambda hits: [h["doc_number"] for h in hits]  # noqa: E731
+        self.assertEqual(set(nums(ask("cộng gộp xuất xứ trong RCEP", k=5))), {"05/2022/TT-BCT"})
+        self.assertEqual(set(nums(ask("cộng gộp xuất xứ", k=5, agreement="evfta"))), {"14/2026/TT-BCT"})
+        four = ask("So sánh cộng gộp trong EVFTA, CPTPP và RCEP", k=3)
+        self.assertEqual(set(nums(four[:3])), {"14/2026/TT-BCT", "03/2019/TT-BCT", "05/2022/TT-BCT"})
+        one = ask("cộng gộp xuất xứ theo CPTPP", k=1)
+        self.assertEqual([(h["doc_number"], h["related"]) for h in one],
+                         [("03/2019/TT-BCT", None), ("06/2020/TT-BCT", "amends 03/2019/TT-BCT")])
+        back = ask("Thay thế mẫu chứng nhận sửa đổi", k=1, agreement="CPTPP")
+        self.assertEqual([(h["doc_number"], h["related"]) for h in back],
+                         [("06/2020/TT-BCT", None), ("03/2019/TT-BCT", "amended by 06/2020/TT-BCT")])
+        before = search_documents(self.conn, client, "mi_chunks_v1", HashEmbedder(), "cộng gộp xuất xứ theo CPTPP", k=1,
+                                  as_of="2019-06-01")             # 06/2020 not in force yet
+        self.assertEqual(nums(before), ["03/2019/TT-BCT"])
+        self.assertTrue(ask("cộng gộp theo UKVFTA", k=2))         # nothing loaded for it: whole set
+
+        # An address found after loading shows in the citation, though the evidence row is append-only.
+        ev = get_evidence(self.conn, one[0]["evidence_id"])
+        self.assertNotIn("file:", ev["citation"])
+        self.admin.execute("""UPDATE doc.documents SET canonical_url = 'https://example.vn/03-2019'
+                              WHERE canonical_url = 'file:CPTPP_03-2019_TT-BCT.txt'""")
+        self.admin.commit()
+        ev = get_evidence(self.conn, one[0]["evidence_id"])
+        self.assertIn("https://example.vn/03-2019", ev["citation"])
 
     def test_legal_register(self):
         st = lambda n, d: self.conn.execute("SELECT doc.legal_status(%s, %s)", (n, d)).fetchone()[0]  # noqa: E731

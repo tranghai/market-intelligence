@@ -17,12 +17,12 @@ texts:
       "https://trungtamwto.vn/download/23179/1_phu-luc-i-quy-tac-cu-the-mat-hang_fullhs2012.pdf"]}   # seen_text
   - {name: CPTPP_PhuLuc7_DetMay_03-2019_TT-BCT, doc_number: 03/2019/TT-BCT, min_chars: 5000, urls: [
       "https://trungtamwto.vn/download/18331/7_Phụ lục VII_Quy tắc cụ thể mặt hàng đối với hàng dệt may.pdf"]}  # unchecked
-  - {name: CPTPP_06-2020_TT-BCT, doc_number: 06/2020/TT-BCT, min_chars: 1500, urls: [
-      "https://haiquanonline.com.vn/master_ads/NDExOA==/0/docs_adv"]}                                # seen_text: main text, no annexes
+  - {name: CPTPP_06-2020_TT-BCT, doc_number: 06/2020/TT-BCT, min_chars: 1500, urls: [  # Công báo 561 + 562
+      "https://g7.cdnchinhphu.vn/api/download/stream?Url=wrAnHONIk_iV30imFi4FfAVl7oUvg5QpvcKV9XhqlQlmtiKkfWjxBaUmKVnIrT9UdHxdBrnc5oPt71sR7fxP71ZkvsxACRguTLfwnUw1H7WDyQwCjfgpicQEGz3cOCPoyDzPVO9JQsk8Ta3OJAC8Ug~~&file_name=2020_561+%2B+562_06-2020-TT-BCT.pdf"]}
   - {name: CPTPP_07-2019_TT-BCT, doc_number: 07/2019/TT-BCT, min_chars: 5000, min_articles: 12, urls: [
       "https://www.vietnamtradeportal.gov.vn/kcfinder/upload/files/07_2019_TT-BCT.pdf"]}             # seen_text
-  - {name: CPTPP_55-2025_TT-BCT, doc_number: 55/2025/TT-BCT, min_chars: 1500, urls: [
-      "https://vbpl.vn/TW/Lists/vbpq/Attachments/183983/55.2025.TT.BCT.docx"]}                       # unchecked
+  - {name: CPTPP_55-2025_TT-BCT, doc_number: 55/2025/TT-BCT, min_chars: 1500, urls: [  # Công báo 1663 + 1664
+      "https://g7.cdnchinhphu.vn/api/download/stream?Url=tm-8mq6BhNw0NbrKRhTDAQWsKg3tuqaY0aWypnY78U6M2BY68Ekp0Gvvr483flbRaBDyNWKS8rSLMqUXK5iJHoeL-_fToa8ySeoHzg4ZqzwaMVuAduiT5TEjMJXbwg0xhIAbe5Y2vxPmv3ZhExoc8A~~&file_name=2025_1663+%2B+1664_55-2025-TT-BCT.pdf"]}
   - {name: RCEP_05-2022_TT-BCT, doc_number: 05/2022/TT-BCT, min_chars: 30000, min_articles: 32, urls: [
       "https://thuvienxuatnhapkhau.com/media/documents/2023/05/05-2022-tt-bct.doc?download=1",       # Word 97 file: needs Word
       "https://thutucxuatnhapkhau.vn/thong-tu-05-2022-tt-bct/",                                      # unchecked
