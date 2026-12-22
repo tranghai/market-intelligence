@@ -243,9 +243,9 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
-## Update a database you already built (migrations 0006 to 0010)
+## Update a database you already built (migrations 0006 to 0014)
 
-A database built before 0006, 0007, 0008, 0009 or 0010 needs these files, from the `db` folder. All are safe
+A database built before 0006 to 0014 needs these files, from the `db` folder. All are safe
 to run again and leave your loaded data as it is:
 
 ```powershell
@@ -256,13 +256,17 @@ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0007_comtrade_vn_partners.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0008_nso_monthly_report.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0009_customs_pdf_tables.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0010_documents.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0011_wb_macro_indicators.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0012_legal_validity.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0014_evidence_for_numbers.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
 ```
 
 0006 prints the five changed datasets with their new lags, 0007 the partner list for
 Comtrade with Viet Nam as reporter, 0008 the NSO listing page, 0009 the two Customs
 connector rows and the number of commodity groups (59), and the last file adds the
-pilot HS codes. None of the migrations adds tables, so the grants need no rerun.
+pilot HS codes. 0014 prints how many numbers got an evidence row (0 when run again).
 
 `checks/check_db.sql` is written for a fresh build. On a database where you already ran
 the export loader, check 2 stops with an error because the loader registered three more

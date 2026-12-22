@@ -7,6 +7,8 @@ Rules, the same as the export baseline loader (db/loaders/vn_export_baseline):
   * values are rounded to the stored scale (6 decimals for indicators, cents for trade values,
     grams for weights) before they are compared, so a source that sends more decimals than the
     column keeps (World Bank percentages, Comtrade values) does not read as revised on every run;
+  * every latest row ends up with evidence: the printed row or sentence where there is one, else
+    its raw file, release and keys (evidence.cover_numbers, migration 0014);
   * a release row (dataset, release_date, reference_period) is made only when rows are written.
 Points whose codes are not in ref.* are returned as skipped, not guessed.
 """
@@ -136,7 +138,10 @@ JOIN obs.trade_flows t
  AND t.flow_code = f.flow_code AND t.class_id = f.class_id AND t.period_start = f.period_start
  AND t.frequency = f.frequency AND t.dimensions = f.dims AND t.is_latest
 JOIN ingest.raw_assets a ON a.raw_asset_id = f.raw_asset_id
-WHERE f.changed AND f.quote IS NOT NULL
+WHERE f.quote IS NOT NULL
+  -- Also when nothing changed: a printed row that confirms a stored value is better evidence for it.
+  AND (f.changed OR (t.trade_value_usd IS NOT DISTINCT FROM f.value_usd
+                     AND t.net_weight_kg IS NOT DISTINCT FROM f.net_weight_kg AND t.is_preliminary = f.is_prelim))
 ON CONFLICT (kind, target_id, content_hash) DO NOTHING;
 """
 
@@ -176,6 +181,7 @@ def load_indicators(conn: Any, dataset_id: UUID, run_id: UUID,
         cur.execute("""SELECT ind_code, geo_code, period_start::text, cur_value, value FROM _if
                        WHERE cur_id IS NOT NULL AND cur_value IS DISTINCT FROM value""")
         res.revision_jumps = [dict(zip(("indicator", "geo", "period_start", "old", "new"), r)) for r in cur.fetchall()]
+        cur.execute("SELECT evidence.cover_numbers(%s)", (dataset_id,))
     return res
 
 
@@ -213,4 +219,5 @@ def load_trades(conn: Any, dataset_id: UUID, run_id: UUID,
                        WHERE cur_id IS NOT NULL AND changed AND cur_value IS DISTINCT FROM value_usd""")
         res.revision_jumps = [dict(zip(("reporter", "partner", "commodity", "period_start", "old", "new"), r))
                               for r in cur.fetchall()]
+        cur.execute("SELECT evidence.cover_numbers(%s)", (dataset_id,))
     return res

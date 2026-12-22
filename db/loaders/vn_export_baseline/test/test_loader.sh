@@ -47,4 +47,9 @@ ALLOW_PENDING=1 "$LOADER" "$TMP" "$DB" >/dev/null
          WHERE c.code = 'COFFEE' AND t.is_latest")" = "1:1100000.00" ] || fail "latest revision"
 [ "$(q 'SELECT count(*) FROM ingest.raw_assets')" = "2" ] || fail "expected one raw asset per file version"
 echo "PASS"
+
+echo "7. every latest row has evidence"
+[ "$(q "SELECT count(*) FROM obs.trade_flows t WHERE t.is_latest AND NOT EXISTS
+         (SELECT 1 FROM evidence.evidence_items e WHERE e.kind = 'trade_flow' AND e.target_id = t.flow_id)")" = "0" ] || fail "rows without evidence"
+echo "PASS"
 echo "All loader tests passed."

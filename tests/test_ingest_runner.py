@@ -454,11 +454,21 @@ class RunnerTest(unittest.TestCase):
         for (k,) in keys:
             self.assertTrue(self.store.exists(k), k)
         self.assertTrue(all(c["outcome"] == "pass" for c in s.checks), s.checks)
+        self.assertEqual(self.without_evidence("WB_WDI_TRADE_VN"), 0)
+
+    def without_evidence(self, code):
+        return self.q("""SELECT count(*) FROM (
+            SELECT flow_id AS id, dataset_id FROM obs.trade_flows WHERE is_latest
+            UNION ALL SELECT observation_id, dataset_id FROM obs.indicator_observations WHERE is_latest) n
+            JOIN catalog.source_datasets d USING (dataset_id)
+            WHERE d.dataset_code = %s AND NOT EXISTS
+              (SELECT 1 FROM evidence.evidence_items e WHERE e.target_id = n.id)""", code)
 
     def test_3_rerun_changes_nothing(self):
         s = self.go("WB_WDI_TRADE_VN")
         self.assertEqual((s.state, s.rows_new, s.rows_revised, s.rows_unchanged, s.raw_new),
                          ("SUCCEEDED", 0, 0, 14, 0))
+        self.assertEqual(self.q("SELECT count(*) FROM evidence.evidence_items WHERE kind = 'observation'"), 14)
 
     def test_4_changed_value_is_a_revision(self):
         self.apis.wb["TX.VAL.MRCH.CD.WT"]["2024"] = 406e9
@@ -521,6 +531,7 @@ class RunnerTest(unittest.TestCase):
         from datetime import date
         years = date.today().year - 2022
         self.assertEqual(s.rows_new + s.rows_revised + s.rows_unchanged, 2 * len(cfg["cmdCode"]) * years)
+        self.assertEqual(self.without_evidence("UNCOMTRADE_PARTNER_MIRROR"), 0)
         # Preview fallback: without a key the public preview is used.
         self.assertTrue(any("/public/v1/preview/C/A/HS" in u for u, _ in self.apis.calls))
         data_calls = [u for u, _ in self.apis.calls if "comtradeapi" in u and "/HS?" in u]

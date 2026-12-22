@@ -18,7 +18,12 @@ from mi.gateway.server import build_server
 
 
 def _show(title: str, result: object) -> object:
-    data = json.loads(result.content[0].text) if result.content else None
+    # A list comes back as one content block per item; structuredContent holds all of it.
+    whole = getattr(result, "structuredContent", None)
+    if isinstance(whole, dict) and set(whole) == {"result"}:
+        data = whole["result"]
+    else:
+        data = json.loads(result.content[0].text) if result.content and not result.isError else None
     print(f"\n== {title}{'  (ERROR)' if result.isError else ''}")
     print(json.dumps(data, ensure_ascii=False, indent=1, default=str)[:3000] if data is not None else "(empty)")
     return data
@@ -36,6 +41,8 @@ async def run(search: str | None) -> int:
         rows = sorted((r for r in (top or {}).get("rows", []) if r.get("partner") != "WLD"), key=lambda r: -(r.get("value_usd") or 0))[:8]
         for r in rows:
             print(f"  {r['partner']:4} {r['value_usd'] / 1e9:8.2f} tỷ USD  evidence {r['evidence_id']}")
+        every = (top or {}).get("rows", [])
+        print(f"rows with evidence: {sum(1 for r in every if r.get('evidence_id'))}/{len(every)}")
         ev_id = next((r["evidence_id"] for r in rows if r.get("evidence_id")), None)
         if ev_id:
             _show("get_evidence " + ev_id, await c.call_tool("get_evidence", {"evidence_id": ev_id}))
