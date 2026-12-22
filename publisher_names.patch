@@ -1,0 +1,142 @@
+From c72be112b8b3d34b36687cbcedb7f7ba8e65be34 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 22:47:33 +0700
+Subject: [PATCH] =?UTF-8?q?Publisher=20names=20in=20citations:=20C?=
+ =?UTF-8?q?=E1=BB=A5c=20H=E1=BA=A3i=20quan,=20C=E1=BB=A5c=20Th=E1=BB=91ng?=
+ =?UTF-8?q?=20k=C3=AA=20(migration=200015)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ db/build_db.ps1                        |  1 +
+ db/build_db.sh                         |  1 +
+ db/migrations/0015_publisher_names.sql | 17 +++++++++++++++++
+ docs/RUN.md                            |  5 +++--
+ registry/w1_export.yaml                |  4 ++--
+ src/mi/gateway/tools.py                |  5 ++++-
+ tests/test_gateway.py                  |  2 ++
+ 7 files changed, 30 insertions(+), 5 deletions(-)
+ create mode 100644 db/migrations/0015_publisher_names.sql
+
+diff --git a/db/build_db.ps1 b/db/build_db.ps1
+index 80bcc75..29ef4aa 100644
+--- a/db/build_db.ps1
++++ b/db/build_db.ps1
+@@ -70,6 +70,7 @@ if ("$exists".Trim() -eq "1") {
+     "migrations\0012_legal_validity.sql",         # legal texts: register, amendments, repeals, in force on a day
+     "migrations\0013_customs_group_hs.sql",       # HS codes in each Customs commodity group (382/QD-CHQ)
+     "migrations\0014_evidence_for_numbers.sql",   # an evidence row for every latest number
++    "migrations\0015_publisher_names.sql",        # publisher names shown in citations
+     "seeds\load_reference_csv.sql",               # 34 + 63 provinces, crosswalk, HS, VSIC 2025 from db\reference\*.csv
+     "roles_and_grants.sql"                         # mi_app, mi_ingest, mi_reviewer, mi_readonly
+   )
+diff --git a/db/build_db.sh b/db/build_db.sh
+index b4c3682..d75ac9b 100755
+--- a/db/build_db.sh
++++ b/db/build_db.sh
+@@ -33,6 +33,7 @@ FILES=(
+   migrations/0012_legal_validity.sql        # legal texts: register, amendments, repeals, in force on a day
+   migrations/0013_customs_group_hs.sql      # HS codes in each Customs commodity group (382/QD-CHQ)
+   migrations/0014_evidence_for_numbers.sql  # an evidence row for every latest number
++  migrations/0015_publisher_names.sql       # publisher names shown in citations
+   seeds/load_reference_csv.sql              # 34 + 63 provinces, crosswalk, HS, VSIC 2025 from db/reference/*.csv
+   roles_and_grants.sql                      # mi_app, mi_ingest, mi_reviewer, mi_readonly
+ )
+diff --git a/db/migrations/0015_publisher_names.sql b/db/migrations/0015_publisher_names.sql
+new file mode 100644
+index 0000000..7360df9
+--- /dev/null
++++ b/db/migrations/0015_publisher_names.sql
+@@ -0,0 +1,17 @@
++-- =====================================================================
++-- 0015: Publisher names used in citations. Draft by Claude, 2026-12-22.
++-- Runs after 0014. Safe to run more than once: a name already changed by hand is left alone.
++--
++-- The week 1 seed stored two draft names with "(VERIFY current name)", and get_evidence prints the
++-- publisher in every citation. Names confirmed by the project owner on 2026-12-22.
++-- Evidence rows keep the publisher they were written with (evidence_items is append-only); the
++-- gateway shows the source's current name in place of a draft one.
++-- =====================================================================
++\set ON_ERROR_STOP 1
++BEGIN;
++UPDATE catalog.data_sources SET publisher = 'Cục Hải quan'
++WHERE source_code = 'VN_CUSTOMS' AND publisher = 'Cuc Hai quan (VERIFY current name)';
++UPDATE catalog.data_sources SET publisher = 'Cục Thống kê'
++WHERE source_code = 'VN_NSO' AND publisher = 'Cuc Thong ke (VERIFY current name)';
++SELECT source_code, publisher FROM catalog.data_sources WHERE source_code IN ('VN_CUSTOMS', 'VN_NSO') ORDER BY 1;
++COMMIT;
+diff --git a/docs/RUN.md b/docs/RUN.md
+index 4aec36a..c247636 100644
+--- a/docs/RUN.md
++++ b/docs/RUN.md
+@@ -243,9 +243,9 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
+ `app.tenant_id` per session so row-level security applies. Never let the app connect as
+ the table owner, because row-level security does not apply to the owner.
+ 
+-## Update a database you already built (migrations 0006 to 0014)
++## Update a database you already built (migrations 0006 to 0015)
+ 
+-A database built before 0006 to 0014 needs these files, from the `db` folder. All are safe
++A database built before 0006 to 0015 needs these files, from the `db` folder. All are safe
+ to run again and leave your loaded data as it is:
+ 
+ ```powershell
+@@ -260,6 +260,7 @@ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0011_wb_macro_indicators.sql
+ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0012_legal_validity.sql
+ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql
+ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0014_evidence_for_numbers.sql
++psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0015_publisher_names.sql
+ psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
+ ```
+ 
+diff --git a/registry/w1_export.yaml b/registry/w1_export.yaml
+index 1584d0a..8486399 100644
+--- a/registry/w1_export.yaml
++++ b/registry/w1_export.yaml
+@@ -12,11 +12,11 @@
+ sources:
+   - source_code: VN_CUSTOMS
+     name: Vietnam Customs statistics
+-    publisher: Cuc Hai quan            # VERIFY current name after the 2025 changes
++    publisher: Cục Hải quan
+     homepage_url: https://www.customs.gov.vn
+   - source_code: VN_NSO
+     name: National Statistics Office
+-    publisher: Cuc Thong ke            # VERIFY current name
++    publisher: Cục Thống kê
+     homepage_url: https://www.nso.gov.vn
+   - source_code: UNCOMTRADE
+     name: UN Comtrade
+diff --git a/src/mi/gateway/tools.py b/src/mi/gateway/tools.py
+index b123f0d..0625e6a 100644
+--- a/src/mi/gateway/tools.py
++++ b/src/mi/gateway/tools.py
+@@ -234,7 +234,10 @@ def get_evidence(conn: Any, evidence_id: str) -> dict[str, Any] | None:
+         return None
+     sql = """
+     SELECT e.evidence_id, e.kind::text AS kind, e.target_id, e.locator, e.quote_excerpt, e.source_url,
+-           e.source_published_at, e.retrieved_at, e.origin_publisher, e.origin_title, e.citation_hop, d.dataset_code, d.name AS dataset_name, s.publisher,
++           e.source_published_at, e.retrieved_at, 
++           -- rows written before migration 0015 hold the draft name; they are append-only
++           CASE WHEN e.origin_publisher LIKE '%%(VERIFY%%' THEN s.publisher ELSE e.origin_publisher END AS origin_publisher,
++           e.origin_title, e.citation_hop, d.dataset_code, d.name AS dataset_name, s.publisher,
+            COALESCE(r.may_quote, false) AS may_quote, COALESCE(r.cite_only, false) AS cite_only,
+            COALESCE(r.attribution_required, true) AS attribution_required
+     FROM evidence.evidence_items e
+diff --git a/tests/test_gateway.py b/tests/test_gateway.py
+index b769b9a..8019dc9 100644
+--- a/tests/test_gateway.py
++++ b/tests/test_gateway.py
+@@ -119,6 +119,8 @@ class GatewayToolsTest(unittest.TestCase):
+         self.assertEqual((ev["kind"], ev["target"]["value_usd"], ev["quote_excerpt"], ev["citation_hop"]),
+                          ("trade_flow", 2000000, None, 1))
+         self.assertIn("020.T", ev["citation"])
++        self.assertTrue(ev["citation"].startswith("Cục Hải quan, "), ev["citation"])
++        self.assertEqual(ev["origin_publisher"], "Cục Hải quan")
+         mirror = query_metric(self.conn, "trade", reporter="usa", partner="VNM", flow="M")
+         self.assertTrue(all(r["reporter"] == "USA" for r in mirror["rows"]), mirror)
+         none = query_metric(self.conn, "trade", partner="USA", commodity="TOTAL", dimensions={"ytd_months": 4})
+-- 
+2.43.0
+
