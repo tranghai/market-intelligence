@@ -243,9 +243,9 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
-## Update a database you already built (migrations 0006 to 0018)
+## Update a database you already built (migrations 0006 to 0019)
 
-A database built before 0006 to 0018 needs these files, from the `db` folder. All are safe
+A database built before 0006 to 0019 needs these files, from the `db` folder. All are safe
 to run again and leave your loaded data as it is:
 
 ```powershell
@@ -264,6 +264,7 @@ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0015_publisher_names.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0016_market_names.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0017_customs_imports.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0018_imports_like_exports.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0019_mirror_hkg_can.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
 ```
 
@@ -412,7 +413,7 @@ Run both Comtrade datasets again after applying it.
 
 0018 makes both datasets ask for exports and imports with one code list: the total, every HS
 chapter, the codes above and the main import headings (wheat, crude oil, chips, cars and so on),
-for 25 partners and World as Viet Nam reports it, and 17 partners as they report it. A partner's
+for 25 partners and World as Viet Nam reports it, and 19 partners as they report it (0019 adds Hong Kong and Canada). A partner's
 flow `M` is Viet Nam's export and its flow `X` is Viet Nam's import. In October 2026 Comtrade had
 Viet Nam's own report only to 2023, so for 2024 onward the partners' side is the one with figures.
 
