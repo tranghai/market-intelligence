@@ -80,7 +80,8 @@ def query_metric(conn: Any, metric: str = "trade", *, partner: list[str] | str |
     """Numbers with their release and evidence.
 
     metric "trade": obs.trade_flows, reported by Viet Nam unless reporter names another country (the
-    partner mirror: reporter = the market, partner = VNM, flow M, CIF values). Any other value is an
+    partner mirror: reporter = the partner, partner = VNM; flow M, CIF, is what it bought from Viet Nam,
+    flow X, FOB, what it sold to Viet Nam). Any other value is an
     indicator code from ref.indicators (or an external code such as a World Bank series id), read from
     obs.indicator_observations for geo (default VNM).
     dimensions: None means plain values only ({}), "any" means every breakdown, an object such as
@@ -165,8 +166,8 @@ def query_metric(conn: Any, metric: str = "trade", *, partner: list[str] | str |
         rows = _rows(cur)
     truncated = len(rows) > limit
     return {"metric": metric, "rows": rows[:limit], "row_count": min(len(rows), limit), "truncated": truncated,
-            "note": "value_usd is FOB for Customs exports and CIF in the partner mirror; check dataset_code "
-                    "before comparing sources" if metric == "trade" else None}
+            "note": "value_usd is FOB for exports (flow X) and CIF for imports (flow M), as the reporter records "
+                    "it; check reporter and dataset_code before comparing sources" if metric == "trade" else None}
 
 
 def _chunk_rows(conn: Any, chunk_ids: list[str], as_of: str) -> dict[str, dict[str, Any]]:

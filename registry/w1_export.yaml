@@ -58,11 +58,11 @@ datasets:
     schedule_cron: "0 7 * * *"
     license: null
     content_retention: full_text
-    release_lag_days: 5                # half-month preliminary export table (013.K; 014.K is imports); no partner breakdown
+    release_lag_days: 5                # half-month preliminary tables (013.K exports, 014.K imports); no partner breakdown
     freshness_sla_days: 20
     policy: {allow_domains: [www.customs.gov.vn, customs.gov.vn, files.customs.gov.vn], min_interval_s: 10, daily_quota: 200}
     rights: {may_embed: true, excerpt_max_chars: 300, cite_only: false}
-    connector: mi.connectors.customs:CustomsPdfConnector   # reads table 013.K (PDF)
+    connector: mi.connectors.customs:CustomsPdfConnector   # reads tables 013.K, 014.K (PDF)
 
   - dataset_code: VN_NSO_SOCIOECON_MONTHLY
     source_code: VN_NSO
@@ -96,7 +96,7 @@ datasets:
     source_code: UNCOMTRADE
     access_method: api
     endpoint: https://comtradeapi.un.org/public/v1/preview/C/A/HS
-    frequency: annual                  # 10 partners: 842 156 392 410 528 276 380 724 56 826
+    frequency: annual                  # 17 partners, both flows; list in migration 0018
     schedule_cron: "0 9 * * 1"
     license: null
     content_retention: full_text

@@ -9,6 +9,7 @@ import tempfile
 import unittest
 import urllib.error
 import urllib.parse
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -387,6 +388,15 @@ class CustomsParseTest(unittest.TestCase):
         self.assertEqual((skipped, check_sums(t), len(points)), ([], [], 12))
         self.assertEqual({(p.partner[1], p.flow_code) for p in points}, {("QAT", "M"), ("THA", "M")})
 
+    def test_half_month_imports(self):
+        """014.K has the layout of 013.K."""
+        from mi.connectors.customs import parse_tables, to_points
+        page = customs_page("014.K", "Sơ bộ", ["Kỳ 1 tháng 3 năm 2026", "Từ ngày 01/03/2026 đến hết ngày 15/03/2026"],
+                            [("TỔNG TRỊ GIÁ", "USD", {"m_val": "100", "ytd_val": "900"}),
+                             ("1 Ngô", "Tấn", {"m_qty": "7", "m_val": "100", "ytd_qty": "60", "ytd_val": "900"})], "18/03/2026")
+        points, skipped = to_points(parse_tables([page]))
+        self.assertEqual((skipped, {(p.flow_code, p.frequency) for p in points}, len(points)), ([], {("M", "H")}, 4))
+
     def test_new_import_subitem_is_reported_only(self):
         from mi.connectors.customs import parse_tables, to_points
         rows = T021 + [("- Ô tô chở hàng lạ", "Chiếc", {"m_val": "1"}), ("Nhóm lạ", "USD", {"m_val": "1"})]
@@ -623,7 +633,12 @@ class RunnerTest(unittest.TestCase):
                         WHERE d.dataset_code = 'UNCOMTRADE_PARTNER_MIRROR'""")
         from datetime import date
         years = date.today().year - 2022
-        self.assertEqual(s.rows_new + s.rows_revised + s.rows_unchanged, 2 * len(cfg["cmdCode"]) * years)
+        # Both flows, the same codes: what the partners bought from Viet Nam (M) and sold to it (X).
+        self.assertEqual(cfg["flowCode"], ["M", "X"])
+        self.assertEqual(s.rows_new + s.rows_revised + s.rows_unchanged, 2 * 2 * len(cfg["cmdCode"]) * years)
+        self.assertEqual(self.q("""SELECT count(*) FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id)
+                                   WHERE d.dataset_code = 'UNCOMTRADE_PARTNER_MIRROR' AND t.is_latest
+                                     AND t.flow_code = 'X'"""), 2 * len(cfg["cmdCode"]) * years)
         self.assertEqual(self.without_evidence("UNCOMTRADE_PARTNER_MIRROR"), 0)
         # Preview fallback: without a key the public preview is used.
         self.assertTrue(any("/public/v1/preview/C/A/HS" in u for u, _ in self.apis.calls))
@@ -634,9 +649,11 @@ class RunnerTest(unittest.TestCase):
     def test_8_comtrade_maps_numeric_codes(self):
         """No ISO fields at all: reporters 842 and 276 are mapped from their numeric codes."""
         self.apis.comtrade_iso_off = True
+        os.environ["COMTRADE_API_KEY"] = "test-key-not-real"      # the preview would stop at 500 rows
         try:
             s = self.go("UNCOMTRADE_PARTNER_MIRROR")
         finally:
+            del os.environ["COMTRADE_API_KEY"]
             self.apis.comtrade_iso_off = False
         self.assertEqual(s.state, "QUARANTINED", s)  # 999 still has no code: partner_code_known fails
         reasons = [r for (r,) in self.admin.execute(
@@ -646,7 +663,7 @@ class RunnerTest(unittest.TestCase):
         cfg = self.q("""SELECT config FROM catalog.connector_configs c JOIN catalog.source_datasets d USING (dataset_id)
                         WHERE d.dataset_code = 'UNCOMTRADE_PARTNER_MIRROR'""")
         # Only reporter 999's rows are skipped; USA and Germany were mapped.
-        self.assertEqual(len(reasons), len(cfg["cmdCode"]) * (date.today().year - 2022))
+        self.assertEqual(s.rows_skipped, 2 * len(cfg["cmdCode"]) * (date.today().year - 2022))   # both flows
         self.assertEqual(set(reasons), {"missing_iso"})
 
     def test_9_nothing_loaded_is_quarantined(self):
@@ -665,8 +682,9 @@ class RunnerTest(unittest.TestCase):
                          "NOTHING_LOADED")
         cfg = self.q("""SELECT config FROM catalog.connector_configs c JOIN catalog.source_datasets d USING (dataset_id)
                         WHERE d.dataset_code = 'UNCOMTRADE_VN_REPORTED'""")
-        self.assertEqual(len(cfg["partnerCode"].split(",")), 20)
-        self.assertTrue(any("partnerCode=0%2C842" in u for u, _ in self.apis.calls))
+        self.assertEqual(len(cfg["partnerCode"].split(",")), 26)
+        self.assertEqual(cfg["flowCode"], ["X", "M"])
+        self.assertTrue(any("partnerCode=0,842" in u for u, _ in self.apis.calls))
 
     def test_9z_nso_monthly_report(self):
         self.approve("VN_NSO_SOCIOECON_MONTHLY")
@@ -777,58 +795,93 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual((s.rows_new, s.rows_revised), (0, 12), s)
 
 
-class ImportDownloadTest(unittest.TestCase):
-    """scripts/fetch_customs_imports.py with a made-up website."""
+class ComtradeRequestTest(unittest.TestCase):
+    def test_both_flows_use_the_same_request(self):
+        from mi.connectors.comtrade import PreviewConnector
+
+        class Ctx:
+            config = {"reporterCode": "704", "partnerCode": "0,842", "flowCode": ["X", "M"], "cmdCode": ["TOTAL", "27", "8542"],
+                      "start_year": 2024}
+
+        class Http:
+            urls = []
+
+            def get(self, url, headers):
+                self.urls.append(url)
+                return Response(url, 200, b'{"data": []}', {})
+        records = list(PreviewConnector().fetch(Ctx, Http()))
+        half = len(records) // 2
+        self.assertEqual([r.meta["flow"] for r in records], ["X"] * half + ["M"] * half)
+        self.assertEqual([u.replace("flowCode=X", "flowCode=M") for u in Http.urls[:half]], Http.urls[half:])
+        self.assertIn("cmdCode=TOTAL,27,8542", Http.urls[0])
+
+
+class CustomsDownloadTest(unittest.TestCase):
+    """scripts/fetch_customs_tables.py with a made-up website."""
+    TODAY = date(2026, 12, 23)
 
     def setUp(self):
         import importlib.util
-        path = Path(__file__).resolve().parents[1] / "scripts" / "fetch_customs_imports.py"
-        spec = importlib.util.spec_from_file_location("fetch_customs_imports", path)
+        path = Path(__file__).resolve().parents[1] / "scripts" / "fetch_customs_tables.py"
+        spec = importlib.util.spec_from_file_location("fetch_customs_tables", path)
         self.m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.m)
         self.folder = Path(tempfile.mkdtemp())
         self.calls = []
 
-    def fetcher(self, answer, quota=None, used=0):
-        from mi.connectors.contract import AccessPolicy
-        from mi.ingest.http import PoliteFetcher
-
+    def fetcher(self, answer, quota=None):
         def transport(url, headers, timeout):
             self.calls.append(url)
             return answer(url)
         policy = AccessPolicy(allow_domains=("files.customs.gov.vn",), respect_robots=False, min_interval_s=0,
                               user_agent="test", daily_quota=quota, max_bytes=10**6)
-        return PoliteFetcher(policy, transport=transport, used_today=used, sleep=lambda s: None)
+        return PoliteFetcher(policy, transport=transport, sleep=lambda s: None)
 
-    def run_it(self, http):
+    def run_it(self, http, flows="MX", today=TODAY):
         self.log = []
-        return self.m.download(self.folder, self.m.State(self.folder), http, self.log.append)
+        return self.m.download(self.folder, self.m.State(self.folder), http, self.m.wanted(today, flows), today,
+                               self.log.append)
 
-    def test_finds_every_table_and_resumes(self):
-        from mi.ingest.http import FetchFailed, Response
+    @staticmethod
+    def site(url):          # groups online on the 9th, countries on the 13th (or the next working day)
+        day = date(*(int(x) for x in url.split("/")[-4:-1]))
+        start = 9 if "-2" in url.rsplit("/", 1)[-1][6:] else 13
+        while date(day.year, day.month, start).weekday() > 4:
+            start += 1
+        if "VN-CT" in url or ("(VN-SB)" in url and day.day == start):
+            return Response(url, 200, b"%PDF-1.7", {})
+        raise FetchFailed(url, 404, "")
 
-        def site(url):          # everything online on the 9th (or next weekday), upper-case names
-            if "VN-CT" in url or ("(VN-SB)" in url and url.split("/")[-2] in ("9", "10", "11")):
-                return Response(url, 200, b"%PDF-1.7", {})
-            raise FetchFailed(url, 404, "")
+    def test_finds_both_sides_and_resumes(self):
         for _ in range(20):
             before = len(self.calls)
-            r = self.run_it(self.fetcher(site, quota=100))
+            r = self.run_it(self.fetcher(self.site, quota=100))
             self.assertLessEqual(len(self.calls) - before, 100)
-            (self.folder / "progress.json").write_text(json.dumps(
-                {**json.loads((self.folder / "progress.json").read_text(encoding="utf-8")), "requests": {}}), encoding="utf-8")
             if r == "done":
                 break
             self.assertEqual(r, "limit")
-        self.assertEqual(r, "done")
-        self.assertEqual(len(list(self.folder.glob("*.pdf"))), 72)
-        self.assertEqual(len(self.calls), len(set(self.calls)))         # no address is asked for twice
+        self.assertEqual((r, len(list(self.folder.glob("*.pdf")))), ("done", 144))     # 2 sides x (35 months x 2 + 2)
+        self.assertEqual(len(self.calls), len(set(self.calls)))                         # nothing asked for twice
+        # Once the import table is found, the export table is taken from the same address, in one request.
+        self.assertEqual(len([u for u in self.calls if "X(" in u.upper().rsplit("/", 1)[-1]]), 72)
         n = len(self.calls)
-        self.assertEqual((self.run_it(self.fetcher(site)), len(self.calls)), ("done", n))
+        self.assertEqual((self.run_it(self.fetcher(self.site)), len(self.calls)), ("done", n))
+
+    def test_other_side(self):
+        url = "https://files.customs.gov.vn/CustomsCMS/TONG_CUC/2026/1/7/2025-{}(vn-sb).pdf"
+        self.assertEqual(self.m.other_side(url.format("t12-2n")), url.format("t12-2x"))
+        self.assertEqual(self.m.other_side(url.format("T12-5X")), url.format("T12-5N"))
+
+    def test_a_table_not_online_yet_is_asked_for_again(self):
+        def nothing(url):
+            raise FetchFailed(url, 404, "")
+        early = date(2024, 2, 7)                # the only month is January 2024
+        self.assertEqual(self.run_it(self.fetcher(nothing), "M", early), "done")
+        self.assertTrue(all(self.m.day_of(u) <= early for u in self.calls))
+        self.assertTrue(any("CHƯA ĐĂNG" in line for line in self.log), self.log)
+        self.assertTrue(all(self.m.day_of(u) < early for u in self.m.State(self.folder).data["missing"]))
 
     def test_a_refusal_or_no_network_stops_and_marks_nothing(self):
-        from mi.ingest.http import FetchFailed
-
         def refuse(url):
             raise FetchFailed(url, 403, "")
 
