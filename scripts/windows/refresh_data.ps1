@@ -24,7 +24,7 @@ function Say([string]$text, [string]$color = "Gray") {
 function Exec([string]$exe, [string[]]$argv) {
     $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
     try {
-        & $exe @argv 2>&1 | ForEach-Object { Say ("$_") }
+        & $exe @argv 2>&1 | ForEach-Object { $t = "$_"; if ($t -ne "System.Management.Automation.RemoteException") { Say $t } }
         return $LASTEXITCODE
     } finally { $ErrorActionPreference = $old }
 }
@@ -56,6 +56,7 @@ $dirty = (& git status --porcelain --untracked-files=no) -join "`n"
 if ($dirty) { Say "Repo có file đã sửa, git pull có thể dừng:`n$dirty" "Yellow" }
 if ((Q "SELECT 1") -ne "1") { throw "Không kết nối được database $db bằng $($env:PGUSER). Kiểm tra PostgreSQL đang chạy." }
 Say "Database ${db}: kết nối được bằng $($env:PGUSER)."
+$null = StartServices -Qdrant
 $qdrantUp = $false
 try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri "$qUrl/collections" | Out-Null; $qdrantUp = $true } catch { }
 Say ("Qdrant ($qUrl): " + $(if ($qdrantUp) { "đang chạy" } else { "KHÔNG chạy, mở Docker Desktop rồi docker compose up -d qdrant" }))

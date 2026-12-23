@@ -446,6 +446,9 @@ Each finds `psql`, reads `.env` and can be run again. Run with
 | `setup_gateway.ps1` | the `mi_app_login` login and a test of the gateway tools |
 | `load_fta_documents.ps1` | loads and embeds the texts in `data\docs\fta`, then the FTA golden set |
 
+`load_customs`, `load_comtrade` and `refresh_data` start Docker Desktop and run `docker compose up -d` themselves
+when MinIO or Qdrant is not running, and stop before any download when that fails.
+
 `refresh_data.ps1` does not fetch the NSO monthly report. For that:
 `python -m mi.ingest.run --dataset VN_NSO_SOCIOECON_MONTHLY`.
 

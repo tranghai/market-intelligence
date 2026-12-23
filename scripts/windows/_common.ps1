@@ -1,6 +1,6 @@
 ﻿# Phần dùng chung của các script trong scripts\windows, nạp bằng dot-source sau khi đã có $Repo.
 # Đặt bảng mã UTF-8, đọc .env, kết nối PostgreSQL (PG_* trong .env), tìm psql, chọn đúng cổng Qdrant.
-# Cung cấp: $envPath, $envText, $db, $qUrl và các hàm EnvValue, Run, Q.
+# Cung cấp: $envPath, $envText, $db, $qUrl và các hàm EnvValue, Run, Q, StartServices.
 $ErrorActionPreference = "Stop"
 chcp 65001 > $null
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -55,4 +55,45 @@ function Q([string]$sql) {   # một giá trị từ database, lỗi thì dừng
     try { $out = & psql -X -A -t -v ON_ERROR_STOP=1 -d $db -f $tmp } finally { Remove-Item $tmp -ErrorAction SilentlyContinue }
     if ($LASTEXITCODE -ne 0) { throw "psql lỗi: $sql" }
     return ("$out").Trim()
+}
+
+function IsUp([string]$url) {
+    if ($url -like "tcp:*") {       # chỉ xem cổng có mở không
+        $tcp = New-Object Net.Sockets.TcpClient
+        try { $tcp.Connect("127.0.0.1", [int]$url.Substring(4)); return $true } catch { return $false } finally { $tcp.Close() }
+    }
+    try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri $url | Out-Null; return $true } catch { return $false }
+}
+# MinIO (nơi lưu file gốc) và, với -Qdrant, cả Qdrant: đang chạy thì trả về $true ngay; chưa chạy thì mở Docker Desktop,
+# docker compose up -d rồi chờ. Trả về $false nếu sau khoảng 5 phút vẫn không lên.
+function StartServices([switch]$Qdrant) {
+    $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try {
+        $need = @{}
+        if ((EnvValue "MI_RAW_STORE") -ne "local" -and -not (EnvValue "MI_MINIO_ENDPOINT")) {
+            $mPort = EnvValue "MINIO_API_PORT"; if (-not $mPort) { $mPort = "9000" }
+            $need["minio"] = "tcp:$mPort"
+        }
+        if ($Qdrant) { $need["qdrant"] = "$qUrl/collections" }
+        $down = @($need.Keys | Where-Object { -not (IsUp $need[$_]) })
+        if (-not $down) { return $true }
+        Write-Host "Chưa chạy: $($down -join ', '). Đang bật Docker..."
+        if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Write-Host "Không thấy lệnh docker."; return $false }
+        & docker info *> $null
+        if ($LASTEXITCODE -ne 0) {
+            $exe = Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"
+            if (-not (Test-Path $exe)) { Write-Host "Docker chưa chạy và không thấy Docker Desktop."; return $false }
+            Start-Process $exe
+            for ($i = 0; $i -lt 36; $i++) { Start-Sleep -Seconds 5; & docker info *> $null; if ($LASTEXITCODE -eq 0) { break } }
+            if ($LASTEXITCODE -ne 0) { Write-Host "Docker Desktop chưa sẵn sàng sau 3 phút."; return $false }
+        }
+        & docker compose up -d @down 2>&1 | ForEach-Object { Write-Host "$_" }
+        for ($i = 0; $i -lt 24; $i++) {
+            $down = @($need.Keys | Where-Object { -not (IsUp $need[$_]) })
+            if (-not $down) { Write-Host "Docker: $(@($need.Keys) -join ', ') đang chạy."; return $true }
+            Start-Sleep -Seconds 5
+        }
+        Write-Host "Vẫn chưa chạy: $($down -join ', '). Xem: docker compose ps -a"
+        return $false
+    } finally { $ErrorActionPreference = $old }
 }

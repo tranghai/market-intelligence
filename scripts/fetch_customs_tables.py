@@ -115,11 +115,17 @@ def candidates(form: str, ym: tuple[int, int], official: bool, found: dict[str, 
         return
     py, pm = (y, m + 1) if m < 12 else (y + 1, 1)
     days = [d for d in USUAL_DAYS[kind] if date(py, pm, d).weekday() < 5]
-    # The table by country never comes before the one without countries.
+    # The table by country never comes before the one without countries. Until December 2025 the two came
+    # on the same day; since January 2026 it follows three to six days later.
     mate = found.get(file_name((GROUP_FORMS if kind == "5" else COUNTRY_FORMS)[side], ym, False))
     if mate:
         d0 = day_of(mate).day
-        days = [d for d in days if (d >= d0 if kind == "5" else d <= d0)] or days
+        if kind == "5":
+            near = [d for d in range(d0, d0 + 3) if date(py, pm, d).weekday() < 5]
+            later = [d for d in days if d >= d0]
+            days = list(dict.fromkeys(near[:1] + later + near if y < 2026 else later + near))
+        else:
+            days = [d for d in days if d <= d0] or days
     names = (f"{y}-t{m}-{code}(vn-sb).pdf", f"{y}-T{m}-{code.upper()}(VN-SB).pdf")   # both spellings occur
     known = KNOWN_DAY[kind].get(ym)
     urls = [f"{BASE}/{py}/{pm}/{known}/{name}" for name in names] if known else []
@@ -236,7 +242,12 @@ def main(argv: list[str] | None = None) -> int:
     import psycopg
 
     from mi.connectors.contract import AccessPolicy
-    from mi.ingest.storage import store_from_env
+    from mi.ingest.storage import StoreUnavailable, store_from_env
+    try:                                    # before any download: a table that cannot be stored is not loaded
+        store = None if args.no_load else store_from_env()
+    except StoreUnavailable as exc:
+        print(f"DỪNG: {exc}. Chưa tải gì, không mất lượt tải trong ngày.")
+        return 1
     folder = Path(args.folder)
     folder.mkdir(parents=True, exist_ok=True)
     state = State(folder)
@@ -259,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
                                   daily_quota=quota, user_agent=row[4], max_bytes=int(row[5]))
             http = PoliteFetcher(policy, used_today=state.data["requests"].get(today.isoformat(), 0))
             result = download(folder, state, http, tables, today)
-        ok = args.no_load or load(folder, state, conn, store_from_env(), tables, args.reload)
+        ok = args.no_load or load(folder, state, conn, store, tables, args.reload)
     for flow in args.flow:
         names = [file_name(*t) for t in wanted(today, flow)]
         print(f"{'Nhập khẩu' if flow == 'M' else 'Xuất khẩu'}: có {sum((folder / n).exists() for n in names)}/{len(names)} biểu, "

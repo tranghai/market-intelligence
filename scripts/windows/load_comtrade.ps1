@@ -1,6 +1,6 @@
 ﻿# UN Comtrade: số Việt Nam báo cáo và số đối tác báo cáo, cả xuất khẩu và nhập khẩu, cùng một danh sách mã HS.
 #   powershell -ExecutionPolicy Bypass -File .\scripts\windows\load_comtrade.ps1
-# Cần COMTRADE_API_KEY trong .env (bản xem trước chỉ trả 500 dòng mỗi lần) và MinIO (Docker). Chạy lại nhiều lần được.
+# Cần COMTRADE_API_KEY trong .env (bản xem trước chỉ trả 500 dòng mỗi lần) . MinIO chưa chạy thì script tự bật Docker. Chạy lại nhiều lần được.
 # Log: logs\load_comtrade_<ngày giờ>.txt
 param([string]$Repo)
 if (-not $Repo) { $Repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent }
@@ -10,9 +10,12 @@ $log = Join-Path $Repo ("logs\load_comtrade_{0:yyyyMMdd_HHmm}.txt" -f (Get-Date)
 function Say([string]$s) { Write-Host $s; [IO.File]::AppendAllText($log, $s + "`r`n", (New-Object Text.UTF8Encoding $false)) }
 function Exec([string]$exe, [string[]]$argv) {
     $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    & $exe @argv 2>&1 | ForEach-Object { Say "$_" }
+    # Windows PowerShell ghi dòng trống của stderr thành tên lớp RemoteException
+    & $exe @argv 2>&1 | ForEach-Object { $t = "$_"; if ($t -ne "System.Management.Automation.RemoteException") { Say $t } }
     $script:code = $LASTEXITCODE; $ErrorActionPreference = $old
 }
+
+if (-not (StartServices)) { Say "DỪNG: MinIO chưa chạy. Mở Docker Desktop, chạy docker compose up -d ở thư mục repo rồi chạy lại."; exit 1 }
 
 Say "== 1. Migration 0017 và 0018 =="
 Push-Location (Join-Path $Repo "db")

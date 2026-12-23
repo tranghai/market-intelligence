@@ -388,6 +388,14 @@ class CustomsParseTest(unittest.TestCase):
         self.assertEqual((skipped, check_sums(t), len(points)), ([], [], 12))
         self.assertEqual({(p.partner[1], p.flow_code) for p in points}, {("QAT", "M"), ("THA", "M")})
 
+    def test_stray_digits_beside_the_unit(self):
+        """016.T of March 2026: "USD 3229" is USD."""
+        from mi.connectors.customs import parse_tables, to_points
+        rows = [(a, "USD 3229" if a == "Hàng hóa khác" else u, v) for a, u, v in T021]
+        t = parse_tables(t021(rows=rows))
+        self.assertEqual({r.unit for r in t.rows if r.kind == "group"}, {"USD", "Tấn", "Chiếc"})
+        self.assertEqual(to_points(t)[1], [])
+
     def test_half_month_imports(self):
         """014.K has the layout of 013.K."""
         from mi.connectors.customs import parse_tables, to_points
@@ -795,6 +803,18 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual((s.rows_new, s.rows_revised), (0, 12), s)
 
 
+class StoreTest(unittest.TestCase):
+    def test_minio_down_is_one_clear_line(self):
+        from mi.ingest.storage import StoreUnavailable, store_from_env
+        try:
+            import minio  # noqa: F401
+        except ImportError:
+            self.skipTest("minio package not installed")
+        env = {"MI_MINIO_ENDPOINT": "localhost:1", "MINIO_ROOT_USER": "u", "MINIO_ROOT_PASSWORD": "p"}
+        with self.assertRaisesRegex(StoreUnavailable, "MinIO"):
+            store_from_env(env)
+
+
 class ComtradeRequestTest(unittest.TestCase):
     def test_both_flows_use_the_same_request(self):
         from mi.connectors.comtrade import PreviewConnector
@@ -871,6 +891,17 @@ class CustomsDownloadTest(unittest.TestCase):
         url = "https://files.customs.gov.vn/CustomsCMS/TONG_CUC/2026/1/7/2025-{}(vn-sb).pdf"
         self.assertEqual(self.m.other_side(url.format("t12-2n")), url.format("t12-2x"))
         self.assertEqual(self.m.other_side(url.format("T12-5X")), url.format("T12-5N"))
+
+    def test_country_table_near_its_twin(self):
+        """Same day as the table by group until 2025 (4 April, 5 September), a few days later since 2026."""
+        base = self.m.BASE
+        for ym, day, first in (((2025, 3), "2025/4/4", "2025/4/4"), ((2025, 8), "2025/9/5", "2025/9/5"),
+                               ((2026, 2), "2026/3/4", "2026/3/10")):
+            found = {self.m.file_name("016.T", ym, False): f"{base}/{day}/{ym[0]}-t{ym[1]}-2n(vn-sb).pdf"}
+            urls = list(self.m.candidates("021.T", ym, False, found))
+            self.assertEqual(urls[0], f"{base}/{first}/{ym[0]}-t{ym[1]}-5n(vn-sb).pdf")
+            self.assertIn(f"{base}/{day}/{ym[0]}-t{ym[1]}-5n(vn-sb).pdf", urls)
+            self.assertEqual(len(urls), len(set(urls)))
 
     def test_a_table_not_online_yet_is_asked_for_again(self):
         def nothing(url):

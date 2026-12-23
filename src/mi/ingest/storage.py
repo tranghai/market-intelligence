@@ -38,14 +38,24 @@ class LocalStore:
         p.write_bytes(data)
 
 
+class StoreUnavailable(RuntimeError):
+    """The raw store cannot be reached, usually because Docker is not running."""
+
+
 class MinioStore:
     """MinIO (or any S3 API) through the minio package. Credentials come from .env."""
 
     def __init__(self, endpoint: str, access_key: str, secret_key: str, bucket: str, secure: bool = False):
         from minio import Minio  # imported here so tests without MinIO need no package
+        from urllib3.exceptions import HTTPError
         self._client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
         self.bucket = bucket
-        if not self._client.bucket_exists(bucket):
+        try:
+            found = self._client.bucket_exists(bucket)
+        except HTTPError as exc:
+            raise StoreUnavailable(f"không kết nối được MinIO ở {endpoint}. Mở Docker Desktop, chạy "
+                                   "'docker compose up -d' ở thư mục repo, rồi chạy lại") from exc
+        if not found:
             raise RuntimeError(f"bucket {bucket} does not exist; create it in the MinIO console (docs/RUN.md)")
 
     def exists(self, key: str) -> bool:

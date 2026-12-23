@@ -2,7 +2,7 @@
 # (020.T xuất, 021.T nhập), nạp vào database, in bảng kiểm, chạy golden set nhập khẩu. Hai chiều đi cùng một đường.
 #   powershell -ExecutionPolicy Bypass -File .\scripts\windows\load_customs.ps1            # cả hai chiều
 #   powershell -ExecutionPolicy Bypass -File .\scripts\windows\load_customs.ps1 -Flow M    # chỉ nhập khẩu (X: chỉ xuất khẩu)
-# Cần MinIO (Docker) đang chạy. Tải chậm có chủ ý (10 giây một lần, tối đa 200 lần một ngày), một lượt khoảng 40 phút.
+# MinIO chưa chạy thì script tự bật Docker. Tải chậm có chủ ý (10 giây một lần, tối đa 200 lần một ngày), một lượt khoảng 40 phút.
 # Chạy lại nhiều lần được: biểu đã tải và đã nạp thì bỏ qua. Mỗi tháng chạy lại để lấy biểu mới.
 # Log: logs\load_customs_<ngày giờ>.txt
 param([string]$Repo, [ValidateSet("MX", "M", "X")][string]$Flow = "MX")
@@ -13,9 +13,12 @@ $log = Join-Path $Repo ("logs\load_customs_{0:yyyyMMdd_HHmm}.txt" -f (Get-Date))
 function Say([string]$s) { Write-Host $s; [IO.File]::AppendAllText($log, $s + "`r`n", (New-Object Text.UTF8Encoding $false)) }
 function Exec([string]$exe, [string[]]$argv) {
     $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    & $exe @argv 2>&1 | ForEach-Object { Say "$_" }
+    # Windows PowerShell ghi dòng trống của stderr thành tên lớp RemoteException
+    & $exe @argv 2>&1 | ForEach-Object { $t = "$_"; if ($t -ne "System.Management.Automation.RemoteException") { Say $t } }
     $script:code = $LASTEXITCODE; $ErrorActionPreference = $old
 }
+
+if (-not (StartServices)) { Say "DỪNG: MinIO chưa chạy. Mở Docker Desktop, chạy docker compose up -d ở thư mục repo rồi chạy lại."; exit 1 }
 
 Say "== 1. Migration 0017 và 0018 =="
 Push-Location (Join-Path $Repo "db")
