@@ -6,6 +6,8 @@
       --source-url "https://files.customs.gov.vn/CustomsCMS/TONG_CUC/2026/5/18/2025-T12T-5X(VN-CT).pdf"
                                                # a table saved from the website; the address is what
                                                # citations point to and gives the release date
+  python -m mi.ingest.run --dataset VN_NSO_SOCIOECON_MONTHLY --url https://www.nso.gov.vn/...
+                                               # one older NSO report instead of the latest ones
 
 Reads .env from the current folder. Database: MI_INGEST_DSN if set (for example
 "host=localhost dbname=mi user=mi_ingest_login password=..."), otherwise the usual PG*
@@ -30,6 +32,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="a file saved by hand, for a dataset whose connector reads files; repeat for several")
     ap.add_argument("--source-url", action="append", default=[],
                     help="where each --file was downloaded from, in the same order (optional)")
+    ap.add_argument("--url", action="append", default=[],
+                    help="fetch this page instead of the latest ones (NSO reports); repeat for several")
     args = ap.parse_args(argv)
     if args.source_url and len(args.source_url) != len(args.file):
         ap.error("give one --source-url for each --file, or none")
@@ -39,6 +43,11 @@ def main(argv: list[str] | None = None) -> int:
         if missing:
             ap.error(f"file not found: {', '.join(missing)}")
         override = {"files": [os.path.abspath(f) for f in args.file], "source_urls": list(args.source_url)}
+
+    if args.url:
+        if args.dataset != ["VN_NSO_SOCIOECON_MONTHLY"] or args.all_api:
+            ap.error("--url works with --dataset VN_NSO_SOCIOECON_MONTHLY only")
+        override["urls"] = list(args.url)
 
     load_dotenv(".env")
     if args.store:
