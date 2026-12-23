@@ -35,6 +35,7 @@ FILES=(
   migrations/0014_evidence_for_numbers.sql  # an evidence row for every latest number
   migrations/0015_publisher_names.sql       # publisher names shown in citations
   migrations/0016_market_names.sql          # market names with Vietnamese accents
+  migrations/0017_customs_imports.sql       # Customs import tables 016.T and 021.T
   seeds/load_reference_csv.sql              # 34 + 63 provinces, crosswalk, HS, VSIC 2025 from db/reference/*.csv
   roles_and_grants.sql                      # mi_app, mi_ingest, mi_reviewer, mi_readonly
 )

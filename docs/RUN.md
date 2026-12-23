@@ -243,9 +243,9 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
-## Update a database you already built (migrations 0006 to 0016)
+## Update a database you already built (migrations 0006 to 0017)
 
-A database built before 0006 to 0016 needs these files, from the `db` folder. All are safe
+A database built before 0006 to 0017 needs these files, from the `db` folder. All are safe
 to run again and leave your loaded data as it is:
 
 ```powershell
@@ -262,6 +262,7 @@ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0014_evidence_for_numbers.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0015_publisher_names.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0016_market_names.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0017_customs_imports.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
 ```
 
@@ -373,6 +374,8 @@ python -m mi.ingest.run --dataset VN_CUSTOMS_TRADE_MONTHLY --dataset VN_CUSTOMS_
 | 013.K | `VN_CUSTOMS_TRADE_HALFMONTH` | exports per half month and year to date, by commodity group, preliminary |
 | 015.T | `VN_CUSTOMS_TRADE_MONTHLY` | exports per month and year to date, by commodity group, preliminary |
 | 020.T | `VN_CUSTOMS_TRADE_MONTHLY` | exports per month and year to date, by country and commodity group |
+| 016.T | `VN_CUSTOMS_TRADE_MONTHLY` | imports per month and year to date, by commodity group, preliminary |
+| 021.T | `VN_CUSTOMS_TRADE_MONTHLY` | imports per month and year to date, by country and commodity group |
 
 Each dataset reads only its own tables, so the same files can go to both. A December
 table's year to date is stored as the year (frequency `Y`). The official table ("Chính
@@ -430,6 +433,7 @@ Each finds `psql`, reads `.env` and can be run again. Run with
 | --- | --- |
 | `refresh_data.ps1` | runs the three below, loads new Customs tables from `data\customs\new`, checks 2024 to 2026 coverage, refreshes Comtrade, runs the golden sets; log in `logs\` |
 | `load_world_bank.ps1` | the 7 World Bank indicators |
+| `load_imports.ps1` | Customs imports 2024 to 2026: downloads 016.T and 021.T (slowly, at most 200 requests a day; run again to continue), loads them, prints `db/checks/import_coverage.sql` |
 | `setup_gateway.ps1` | the `mi_app_login` login and a test of the gateway tools |
 | `load_fta_documents.ps1` | loads and embeds the texts in `data\docs\fta`, then the FTA golden set |
 

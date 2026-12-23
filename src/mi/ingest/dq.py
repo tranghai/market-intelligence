@@ -93,26 +93,32 @@ def run_checks(conn: Any, dataset_id: UUID, run_id: UUID, kind: str, result: Loa
             if kind != "trade":
                 continue
             tol = float(params.get("tolerance_pct", 0.5)) / 100
-            # Every block this run touched, read from the latest rows: main groups (no parent) against
-            # the total of the same partner, period and dimensions. Indented sub-items are left out.
+            # Every block this run touched, read from the latest rows: groups against the total of the same
+            # partner, flow, period and dimensions. An item whose parent group is in the block is left out
+            # (fabrics are part of textiles in the export tables, and a group of their own for imports).
             checked, over, examples = conn.execute(f"""
                 WITH touched AS (SELECT DISTINCT x.partner_geo_id, x.flow_code, x.period_start, x.frequency,
                                         x.dimensions {this_run}),
                 agg AS (
-                  SELECT t.partner_geo_id, t.period_start, t.frequency, t.dimensions,
+                  SELECT t.partner_geo_id, t.flow_code, t.period_start, t.frequency, t.dimensions,
                          sum(f.trade_value_usd) FILTER (WHERE c.system_code = 'VN_CUSTOMS_GOODS'
-                                                        AND c.parent_class_id IS NULL) AS groups,
+                                                        AND NOT EXISTS (
+                           SELECT 1 FROM obs.trade_flows pf
+                           WHERE pf.dataset_id = f.dataset_id AND pf.is_latest AND pf.class_id = c.parent_class_id
+                             AND pf.partner_geo_id = f.partner_geo_id AND pf.flow_code = f.flow_code
+                             AND pf.period_start = f.period_start AND pf.frequency = f.frequency
+                             AND pf.dimensions = f.dimensions)) AS groups,
                          max(f.trade_value_usd) FILTER (WHERE c.system_code = 'HS2022' AND c.code = 'TOTAL') AS total
                   FROM touched t
                   JOIN obs.trade_flows f ON f.dataset_id = %(ds)s AND f.is_latest
                    AND f.partner_geo_id = t.partner_geo_id AND f.flow_code = t.flow_code
                    AND f.period_start = t.period_start AND f.frequency = t.frequency AND f.dimensions = t.dimensions
                   JOIN ref.classification_codes c ON c.class_id = f.class_id
-                  GROUP BY 1, 2, 3, 4)
+                  GROUP BY 1, 2, 3, 4, 5)
                 SELECT count(*) FILTER (WHERE groups IS NOT NULL AND total IS NOT NULL),
                        count(*) FILTER (WHERE groups > total * (1 + %(tol)s)),
-                       COALESCE(jsonb_agg(jsonb_build_object('partner', g.code, 'period_start', a.period_start,
-                                'frequency', a.frequency, 'dimensions', a.dimensions, 'groups', a.groups,
+                       COALESCE(jsonb_agg(jsonb_build_object('partner', g.code, 'flow', a.flow_code,
+                                'period_start', a.period_start, 'frequency', a.frequency, 'dimensions', a.dimensions, 'groups', a.groups,
                                 'total', a.total)) FILTER (WHERE groups > total * (1 + %(tol)s)), '[]')
                 FROM agg a JOIN ref.geographies g ON g.geo_id = a.partner_geo_id""",
                 {**p, "tol": tol}).fetchone()

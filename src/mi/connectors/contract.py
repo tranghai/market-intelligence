@@ -110,6 +110,8 @@ class TradePoint:
     locator: dict[str, Any] = field(default_factory=dict)   # a "quote" here becomes evidence
     dimensions: dict[str, Any] = field(default_factory=dict)  # part of the grain, e.g. {"ytd_months": 11}
     is_preliminary: bool = False
+    quantity: Decimal | None = None       # a quantity that is not a weight, such as a number of cars
+    quantity_unit: str | None = None      # ref.units code, e.g. "COUNT"
 
 
 @dataclass

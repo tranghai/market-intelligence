@@ -115,7 +115,8 @@ def query_metric(conn: Any, metric: str = "trade", *, partner: list[str] | str |
         SELECT d.dataset_code, rg.code AS reporter, pg.code AS partner, pg.name_vi AS partner_name, t.flow_code AS flow,
                c.system_code AS commodity_system, c.code AS commodity, c.name_vi AS commodity_name,
                t.period_start, t.period_end, t.frequency, t.dimensions, t.trade_value_usd AS value_usd,
-               t.net_weight_kg, t.is_preliminary, rel.release_date, t.revision_no,
+               t.net_weight_kg, t.qty AS quantity, t.qty_unit_code AS quantity_unit, t.is_preliminary,
+               rel.release_date, t.revision_no,
                (SELECT e.evidence_id FROM evidence.evidence_items e
                  WHERE e.kind = 'trade_flow' AND e.target_id = t.flow_id ORDER BY e.created_at DESC LIMIT 1) AS evidence_id
         FROM obs.trade_flows t

@@ -48,7 +48,7 @@ datasets:
     freshness_sla_days: 180
     policy: {allow_domains: [www.customs.gov.vn, customs.gov.vn, files.customs.gov.vn], min_interval_s: 10, daily_quota: 200}
     rights: {may_embed: true, excerpt_max_chars: 300, cite_only: false}
-    connector: mi.connectors.customs:CustomsPdfConnector   # reads tables 015.T and 020.T (PDF)
+    connector: mi.connectors.customs:CustomsPdfConnector   # reads tables 015.T, 020.T (exports), 016.T, 021.T (imports) (PDF)
 
   - dataset_code: VN_CUSTOMS_TRADE_HALFMONTH
     source_code: VN_CUSTOMS
