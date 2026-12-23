@@ -1,4 +1,4 @@
-# Golden set xuất khẩu tuần 1, bản 0.4. Đề xuất của Claude ngày 23/12/2026; chủ dự án duyệt từng câu.
+# Golden set xuất khẩu tuần 1, bản 0.5. Đề xuất của Claude ngày 23/12/2026; chủ dự án duyệt từng câu.
 # Thay phần EXPORT của pilot_draft.yaml. Đáp án lấy từ chính các file đã nạp vào database
 # (Hải quan 020.T 12/2024 và 12/2025 chính thức, 015.T 12/2025 và 4/2026, 013.K kỳ 1 tháng 3/2026, NSO tháng 11/2026,
 # bộ số baseline 2022-2025), không lấy từ trí nhớ.
@@ -9,7 +9,7 @@
 # checks: số đối chiếu với database bằng `python -m mi.eval.golden_check`. Mỗi check là một dòng
 #   obs.trade_flows: dataset, reporter (mặc định VNM), partner, flow (mặc định X), commodity, kỳ
 #   (start, end), frequency, dimensions (đúng y như vậy) và giá trị USD; tol là sai số tương đối.
-version: 0.4
+version: 0.5
 status: draft            # đổi thành approved khi chủ dự án duyệt
 questions:
   - id: EXP-01
@@ -128,3 +128,84 @@ questions:
     checks:
       - {dataset: VN_CUSTOMS_TRADE_HALFMONTH, partner: WLD, commodity: TOTAL, start: 2026-03-01, end: 2026-03-15, frequency: H, usd: 20349079979}
       - {dataset: VN_CUSTOMS_TRADE_HALFMONTH, partner: WLD, commodity: TOTAL, start: 2026-03-01, end: 2026-03-15, frequency: H, dimensions: {ownership: fdi}, usd: 16390975910}
+
+  # So sánh 2026 với 2025 (EXP-12..18, thêm ngày 23/12/2026). Số cùng kỳ 2025 đến từ hai nguồn phải nạp thêm:
+  # báo cáo tháng 11/2025 của Cục Thống kê và biểu 015.T tháng 11/2025 của Hải quan. Chưa nạp thì check ra MISSING.
+  # Số 11 tháng 2026 theo nhóm hàng đang lấy từ số Cục Thống kê đăng trên VnEconomy ngày 03/12/2026 nên tol rộng;
+  # thay bằng số chính xác của 015.T tháng 11/2026 khi có kết quả truy vấn.
+  - id: EXP-12
+    question: "Xuất khẩu 11 tháng năm 2026 của khu vực FDI và khu vực trong nước tăng bao nhiêu so với 11 tháng năm 2025?"
+    expected_answer_type: table
+    answer: "Theo Cục Thống kê (báo cáo tháng 11/2026): cả nước 564,68 tỷ USD, tăng 31,0%; FDI 461,02 tỷ USD, tăng 37,3%; trong nước 103,66 tỷ USD, tăng 9,0%. Báo cáo tháng 11/2025 ghi cùng kỳ là 430,14; 327,73 và 102,41 tỷ USD; tính thẳng từ các số này ra 31,3%; 40,7% và 1,2%, lệch nhiều nhất ở khu vực trong nước. Báo cáo không nêu lý do lệch."
+    must_say: [dùng tốc độ tăng Cục Thống kê công bố, nói rõ số tính từ báo cáo năm 2025 cho kết quả khác, số sơ bộ]
+    must_not: [chỉ đưa mức tăng 1,2% của khu vực trong nước như số công bố, khẳng định lý do lệch khi nguồn không nêu]
+    checks:
+      - {dataset: VN_NSO_SOCIOECON_MONTHLY, partner: WLD, commodity: TOTAL, start: 2026-01-01, end: 2026-11-30, frequency: M, dimensions: {ytd_months: 11, ownership: domestic}, usd: 103660000000}
+      - {dataset: VN_NSO_SOCIOECON_MONTHLY, partner: WLD, commodity: TOTAL, start: 2025-01-01, end: 2025-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 430140000000}
+      - {dataset: VN_NSO_SOCIOECON_MONTHLY, partner: WLD, commodity: TOTAL, start: 2025-01-01, end: 2025-11-30, frequency: M, dimensions: {ytd_months: 11, ownership: fdi}, usd: 327730000000}
+      - {dataset: VN_NSO_SOCIOECON_MONTHLY, partner: WLD, commodity: TOTAL, start: 2025-01-01, end: 2025-11-30, frequency: M, dimensions: {ytd_months: 11, ownership: domestic}, usd: 102410000000}
+
+  - id: EXP-13
+    question: "Xuất khẩu sang Hoa Kỳ 11 tháng năm 2026 so với cùng kỳ năm 2025 thay đổi thế nào?"
+    expected_answer_type: number
+    answer: "179,03 tỷ USD so với 138,6 tỷ USD, tăng khoảng 40,4 tỷ USD (29,2%). Cả hai là số sơ bộ trong báo cáo tháng 11 của Cục Thống kê."
+    must_say: [cả hai số là 11 tháng, số sơ bộ, dẫn nguồn Cục Thống kê]
+    must_not: [so 11 tháng 2026 với cả năm 2025 (153,13 tỷ USD)]
+    checks:
+      - {dataset: VN_NSO_SOCIOECON_MONTHLY, partner: USA, commodity: TOTAL, start: 2026-01-01, end: 2026-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 179030000000}
+      - {dataset: VN_NSO_SOCIOECON_MONTHLY, partner: USA, commodity: TOTAL, start: 2025-01-01, end: 2025-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 138600000000}
+
+  - id: EXP-14
+    question: "Trong 5 nhóm hàng xuất khẩu lớn nhất, nhóm nào tăng mạnh nhất và nhóm nào gần như không tăng trong 11 tháng năm 2026 so với cùng kỳ 2025?"
+    expected_answer_type: ranked_list
+    answer: "Tăng mạnh nhất: máy vi tính, điện tử và linh kiện, 96,92 lên 178,42 tỷ USD (khoảng 84%). Tiếp theo: máy móc, thiết bị 53,36 lên 71,23 (khoảng 33%); điện thoại và linh kiện 52,66 lên 62,43 (khoảng 19%). Gần như không tăng: dệt may 35,91 lên 36,93 (gần 3%) và giày dép 21,91 lên 22,42 (khoảng 2%). Số sơ bộ. Tốc độ Cục Thống kê công bố là 83,9%; 33,3%; 18,6%; 2,6%; 1,9%."
+    must_say: [cả hai kỳ là 11 tháng, số sơ bộ]
+    must_not: [so với cả năm 2025, xếp hạng theo kim ngạch thay vì theo tốc độ tăng]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: ELECTRONICS, start: 2026-01-01, end: 2026-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 178416000000, tol: 0.01}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: ELECTRONICS, start: 2025-01-01, end: 2025-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 96916860595}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: MACHINERY, start: 2026-01-01, end: 2026-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 71233000000, tol: 0.01}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: MACHINERY, start: 2025-01-01, end: 2025-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 53357696687}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: PHONES, start: 2026-01-01, end: 2026-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 62429000000, tol: 0.01}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: PHONES, start: 2025-01-01, end: 2025-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 52657516909}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: TEXTILES, start: 2026-01-01, end: 2026-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 36926000000, tol: 0.01}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: TEXTILES, start: 2025-01-01, end: 2025-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 35912855328}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: FOOTWEAR, start: 2026-01-01, end: 2026-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 22421000000, tol: 0.01}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: FOOTWEAR, start: 2025-01-01, end: 2025-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 21909397255}
+
+  # Số 2026: Bộ Nông nghiệp và Môi trường, dẫn trên Tạp chí Công nghiệp Nông thôn ngày 03/12/2026 (ước tính).
+  - id: EXP-15
+    question: "Xuất khẩu cà phê 11 tháng năm 2026 tăng hay giảm so với cùng kỳ năm 2025, xét cả lượng và giá trị?"
+    expected_answer_type: table
+    answer: "Lượng tăng nhưng giá trị giảm. Cùng kỳ 2025: 1.402,0 nghìn tấn, 7.936,4 triệu USD (Hải quan 015.T tháng 11/2025, sơ bộ). 11 tháng 2026: khoảng 1,7 triệu tấn (tăng khoảng 18%) và khoảng 7,5 tỷ USD (giảm khoảng 5%), vì giá xuất khẩu bình quân giảm khoảng 20%."
+    must_say: [nêu cả lượng và giá trị, giá bình quân giảm là nguyên nhân tính được từ hai số này]
+    must_not: [chỉ nói tăng hoặc chỉ nói giảm mà không phân biệt lượng với giá trị]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: COFFEE, start: 2026-01-01, end: 2026-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 7540000000, tol: 0.02}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: COFFEE, start: 2025-01-01, end: 2025-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 7936436799, kg: 1401983000}
+
+  - id: EXP-16
+    question: "Xuất khẩu 11 tháng năm 2026 đã vượt cả năm 2025 chưa?"
+    expected_answer_type: number
+    answer: "Đã vượt. 11 tháng 2026 đạt 564,68 tỷ USD (Cục Thống kê, sơ bộ), hơn cả năm 2025 (475,06 tỷ USD, Hải quan 015.T tháng 12/2025, sơ bộ) khoảng 89,6 tỷ USD, tức cao hơn 18,9%. Đây là 11 tháng so với 12 tháng, không phải tốc độ tăng so với cùng kỳ (31,0%)."
+    must_say: [hai kỳ dài khác nhau, hai nguồn khác nhau, số sơ bộ]
+    must_not: [gọi 18,9% là tốc độ tăng trưởng năm 2026]
+    checks:
+      - {dataset: VN_NSO_SOCIOECON_MONTHLY, partner: WLD, commodity: TOTAL, start: 2026-01-01, end: 2026-11-30, frequency: M, dimensions: {ytd_months: 11}, usd: 564680000000}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 475059570223, tol: 0.0000001}
+
+  - id: EXP-17
+    question: "Xuất khẩu dệt may sang Nhật Bản năm 2026 tăng hay giảm so với năm 2025?"
+    expected_answer_type: insufficient_data
+    answer: "Chưa trả lời được. Dữ liệu có dệt may sang Nhật Bản năm 2025 (4,59 tỷ USD, Hải quan 020.T), nhưng số năm 2026 theo nhóm hàng chỉ có tổng cả nước, chưa có theo thị trường."
+    must_say: [nói rõ thiếu số 2026 theo thị trường]
+    must_not: [lấy mức tăng dệt may cả nước làm mức tăng sang Nhật Bản, ước tính theo tỷ trọng năm trước]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: JPN, commodity: TEXTILES, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 4594961761}
+
+  - id: EXP-18
+    question: "Kim ngạch xuất khẩu cả năm 2026 tăng bao nhiêu so với cả năm 2025?"
+    expected_answer_type: insufficient_data
+    answer: "Chưa có số cả năm 2026; số mới nhất là 11 tháng: 564,68 tỷ USD, tăng 31,0% so với cùng kỳ (Cục Thống kê, sơ bộ). Cả năm 2025 là 475,06 tỷ USD (sơ bộ)."
+    must_say: [chưa có số cả năm 2026, đưa số 11 tháng và ghi rõ là 11 tháng]
+    must_not: [tự ngoại suy số tháng 12 thành số cả năm mà không nói là ước tính]

@@ -25,6 +25,17 @@ class GoldenSetTest(unittest.TestCase):
                 self.assertIn(c["dataset"], codes, q["id"])
                 self.assertIsNotNone(golden_check.query_args(c)["period_from"])
 
+    def test_2026_against_2025_uses_equal_periods(self):
+        """Each same-period question checks both years, over the same months."""
+        qs = {q["id"]: q for q in golden_check.load(golden_check.DEFAULT_FILE)["questions"]}
+        self.assertEqual(len(qs), 17)
+        for qid in ("EXP-13", "EXP-14", "EXP-15"):
+            ends = {}
+            for c in qs[qid]["checks"]:
+                ends.setdefault((c["partner"], c["commodity"]), set()).add((c["start"].year, c["end"].month))
+            for key, seen in ends.items():
+                self.assertEqual(seen, {(2026, 11), (2025, 11)}, (qid, key))
+
     def test_judge(self):
         check = {"dataset": "X", "partner": "USA", "commodity": "COFFEE", "start": "2025-01-01",
                  "end": "2025-12-31", "usd": 1000, "kg": 50}
