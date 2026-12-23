@@ -72,12 +72,20 @@ class PoliteFetcher:
             return
         if host not in self._robots:
             rp = urllib.robotparser.RobotFileParser()
-            try:
-                r = self.transport(f"https://{host}/robots.txt", {"User-Agent": self.policy.user_agent}, 30)
-                rp.parse(r.body.decode(errors="replace").splitlines())
-                self._robots[host] = rp
-            except FetchFailed:
-                self._robots[host] = None  # no robots.txt: allowed
+            robots_url = f"https://{host}/robots.txt"
+            for attempt in range(1, self.retries + 1):
+                try:
+                    r = self.transport(robots_url, {"User-Agent": self.policy.user_agent}, 30)
+                    rp.parse(r.body.decode(errors="replace").splitlines())
+                    self._robots[host] = rp
+                    break
+                except FetchFailed:
+                    self._robots[host] = None  # no robots.txt: allowed
+                    break
+                except OSError as exc:  # no DNS, timeout, reset: robots.txt is unknown, so do not go on
+                    if attempt == self.retries:
+                        raise FetchFailed(robots_url, None, f"{type(exc).__name__}: {exc}") from exc
+                    self.sleep(2.0 ** attempt)
         rp = self._robots[host]
         if rp is not None and not rp.can_fetch(self.policy.user_agent, url):
             raise PolicyBlocked(f"robots.txt of {host} disallows {url}")

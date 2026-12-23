@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+import urllib.error
 import urllib.parse
 from pathlib import Path
 
@@ -392,6 +393,33 @@ class CustomsParseTest(unittest.TestCase):
         t = parse_tables(pdf_words((d / "customs_015T_xuat_thang_T4-2026.pdf").read_bytes()))
         coffee = [p for p in to_points(t)[0] if p.commodity[1] == "COFFEE" and p.dimensions == {"ytd_months": 4}][0]
         self.assertEqual((str(coffee.value_usd), str(coffee.net_weight_kg)), ("3578105898", "782017000"))
+
+
+class RobotsNetworkErrorTest(unittest.TestCase):
+    def fetcher(self, failures):
+        calls = []
+
+        def transport(url, headers, timeout):
+            calls.append(url)
+            if len(calls) <= failures:
+                raise urllib.error.URLError("getaddrinfo failed")
+            return Response(url, 200, b"User-agent: *\nAllow: /", {})
+
+        f = PoliteFetcher(AccessPolicy(allow_domains=("www.nso.gov.vn",), respect_robots=True, min_interval_s=0),
+                          transport=transport)
+        f.sleep = lambda s: None
+        return f, calls
+
+    def test_retries_then_goes_on(self):
+        f, calls = self.fetcher(2)
+        self.assertEqual(f.get("https://www.nso.gov.vn/a").status, 200)
+        self.assertEqual(len(calls), 4)
+
+    def test_no_network_is_a_fetch_failure(self):
+        f, calls = self.fetcher(99)
+        with self.assertRaises(FetchFailed):
+            f.get("https://www.nso.gov.vn/a")
+        self.assertTrue(all(c.endswith("/robots.txt") for c in calls))
 
 
 @unittest.skipUnless(DB_READY, "needs psycopg and PGDATABASE (a built database)")
