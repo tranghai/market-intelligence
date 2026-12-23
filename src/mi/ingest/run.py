@@ -55,10 +55,14 @@ def main(argv: list[str] | None = None) -> int:
     import psycopg
 
     from mi.ingest.runner import run_dataset
-    from mi.ingest.storage import store_from_env
+    from mi.ingest.storage import StoreUnavailable, store_from_env
 
     dsn = os.environ.get("MI_INGEST_DSN") or f"dbname={os.environ.get('MI_DB', 'mi')}"
-    store = store_from_env()
+    try:
+        store = store_from_env()
+    except StoreUnavailable as exc:
+        print(f"DỪNG: {exc}.")
+        return 1
     with psycopg.connect(dsn) as conn:
         codes = list(args.dataset)
         if args.all_api:

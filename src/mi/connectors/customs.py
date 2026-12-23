@@ -1,8 +1,8 @@
 """Customs statistics tables (Cục Hải quan, PDF). Draft by Claude, 2026-12-21.
 
 The Customs website publishes its statistics as PDF tables. This connector reads these. The export
-tables were checked against real files on 2026-12-21. The import tables have the same columns; the
-group names come from published 016.T, 021.T (2025) and 014.K tables:
+tables were checked against real files on 2026-12-21. The import tables have the same columns;
+016.T and 021.T were checked against 47 real files on 2026-12-23:
 
   013.K  exports by half month ("Kỳ 1" = days 1 to 15, "Kỳ 2" = the rest), by main commodity
          group, always preliminary ("Sơ bộ")
@@ -347,7 +347,8 @@ def parse_tables(pages: list[list[Word]]) -> Table:
             stt = None
             if label_ws and re.fullmatch(r"\d{1,3}", label_ws[0]["text"]):
                 stt, label = label_ws[0]["text"], _text(label_ws[1:])
-            unit = _text(unit_ws) or None
+            # 016.T of March 2026 prints stray digits beside the unit of some rows ("USD 3229").
+            unit = re.sub(r"\s+\d+$", "", _text(unit_ws)) or None
             if label.upper().startswith("TỔNG TRỊ GIÁ"):
                 kind = "total"
             elif label.startswith("Trong đó"):
