@@ -54,4 +54,4 @@ data/, logs/       local only, ignored by git
 
 Where new files go: code in `src/mi`, a repeatable command in `scripts`, a schema change in a new
 `db/migrations` file. One-time fix scripts and patches stay out of the repo root and are deleted
-once run. `run_fix_citations.ps1` in the root is one of these, waiting for its run.
+once run.

@@ -96,7 +96,7 @@ datasets:
     source_code: UNCOMTRADE
     access_method: api
     endpoint: https://comtradeapi.un.org/public/v1/preview/C/A/HS
-    frequency: annual                  # 17 partners, both flows; list in migration 0018
+    frequency: annual                  # 19 partners, both flows; list in migration 0019
     schedule_cron: "0 9 * * 1"
     license: null
     content_retention: full_text

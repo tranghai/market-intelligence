@@ -643,6 +643,9 @@ class RunnerTest(unittest.TestCase):
         years = date.today().year - 2022
         # Both flows, the same codes: what the partners bought from Viet Nam (M) and sold to it (X).
         self.assertEqual(cfg["flowCode"], ["M", "X"])
+        from mi.connectors.comtrade import M49_TO_ISO3
+        self.assertEqual({M49_TO_ISO3[int(r)] for r in cfg["reporters"]} & {"HKG", "CAN", "USA"}, {"HKG", "CAN", "USA"})
+        self.assertEqual(len(set(cfg["reporters"])), 19)
         self.assertEqual(s.rows_new + s.rows_revised + s.rows_unchanged, 2 * 2 * len(cfg["cmdCode"]) * years)
         self.assertEqual(self.q("""SELECT count(*) FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id)
                                    WHERE d.dataset_code = 'UNCOMTRADE_PARTNER_MIRROR' AND t.is_latest

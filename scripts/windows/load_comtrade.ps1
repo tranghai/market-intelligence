@@ -17,10 +17,10 @@ function Exec([string]$exe, [string[]]$argv) {
 
 if (-not (StartServices)) { Say "DỪNG: MinIO chưa chạy. Mở Docker Desktop, chạy docker compose up -d ở thư mục repo rồi chạy lại."; exit 1 }
 
-Say "== 1. Migration 0017 và 0018 =="
+Say "== 1. Migration 0017 đến 0019 =="
 Push-Location (Join-Path $Repo "db")
 try {
-    foreach ($m in @("0017_customs_imports.sql", "0018_imports_like_exports.sql")) {
+    foreach ($m in @("0017_customs_imports.sql", "0018_imports_like_exports.sql", "0019_mirror_hkg_can.sql")) {
         Exec "psql" @("-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", $db, "-f", "migrations/$m")
         if ($code -ne 0) { Say "DỪNG: migration $m lỗi."; exit 1 }
     }
