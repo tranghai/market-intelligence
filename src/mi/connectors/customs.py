@@ -1,22 +1,24 @@
 """Customs statistics tables (Cục Hải quan, PDF). Draft by Claude, 2026-12-21.
 
-The Customs website publishes its statistics as PDF tables. This connector reads three of them,
-checked against real files on 2026-12-21:
+The Customs website publishes its statistics as PDF tables. This connector reads these. The export
+tables were checked against real files on 2026-12-21. The import tables have the same columns; the
+group names come from published 016.T, 021.T (2025) and 014.K tables:
 
   013.K  exports by half month ("Kỳ 1" = days 1 to 15, "Kỳ 2" = the rest), by main commodity
          group, always preliminary ("Sơ bộ")
   015.T  exports by month, by main commodity group, preliminary
   020.T  exports by country and main commodity group, by month, preliminary ("Sơ bộ") or
          official ("Chính thức"); the official table for December is the year's final word
+  014.K, 016.T, 021.T  the same three tables for imports. By country, 021.T has no national total.
 
-What it writes (obs.trade_flows, reporter Viet Nam, flow X):
+What it writes (obs.trade_flows, reporter Viet Nam, flow X for exports, M for imports):
   * the period's value: frequency M (H for 013.K), dimensions {};
   * year to date, period from 1 January: frequency M with {"ytd_months": n} like the NSO connector;
     013.K: frequency H with {"ytd_to": "YYYY-MM-DD"}; a 12-month total is written as frequency Y
     with dimensions {} instead, so a year's figure is found the same way as in the baseline;
   * "TỔNG TRỊ GIÁ" as commodity HS2022 TOTAL; "Trong đó: Doanh nghiệp có vốn đầu tư trực tiếp
     nước ngoài" as TOTAL with {"ownership": "fdi"};
-  * net weight in kg for groups the table gives in tonnes;
+  * net weight in kg for groups the table gives in tonnes, a count for whole cars ("Chiếc");
   * not the percent columns of 015.T (they follow from the values).
 Each value carries the printed row as its quote, so a brief can cite the table and page.
 
@@ -46,12 +48,15 @@ VNM = ("ISO3166", "VNM")
 WORLD = ("MI_AGG", "WLD")
 TOTAL = ("HS2022", "TOTAL")
 GOODS = "VN_CUSTOMS_GOODS"
-SUPPORTED_FORMS = ("013.K", "015.T", "020.T")
+FLOWS = {"013.K": "X", "015.T": "X", "020.T": "X", "014.K": "M", "016.T": "M", "021.T": "M"}
+SUPPORTED_FORMS = tuple(FLOWS)
+HALF_MONTH_FORMS = ("013.K", "014.K")
+COUNTRY_FORMS = ("020.T", "021.T")
 
 NUM = re.compile(r"^-?\d{1,3}(?:\.\d{3})*$")
 PCT = re.compile(r"^-?\d+,\d+$")
 
-# Group name as printed -> VN_CUSTOMS_GOODS code. Keep in step with migration 0009 (a test checks).
+# Group name as printed -> VN_CUSTOMS_GOODS code. Keep in step with migrations 0009 and 0017 (a test checks).
 # The March 2026 list split "Kim loại thường khác và sản phẩm" into two groups and added six;
 # the old and new names keep separate codes so a series never silently changes meaning.
 GROUPS: dict[str, str] = {
@@ -114,9 +119,37 @@ GROUPS: dict[str, str] = {
     "Sản phẩm nội thất từ chất liệu khác gỗ": "NON_WOOD_FURNITURE",
     "Đồ chơi, dụng cụ thể thao và bộ phận": "TOYS_SPORTS",
     "Hàng hóa khác": "OTHER_GOODS",
+    # Import tables only. Where the import name covers something else than the export one ("Giấy các
+    # loại" against "Giấy và các sản phẩm từ giấy"), it has its own code.
+    "Thịt và các sản phẩm từ thịt": "MEAT",
+    "Thịt lợn và các sản phẩm từ thịt lợn": "PORK",
+    "Sữa và sản phẩm sữa": "DAIRY",
+    "Lúa mì": "WHEAT",
+    "Ngô": "MAIZE",
+    "Đậu tương": "SOYBEANS",
+    "Nguyên phụ liệu thuốc lá": "TOBACCO_INPUTS",
+    "Khí đốt hóa lỏng": "LPG",
+    "Sản phẩm khác từ dầu mỏ": "OTHER_PETROLEUM",
+    "Nguyên phụ liệu dược phẩm": "PHARMA_INPUTS",
+    "Dược phẩm": "PHARMACEUTICALS",
+    "Chất thơm, mỹ phẩm và chế phẩm vệ sinh": "COSMETICS_TOILETRIES",
+    "Thuốc trừ sâu và nguyên liệu": "PESTICIDES",
+    "Giấy các loại": "PAPER_PRIMARY",
+    "Sản phẩm từ giấy": "PAPER_PRODUCTS",
+    "Bông các loại": "COTTON",
+    "Phế liệu sắt thép": "SCRAP_IRON_STEEL",
+    "Máy móc, thiết bị, dụng cụ, phụ tùng khác": "MACHINERY",
+    "Ô tô nguyên chiếc các loại": "CARS",
+    "Ô tô 9 chỗ ngồi trở xuống": "CARS_UP_TO_9_SEATS",
+    "Ô tô trên 9 chỗ ngồi": "CARS_OVER_9_SEATS",
+    "Ô tô vận tải": "TRUCKS",
+    "Linh kiện, phụ tùng ô tô": "CAR_COMPONENTS",
+    "Xe máy và linh kiện, phụ tùng": "MOTORCYCLES",
+    "Phương tiện vận tải khác và phụ tùng": "OTHER_TRANSPORT_EQUIPMENT",
 }
 
-# Country or territory name as printed in 020.T -> ISO 3166 alpha-3. Keep in step with migration 0009.
+# Country or territory name as printed in 020.T and 021.T -> ISO 3166 alpha-3. Keep in step with
+# migrations 0009 and 0017.
 COUNTRIES: dict[str, str] = {
     "ACMENIA": "ARM", "ÁCHENTINA": "ARG", "AI CẬP": "EGY", "AILEN": "IRL", "AIXƠLEN": "ISL", "ẤN ĐỘ": "IND",
     "ANGIÊRI": "DZA", "ĂNGGÔLA": "AGO", "ANH": "GBR", "ÁO": "AUT", "ARẬP XÊÚT": "SAU", "BA LAN": "POL",
@@ -135,6 +168,7 @@ COUNTRIES: dict[str, str] = {
     "XLÔVAKIA": "SVK", "XLÔVENHIA": "SVN", "SRILANCA": "LKA", "TANZANIA": "TZA", "TÂY BAN NHA": "ESP",
     "THÁI LAN": "THA", "THỔ NHĨ KỲ": "TUR", "THỤY ĐIỂN": "SWE", "THỤY SỸ": "CHE", "TÔGÔ": "TGO",
     "TRUNG QUỐC": "CHN", "UCRAINA": "UKR", "XÊNÊGAN": "SEN",
+    "CAMƠRUN": "CMR", "CỘNG HÒA CÔNG GÔ": "COG", "QUATA": "QAT", "TUYNIDI": "TUN",
 }
 
 
@@ -205,7 +239,7 @@ class Row:
     label: str
     unit: str | None
     cells: dict[str, str]
-    country: str | None = None      # 020.T: the country block the row is in
+    country: str | None = None      # 020.T, 021.T: the country block the row is in
 
 
 @dataclass
@@ -260,7 +294,7 @@ def read_header(table: Table, pages: list[list[Word]]) -> None:
 
 
 def parse_tables(pages: list[list[Word]]) -> Table:
-    """Rows of a 013.K, 015.T or 020.T table, with each number put in its column."""
+    """Rows of a Customs table, with each number put in its column."""
     table = Table()
     read_header(table, pages)
     country: str | None = None
@@ -359,7 +393,7 @@ def to_points(table: Table) -> tuple[list[TradePoint], list[dict[str, Any]]]:
         skipped.append({"reason": "form_not_supported" if form else "form_unknown", "form": form})
         return [], skipped
     last_day = calendar.monthrange(y, m)[1]
-    if form == "013.K":
+    if form in HALF_MONTH_FORMS:
         start = table.period_from or date(y, m, 1 if table.half == 1 else 16)
         end = table.period_to or date(y, m, 15 if table.half == 1 else last_day)
         freq, ref = "H", f"{y}-{m:02d}-H{table.half}"
@@ -372,7 +406,7 @@ def to_points(table: Table) -> tuple[list[TradePoint], list[dict[str, Any]]]:
     bad_countries: dict[str, int] = {}
     for row in table.rows:
         partner = WORLD
-        if form == "020.T":
+        if form in COUNTRY_FORMS:
             iso = country_code(row.country or "")
             if iso is None:
                 bad_countries[row.country or ""] = bad_countries.get(row.country or "", 0) + 1
@@ -386,10 +420,12 @@ def to_points(table: Table) -> tuple[list[TradePoint], list[dict[str, Any]]]:
         else:
             code = group_code(row.label)
             if code is None:
-                skipped.append({"reason": "unknown_group", "group": row.label, "page": row.page})
+                # An indented item is part of a group that is loaded, so a new one does not stop the run.
+                skipped.append({"reason": "unknown_group" if row.kind == "group" else "unknown_subitem",
+                                "group": row.label, "page": row.page})
                 continue
             commodity = (GOODS, code)
-        if row.unit not in (None, "USD", "Tấn"):
+        if row.unit not in (None, "USD", "Tấn", "Chiếc"):
             skipped.append({"reason": "unit_not_supported", "unit": row.unit, "group": row.label})
         quote = _quote(form, row)
         for val_key, qty_key, p_start, p_freq, p_dims in (
@@ -397,13 +433,16 @@ def to_points(table: Table) -> tuple[list[TradePoint], list[dict[str, Any]]]:
                 ("ytd_val", "ytd_qty", date(y, 1, 1), ytd_freq, {**dims, **ytd_dims})):
             if val_key not in row.cells:
                 continue
-            weight = None
+            weight = count = None
             if row.unit == "Tấn" and qty_key in row.cells:
                 weight = vn_int(row.cells[qty_key]) * 1000
+            elif row.unit == "Chiếc" and qty_key in row.cells:
+                count = vn_int(row.cells[qty_key])
             points.append(TradePoint(
-                reporter=VNM, partner=partner, flow_code="X", commodity=commodity,
+                reporter=VNM, partner=partner, flow_code=FLOWS[form], commodity=commodity,
                 period_start=p_start, period_end=end if p_freq != "Y" else date(y, 12, 31), frequency=p_freq,
                 value_usd=vn_int(row.cells[val_key]), net_weight_kg=weight, reference_period=ref,
+                quantity=count, quantity_unit="COUNT" if count is not None else None,
                 dimensions=p_dims, is_preliminary=table.preliminary,
                 locator={"form": form, "page": row.page, "row": row.label, "country": row.country,
                          "column": "month" if val_key == "m_val" else "year_to_date", "quote": quote},
@@ -417,7 +456,7 @@ def check_sums(table: Table) -> list[dict[str, Any]]:
     """Groups that do not add up to their total (sub-items excluded), per block and column."""
     blocks: dict[str | None, list[Row]] = {}
     for r in table.rows:
-        blocks.setdefault(r.country if table.form == "020.T" else None, []).append(r)
+        blocks.setdefault(r.country if table.form in COUNTRY_FORMS else None, []).append(r)
     out = []
     for name, rows in blocks.items():
         total = next((r for r in rows if r.kind in ("total", "country")), None)

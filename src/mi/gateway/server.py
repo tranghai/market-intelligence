@@ -103,8 +103,9 @@ def build_server(conn_factory: Any = None, search_parts: Any = None) -> FastMCP:
                      frequency: str | None = None, dataset: str | None = None, dimensions: Any = None,
                      geo: str | None = None, limit: int = 100, reporter: str = "VNM") -> dict[str, Any]:
         """Numbers with release date, preliminary flag and evidence_id.
-        metric "trade": Viet Nam's trade flows. For what a market reports importing from Viet Nam
-        (partner mirror, CIF), set reporter to that market's ISO3, partner VNM, flow M.
+        metric "trade": Viet Nam's trade flows: flow X exports (FOB), flow M imports (CIF). For the partner's
+        own record of the same trade, set reporter to its ISO3 and partner VNM: flow M is what it imported
+        from Viet Nam (CIF), flow X what it exported to Viet Nam (FOB).
         partner: ISO3 codes or WLD; commodity: Customs group codes (COFFEE, SEAFOOD, TEXTILES ...),
         HS codes, or TOTAL; flow X or M; frequency Y, M or H; period_from/period_to as YYYY-MM-DD. dimensions: omit for plain values, {"ytd_months": n} for
         year to date, {"ownership": "fdi"} for the FDI share, "any" for all. Any other metric is an

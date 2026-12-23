@@ -243,9 +243,9 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
-## Update a database you already built (migrations 0006 to 0016)
+## Update a database you already built (migrations 0006 to 0018)
 
-A database built before 0006 to 0016 needs these files, from the `db` folder. All are safe
+A database built before 0006 to 0018 needs these files, from the `db` folder. All are safe
 to run again and leave your loaded data as it is:
 
 ```powershell
@@ -262,6 +262,8 @@ psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0014_evidence_for_numbers.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0015_publisher_names.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0016_market_names.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0017_customs_imports.sql
+psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0018_imports_like_exports.sql
 psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
 ```
 
@@ -371,8 +373,11 @@ python -m mi.ingest.run --dataset VN_CUSTOMS_TRADE_MONTHLY --dataset VN_CUSTOMS_
 | Table | Dataset | What is loaded |
 | --- | --- | --- |
 | 013.K | `VN_CUSTOMS_TRADE_HALFMONTH` | exports per half month and year to date, by commodity group, preliminary |
+| 014.K | `VN_CUSTOMS_TRADE_HALFMONTH` | imports per half month and year to date, by commodity group, preliminary |
 | 015.T | `VN_CUSTOMS_TRADE_MONTHLY` | exports per month and year to date, by commodity group, preliminary |
 | 020.T | `VN_CUSTOMS_TRADE_MONTHLY` | exports per month and year to date, by country and commodity group |
+| 016.T | `VN_CUSTOMS_TRADE_MONTHLY` | imports per month and year to date, by commodity group, preliminary |
+| 021.T | `VN_CUSTOMS_TRADE_MONTHLY` | imports per month and year to date, by country and commodity group |
 
 Each dataset reads only its own tables, so the same files can go to both. A December
 table's year to date is stored as the year (frequency `Y`). The official table ("Chính
@@ -405,6 +410,12 @@ rows), and `obs.v_comtrade_by_customs_group` sums Comtrade rows per group with
 58063190) cannot be asked for, so the Comtrade sum leaves them out (`leaves_out_national_lines`).
 Run both Comtrade datasets again after applying it.
 
+0018 makes both datasets ask for exports and imports with one code list: the total, every HS
+chapter, the codes above and the main import headings (wheat, crude oil, chips, cars and so on),
+for 25 partners and World as Viet Nam reports it, and 17 partners as they report it. A partner's
+flow `M` is Viet Nam's export and its flow `X` is Viet Nam's import. In October 2026 Comtrade had
+Viet Nam's own report only to 2023, so for 2024 onward the partners' side is the one with figures.
+
 Apply 0013 to an existing database from the `db` folder:
 `psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql`.
 
@@ -428,8 +439,10 @@ Each finds `psql`, reads `.env` and can be run again. Run with
 
 | Script | What it does |
 | --- | --- |
-| `refresh_data.ps1` | runs the three below, loads new Customs tables from `data\customs\new`, checks 2024 to 2026 coverage, refreshes Comtrade, runs the golden sets; log in `logs\` |
+| `refresh_data.ps1` | runs `load_world_bank`, `setup_gateway`, `load_fta_documents` and `load_comtrade`, loads new Customs tables from `data\customs\new`, checks 2024 to 2026 coverage, runs the golden sets; log in `logs\` |
 | `load_world_bank.ps1` | the 7 World Bank indicators |
+| `load_comtrade.ps1` | UN Comtrade, Viet Nam's and the partners' reports, exports and imports; prints totals and how much of them the HS chapters add up to |
+| `load_customs.ps1` | Customs exports and imports from January 2024: downloads 015.T, 020.T, 016.T and 021.T (slowly, at most 200 requests a day; run again to continue, or each month for the new tables), loads them, prints `db/checks/customs_coverage.sql`. `-Flow M` or `-Flow X` for one side |
 | `setup_gateway.ps1` | the `mi_app_login` login and a test of the gateway tools |
 | `load_fta_documents.ps1` | loads and embeds the texts in `data\docs\fta`, then the FTA golden set |
 

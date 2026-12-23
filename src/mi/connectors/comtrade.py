@@ -4,11 +4,12 @@ With COMTRADE_API_KEY set it calls data/v1/get (the free Basic plan); without a 
 falls back to the public preview, which returns at most 500 rows per call.
 
 Config (catalog.connector_configs.config), either side as reporter:
-  Viet Nam reports:  {"reporterCode": "704", "flowCode": "X", "freq": "A", "cmdCode": [...]}
-  Partners report:   {"partnerCode": "704", "flowCode": "M", "freq": "A", "cmdCode": [...],
+  Viet Nam reports:  {"reporterCode": "704", "flowCode": ["X", "M"], "freq": "A", "cmdCode": [...]}
+  Partners report:   {"partnerCode": "704", "flowCode": ["M", "X"], "freq": "A", "cmdCode": [...],
                       "reporters": ["842", "156", ...]}
+The flow is the reporter's: a partner's M is Viet Nam's export, a partner's X is Viet Nam's import.
 Optional: "start_year" (default 2022), "max_records" (preview cap, default 500).
-One call, and one raw record, per year. Only totals are kept: customsCode C00, motCode 0,
+One call, and one raw record, per flow and year. Only totals are kept: customsCode C00, motCode 0,
 partner2Code 0. The key is read from the env variable named in connector_configs.secret_ref
 ("env:COMTRADE_API_KEY"), never from the config.
 
@@ -35,9 +36,9 @@ WORLD = "W00"  # Comtrade's ISO-like code for partner 0 (World)
 
 # Numeric Comtrade (M49-based) code -> ISO alpha-3, for the markets in ref.geographies.
 M49_TO_ISO3 = {
-    0: WORLD, 12: "DZA", 36: "AUS", 56: "BEL", 124: "CAN", 156: "CHN", 276: "DEU", 344: "HKG",
-    380: "ITA", 392: "JPN", 410: "KOR", 490: "TWN", 528: "NLD", 608: "PHL", 643: "RUS", 699: "IND",
-    704: "VNM", 724: "ESP", 764: "THA", 826: "GBR", 840: "USA", 842: "USA",
+    0: WORLD, 12: "DZA", 32: "ARG", 36: "AUS", 56: "BEL", 76: "BRA", 124: "CAN", 156: "CHN", 276: "DEU", 344: "HKG",
+    360: "IDN", 380: "ITA", 392: "JPN", 410: "KOR", 414: "KWT", 458: "MYS", 490: "TWN", 528: "NLD", 608: "PHL", 643: "RUS", 699: "IND",
+    702: "SGP", 704: "VNM", 724: "ESP", 764: "THA", 826: "GBR", 840: "USA", 842: "USA",
 }
 ISO_ALIASES = {"S19": "TWN"}  # Comtrade's "Other Asia, nes" is Taiwan's trade
 
@@ -69,8 +70,13 @@ class PreviewConnector:
         start = int(ctx.config.get("start_year", 2022))
         return list(range(start, date.today().year))
 
+    @staticmethod
+    def _flows(cfg: dict[str, Any]) -> list[str]:
+        flows = cfg["flowCode"]
+        return [flows] if isinstance(flows, str) else list(flows)
+
     def discover(self, ctx: FetchContext) -> list[dict[str, Any]]:
-        return [{"period": y} for y in self._years(ctx)]
+        return [{"flow": f, "period": y} for f in self._flows(ctx.config) for y in self._years(ctx)]
 
     def fetch(self, ctx: FetchContext, http: Any) -> Iterator[RawRecord]:
         cfg = ctx.config
@@ -78,7 +84,6 @@ class PreviewConnector:
         key = api_key(cfg.get("secret_ref"))
         base = (DATA_URL if key else PREVIEW_URL).format(freq=freq)
         params: dict[str, str] = {
-            "flowCode": cfg["flowCode"],
             "cmdCode": ",".join(cfg.get("cmdCode", [])),
             "customsCode": "C00", "motCode": "0", "partner2Code": "0", "includeDesc": "true",
         }
@@ -91,17 +96,18 @@ class PreviewConnector:
         if key:
             params["maxRecords"] = "250000"
         headers = {"Ocp-Apim-Subscription-Key": key} if key else {}
-        for year in self._years(ctx):
-            q = dict(params, period=str(year))
-            url = f"{base}?{urllib.parse.urlencode(q)}"
+        for item in self.discover(ctx):
+            flow, year = item["flow"], item["period"]
+            q = dict(params, flowCode=flow, period=str(year))
+            url = f"{base}?{urllib.parse.urlencode(q, safe=',')}"     # plain commas keep the long code list short
             resp = http.get(url, headers)
             # The key must not end up in the stored URL; it travels only in the header.
             yield RawRecord(
                 source_url=url, fetched_at=datetime.now(timezone.utc),
                 content_type="application/json", payload=resp.body,
-                file_name=f"{cfg['flowCode']}_{freq}_{year}.json", http_status=resp.status,
+                file_name=f"{flow}_{freq}_{year}.json", http_status=resp.status,
                 release=Release(datetime.now(timezone.utc).date(), str(year)),
-                meta={"period": year, "preview": key is None,
+                meta={"period": year, "flow": flow, "preview": key is None,
                       "max_records": int(cfg.get("max_records", 500))},
             )
 
@@ -150,5 +156,5 @@ class PreviewConnector:
         return out
 
     def get_next_cursor(self, ctx: FetchContext, fetched: list[RawRecord]) -> dict[str, Any]:
-        periods = [r.meta["period"] for r in fetched]
+        periods = sorted({r.meta["period"] for r in fetched})
         return {"last_periods": periods} if periods else dict(ctx.cursor or {})

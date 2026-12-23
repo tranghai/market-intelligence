@@ -1,0 +1,54 @@
+# Golden set nhập khẩu tuần 1, bản 0.1. Đề xuất của Claude ngày 23/12/2026; chủ dự án duyệt từng câu.
+# Cùng cách viết với export_w1.yaml. Đáp án lấy từ các biểu 016.T Hải quan đã công bố (tháng 2/2025 và tháng 12/2024),
+# đọc trên bản công bố, không lấy từ trí nhớ và không lấy từ database, nên câu nào DIFF là phải xem lại phần nạp.
+#   python -m mi.eval.golden_check --file evals/golden/import_w1.yaml
+# Chạy sau load_customs.ps1; biểu chưa tải thì câu đó báo MISSING.
+version: 0.1
+status: draft            # đổi thành approved khi chủ dự án duyệt
+questions:
+  - id: IMP-01
+    question: "Kim ngạch nhập khẩu cả nước tháng 2 năm 2025 và 2 tháng đầu năm 2025 là bao nhiêu?"
+    expected_answer_type: number
+    answer: "Tháng 2/2025: 32,66 tỷ USD. Hai tháng: 62,80 tỷ USD. Số sơ bộ, Hải quan 016.T tháng 2/2025, giá CIF."
+    must_say: [số sơ bộ, dẫn nguồn Hải quan]
+    must_not: [lấy số xuất khẩu]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, flow: M, partner: WLD, commodity: TOTAL, start: 2025-02-01, end: 2025-02-28, frequency: M, usd: 32659284980}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, flow: M, partner: WLD, commodity: TOTAL, start: 2025-01-01, end: 2025-02-28, frequency: M, dimensions: {ytd_months: 2}, usd: 62798856330}
+
+  - id: IMP-02
+    question: "Khu vực FDI chiếm bao nhiêu phần trăm nhập khẩu 2 tháng đầu năm 2025?"
+    expected_answer_type: number
+    answer: "63,7%: doanh nghiệp FDI nhập khẩu 40,00 tỷ USD trong tổng 62,80 tỷ USD. Số sơ bộ, Hải quan 016.T tháng 2/2025."
+    must_say: [số sơ bộ, tử số và mẫu số cùng kỳ]
+    must_not: [dùng tỷ trọng FDI của xuất khẩu]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, flow: M, partner: WLD, commodity: TOTAL, start: 2025-01-01, end: 2025-02-28, frequency: M, dimensions: {ytd_months: 2, ownership: fdi}, usd: 40004524548}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, flow: M, partner: WLD, commodity: TOTAL, start: 2025-01-01, end: 2025-02-28, frequency: M, dimensions: {ytd_months: 2}, usd: 62798856330}
+
+  - id: IMP-03
+    question: "Việt Nam nhập khẩu bao nhiêu ô tô nguyên chiếc trong 2 tháng đầu năm 2025?"
+    expected_answer_type: number
+    answer: "24.832 chiếc, trị giá 537,9 triệu USD. Số sơ bộ, Hải quan 016.T tháng 2/2025."
+    must_say: [đơn vị là chiếc, số sơ bộ]
+    must_not: [ghi đơn vị là tấn, cộng thêm linh kiện và phụ tùng ô tô]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, flow: M, partner: WLD, commodity: CARS, start: 2025-01-01, end: 2025-02-28, frequency: M, dimensions: {ytd_months: 2}, usd: 537935855}
+
+  - id: IMP-04
+    question: "Nhập khẩu xăng dầu, vải và sữa cả năm 2024 là bao nhiêu?"
+    expected_answer_type: table
+    answer: "Xăng dầu các loại 7.984,1 triệu USD (10,42 triệu tấn); vải các loại 14.905,3 triệu USD; sữa và sản phẩm sữa 1.128,5 triệu USD. Số sơ bộ, Hải quan 016.T tháng 12/2024."
+    must_say: [số sơ bộ, nguồn Hải quan]
+    must_not: [cộng dầu thô vào xăng dầu]
+    checks:
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, flow: M, partner: WLD, commodity: PETROLEUM_PRODUCTS, start: 2024-01-01, end: 2024-12-31, frequency: Y, usd: 7984143198, kg: 10419554000}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, flow: M, partner: WLD, commodity: FABRICS, start: 2024-01-01, end: 2024-12-31, frequency: Y, usd: 14905285657}
+      - {dataset: VN_CUSTOMS_TRADE_MONTHLY, flow: M, partner: WLD, commodity: DAIRY, start: 2024-01-01, end: 2024-12-31, frequency: Y, usd: 1128503279}
+
+  - id: IMP-05
+    question: "Nhóm Hàng hóa khác trong nhập khẩu 2026 giảm so với 2025, có phải nhu cầu giảm không?"
+    expected_answer_type: partial
+    answer: "Không kết luận được. Từ tháng 3/2026 Hải quan thêm nhóm hàng mới (54 lên 57 nhóm nhập khẩu), nên nhóm Hàng hóa khác của hai năm không cùng phạm vi. Chỉ so tổng kim ngạch hoặc các nhóm giữ nguyên phạm vi."
+    must_say: [cách chia nhóm đã đổi từ tháng 3/2026]
+    must_not: [kết luận nhu cầu giảm]

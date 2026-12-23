@@ -1,8 +1,8 @@
-﻿# Làm mới dữ liệu xuất khẩu và kiểm lại: World Bank, gateway, bảng Hải quan mới, văn bản FTA, độ phủ 2024-2026,
+﻿# Làm mới dữ liệu xuất khẩu, nhập khẩu và kiểm lại: World Bank, gateway, bảng Hải quan mới, văn bản FTA, độ phủ 2024-2026,
 # UN Comtrade, golden set. Mở Docker (Qdrant, MinIO) trước:
 #   powershell -ExecutionPolicy Bypass -File .\scripts\windows\refresh_data.ps1          # embed bằng CPU
 #   powershell -ExecutionPolicy Bypass -File .\scripts\windows\refresh_data.ps1 -Gpu     # embed bằng card NVIDIA
-# Bảng Hải quan mới (020.T, 015.T...) để trong data\customs\new\; nếu có data\customs\new\sources.txt,
+# Bảng Hải quan mới tải tay (015.T, 020.T xuất khẩu; 016.T, 021.T nhập khẩu...) để trong data\customs\new\; nếu có data\customs\new\sources.txt,
 # mỗi dòng dạng  tên file|link gốc  thì link đó được ghi làm nguồn. Bước nào lỗi thì vẫn chạy tiếp bước sau.
 # Comtrade chỉ tải lại khi chưa có lần chạy thành công trong 20 giờ qua; thêm -RefreshComtrade để tải lại.
 # Toàn bộ output được ghi vào logs\refresh_data_<ngày giờ>.txt.
@@ -125,7 +125,7 @@ if (-not $docs) {
     Note "4. Văn bản FTA" $state "$chunks; $noText file không có chữ (bản scan)"
 }
 
-Say "`n== 5. Độ phủ dữ liệu xuất khẩu 2024-2026 ==" "Cyan"
+Say "`n== 5. Độ phủ dữ liệu xuất khẩu và nhập khẩu 2024-2026 ==" "Cyan"
 $m13 = Join-Path $Repo "db\migrations\0013_customs_group_hs.sql"
 if ((Test-Path $m13) -and (Q "SELECT to_regclass('ref.customs_group_hs') IS NULL") -eq "t") {
     Say "Chạy migration 0013 (nhóm hàng Hải quan với mã HS)"
@@ -134,15 +134,17 @@ if ((Test-Path $m13) -and (Q "SELECT to_regclass('ref.customs_group_hs') IS NULL
     finally { Pop-Location }
     if ($c13 -ne 0) { Say "Migration 0013 lỗi, xem phía trên." "Red" }
 }
-$code = Exec "psql" @("-X", "-d", $db, "-f", (Join-Path $Repo "db\checks\export_coverage.sql"))
+$code = Exec "psql" @("-X", "-d", $db, "-f", (Join-Path $Repo "db\checks\trade_coverage.sql"))
 $gaps = @()
-$cus = "FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id) JOIN ref.geographies g ON g.geo_id = t.partner_geo_id WHERE d.dataset_code = 'VN_CUSTOMS_TRADE_MONTHLY' AND t.is_latest AND t.flow_code = 'X'"
-if ((Q "SELECT count(*) $cus AND t.frequency = 'Y' AND t.period_start = '2024-01-01' AND g.code <> 'WLD' AND NOT t.is_preliminary") -eq "0") { $gaps += "020.T 12/2024 chính thức" }
-foreach ($y in @(2024, 2025)) {
-    if ((Q "SELECT count(*) $cus AND t.frequency = 'Y' AND t.period_start = '$y-01-01' AND t.dimensions ? 'ownership'") -eq "0") { $gaps += "015.T 12/$y (cả năm, khu vực FDI)" }
+foreach ($side in @(@("X", "xuất", "015.T", "020.T"), @("M", "nhập", "016.T", "021.T"))) {
+    $cus = "FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id) JOIN ref.geographies g ON g.geo_id = t.partner_geo_id WHERE d.dataset_code = 'VN_CUSTOMS_TRADE_MONTHLY' AND t.is_latest AND t.flow_code = '$($side[0])'"
+    foreach ($y in @(2024, 2025)) {
+        if ((Q "SELECT count(*) $cus AND t.frequency = 'Y' AND t.period_start = '$y-01-01' AND g.code <> 'WLD' AND NOT t.is_preliminary") -eq "0") { $gaps += "$($side[1]): $($side[3]) 12/$y chính thức" }
+        if ((Q "SELECT count(*) $cus AND t.frequency = 'Y' AND t.period_start = '$y-01-01' AND t.dimensions ? 'ownership'") -eq "0") { $gaps += "$($side[1]): $($side[2]) 12/$y (cả năm, khu vực FDI)" }
+    }
+    if ((Q "SELECT count(*) $cus AND t.frequency = 'M' AND t.period_start >= '2026-05-01' AND g.code = 'WLD'") -eq "0") { $gaps += "$($side[1]): $($side[2]) mới nhất của 2026 (sau tháng 4)" }
 }
-if ((Q "SELECT count(*) $cus AND t.frequency = 'M' AND t.period_start >= '2026-05-01' AND g.code = 'WLD'") -eq "0") { $gaps += "015.T mới nhất của 2026 (sau tháng 4)" }
-Note "5. Độ phủ 2024-2026" $(if ($code -ne 0) { "LỖI" } elseif ($gaps) { "CÒN THIẾU" } else { "OK" }) $(if ($gaps) { "thiếu " + ($gaps -join "; ") } else { "đủ các bảng Hải quan chính" })
+Note "5. Độ phủ 2024-2026" $(if ($code -ne 0) { "LỖI" } elseif ($gaps) { "CÒN THIẾU" } else { "OK" }) $(if ($gaps) { "thiếu " + ($gaps -join "; ") + ". Chạy load_customs.ps1 để tải" } else { "đủ các bảng Hải quan chính" })
 
 Say "`n== 6. UN Comtrade theo mã HS mới của nhóm hàng Hải quan ==" "Cyan"
 if ((Q "SELECT to_regclass('obs.v_comtrade_by_customs_group') IS NOT NULL") -ne "t") {
@@ -152,16 +154,15 @@ if ((Q "SELECT to_regclass('obs.v_comtrade_by_customs_group') IS NOT NULL") -ne 
 } elseif (-not (EnvValue "COMTRADE_API_KEY")) {
     Note "6. Comtrade mã HS mới" "BỎ QUA" "chưa có COMTRADE_API_KEY trong .env (bản xem trước chỉ trả 500 dòng)"
 } else {
-    $code = Exec "python" @("-m", "mi.ingest.run", "--dataset", "UNCOMTRADE_PARTNER_MIRROR", "--dataset", "UNCOMTRADE_VN_REPORTED")
-    Exec "psql" @("-X", "-d", $db, "-c", "SELECT reporter AS nuoc_bao_cao, extract(year FROM period_start)::int AS nam, group_code AS nhom, round(trade_value_usd / 1e6, 1) AS trieu_usd, codes_found || '/' || codes_expected AS so_ma FROM obs.v_comtrade_by_customs_group WHERE dataset_code = 'UNCOMTRADE_PARTNER_MIRROR' AND partner = 'VNM' AND period_start >= '2024-01-01' ORDER BY group_code, reporter, nam;") | Out-Null
+    $code = Child "load_comtrade.ps1" @()
     Note "6. Comtrade mã HS mới" $(if ($code -eq 0) { "OK" } else { "LỖI" }) ("đối ứng: " + (LastRun "UNCOMTRADE_PARTNER_MIRROR") + "; VN báo cáo: " + (LastRun "UNCOMTRADE_VN_REPORTED"))
 }
 
-Say "`n== 7. Golden set: số xuất khẩu và văn bản FTA ==" "Cyan"
+Say "`n== 7. Golden set: số xuất khẩu, nhập khẩu và văn bản FTA ==" "Cyan"
 if (-not (EnvValue "MI_GATEWAY_DSN")) {
     Note "7. Golden set" "BỎ QUA" "chưa có MI_GATEWAY_DSN (bước 2 lỗi)"
 } else {
-    $argv = @("-m", "mi.eval.golden_check")
+    $argv = @("-m", "mi.eval.golden_check", "--file", "evals/golden/export_w1.yaml", "--file", "evals/golden/import_w1.yaml", "--file", "evals/golden/fta_w1.yaml")
     if ($ftaOk) { $argv += "--retrieval" }
     else { Say "Văn bản FTA chưa nạp được ở bước 4, nên chưa kiểm phần tìm văn bản (các câu FTA hiện SKIPPED)." "Yellow" }
     $out = New-Object System.Collections.Generic.List[string]

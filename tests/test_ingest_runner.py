@@ -9,6 +9,7 @@ import tempfile
 import unittest
 import urllib.error
 import urllib.parse
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -328,7 +329,80 @@ def t013(rows=T013_2026):
                          rows, "18/03/2026")]
 
 
+def t016():
+    """The published import table of February 2025, all 54 groups, printed in the 8-column layout of 016.T."""
+    path = Path(__file__).parent / "fixtures" / "customs_016T_2025-02.txt"
+    ends = {"m_qty": 480, "m_val": 552, "mom_qty": 585, "mom_val": 620, "ytd_qty": 675, "ytd_val": 750,
+            "yoy_qty": 785, "yoy_val": 820}
+    words = [_w("Biểu", 453, 20), _w("số", 479, 20), _w("016.T/BCB-TC", 493, 20), *_label("Sơ bộ", 34, 507),
+             *_label("Tháng 2 năm 2025", 50, 200), _w("ĐVT", 410, 64)]
+    for i, x in enumerate(ends.values()):
+        words += [_right("Lượng", x, 78)] if i % 2 == 0 else [_right("Trị", x - 17, 78), _right("giá", x, 78)]
+    top = 78
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            continue
+        no, label, unit, *nums = line.split("|")
+        top += 13
+        words += _label(f"{no} {label}".strip(), top) + [_w(unit, 410, top)]
+        words += [_right(v, ends[k], top) for k, v in zip(("m_qty", "m_val", "ytd_qty", "ytd_val"), nums) if v]
+        words.append(_right("8,6", ends["mom_val"], top))
+    return [words + _label("Ngày in: 04/03/2025", top + 30, 430)]
+
+
+T021 = [
+    ("QUATA", None, {"m_val": "100.000.000", "ytd_val": "300.000.000"}),
+    ("Khí đốt hóa lỏng", "Tấn", {"m_qty": "150.000", "m_val": "90.000.000", "ytd_qty": "450.000", "ytd_val": "270.000.000"}),
+    ("Hàng hóa khác", "USD", {"m_val": "10.000.000", "ytd_val": "30.000.000"}),
+    ("THÁI LAN", None, {"m_val": "260.000.000", "ytd_val": "520.000.000"}),
+    ("Ô tô nguyên chiếc các loại", "Chiếc", {"m_qty": "7.731", "m_val": "155.848.571", "ytd_qty": "16.084", "ytd_val": "313.267.271"}),
+    ("Hàng hóa khác", "USD", {"m_val": "104.151.429", "ytd_val": "206.732.729"}),
+]
+
+
+def t021(status="Sơ bộ", rows=T021):
+    return [customs_page("021.T", status, ["Tháng 2 năm 2025"], rows, "10/03/2025")]
+
+
 class CustomsParseTest(unittest.TestCase):
+    def test_import_month_table(self):
+        from mi.connectors.customs import check_sums, parse_tables, to_points
+        t = parse_tables(t016())
+        self.assertEqual((t.form, t.year, t.month, len([r for r in t.rows if r.kind == "group"])), ("016.T", 2025, 2, 54))
+        points, skipped = to_points(t)
+        self.assertEqual((skipped, check_sums(t)), ([], []))        # every group known, and they add up exactly
+        self.assertEqual((len(points), {p.flow_code for p in points}), (112, {"M"}))
+        by = {(p.commodity[1], p.period_start.month, p.dimensions.get("ytd_months"), p.dimensions.get("ownership")): p
+              for p in points}
+        cars = by[("CARS", 2, None, None)]
+        self.assertEqual((cars.quantity, cars.quantity_unit, cars.net_weight_kg, cars.value_usd),
+                         (17671, "COUNT", None, 377623242))
+        maize = by[("MAIZE", 1, 2, None)]
+        self.assertEqual((maize.net_weight_kg, maize.quantity, maize.value_usd), (1479367000, None, 373733777))
+        self.assertEqual(by[("TOTAL", 2, None, "fdi")].value_usd, 20785119432)
+
+    def test_import_country_table(self):
+        from mi.connectors.customs import check_sums, parse_tables, to_points
+        t = parse_tables(t021())
+        points, skipped = to_points(t)
+        self.assertEqual((skipped, check_sums(t), len(points)), ([], [], 12))
+        self.assertEqual({(p.partner[1], p.flow_code) for p in points}, {("QAT", "M"), ("THA", "M")})
+
+    def test_half_month_imports(self):
+        """014.K has the layout of 013.K."""
+        from mi.connectors.customs import parse_tables, to_points
+        page = customs_page("014.K", "Sơ bộ", ["Kỳ 1 tháng 3 năm 2026", "Từ ngày 01/03/2026 đến hết ngày 15/03/2026"],
+                            [("TỔNG TRỊ GIÁ", "USD", {"m_val": "100", "ytd_val": "900"}),
+                             ("1 Ngô", "Tấn", {"m_qty": "7", "m_val": "100", "ytd_qty": "60", "ytd_val": "900"})], "18/03/2026")
+        points, skipped = to_points(parse_tables([page]))
+        self.assertEqual((skipped, {(p.flow_code, p.frequency) for p in points}, len(points)), ([], {("M", "H")}, 4))
+
+    def test_new_import_subitem_is_reported_only(self):
+        from mi.connectors.customs import parse_tables, to_points
+        rows = T021 + [("- Ô tô chở hàng lạ", "Chiếc", {"m_val": "1"}), ("Nhóm lạ", "USD", {"m_val": "1"})]
+        _, skipped = to_points(parse_tables(t021(rows=rows)))
+        self.assertEqual([s["reason"] for s in skipped], ["unknown_subitem", "unknown_group"])
+
     def test_country_table(self):
         from mi.connectors.customs import check_sums, parse_tables, to_points
         t = parse_tables(t020())
@@ -369,10 +443,11 @@ class CustomsParseTest(unittest.TestCase):
         self.assertEqual([s["reason"] for s in skipped], ["unknown_group"])
 
     def test_names_match_migration(self):
-        """Every code and country the connector can write is created by migration 0009."""
+        """Every code and country the connector can write is created by migration 0009 or 0017."""
         from mi.connectors.customs import COUNTRIES, GROUPS
-        sql = (Path(__file__).resolve().parents[1] / "db" / "migrations" / "0009_customs_pdf_tables.sql").read_text(
-            encoding="utf-8")
+        folder = Path(__file__).resolve().parents[1] / "db" / "migrations"
+        sql = "".join((folder / f).read_text(encoding="utf-8")
+                      for f in ("0009_customs_pdf_tables.sql", "0017_customs_imports.sql"))
         for code in set(GROUPS.values()) | set(COUNTRIES.values()):
             self.assertIn(f"('{code}',", sql, code)
 
@@ -558,7 +633,12 @@ class RunnerTest(unittest.TestCase):
                         WHERE d.dataset_code = 'UNCOMTRADE_PARTNER_MIRROR'""")
         from datetime import date
         years = date.today().year - 2022
-        self.assertEqual(s.rows_new + s.rows_revised + s.rows_unchanged, 2 * len(cfg["cmdCode"]) * years)
+        # Both flows, the same codes: what the partners bought from Viet Nam (M) and sold to it (X).
+        self.assertEqual(cfg["flowCode"], ["M", "X"])
+        self.assertEqual(s.rows_new + s.rows_revised + s.rows_unchanged, 2 * 2 * len(cfg["cmdCode"]) * years)
+        self.assertEqual(self.q("""SELECT count(*) FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id)
+                                   WHERE d.dataset_code = 'UNCOMTRADE_PARTNER_MIRROR' AND t.is_latest
+                                     AND t.flow_code = 'X'"""), 2 * len(cfg["cmdCode"]) * years)
         self.assertEqual(self.without_evidence("UNCOMTRADE_PARTNER_MIRROR"), 0)
         # Preview fallback: without a key the public preview is used.
         self.assertTrue(any("/public/v1/preview/C/A/HS" in u for u, _ in self.apis.calls))
@@ -569,9 +649,11 @@ class RunnerTest(unittest.TestCase):
     def test_8_comtrade_maps_numeric_codes(self):
         """No ISO fields at all: reporters 842 and 276 are mapped from their numeric codes."""
         self.apis.comtrade_iso_off = True
+        os.environ["COMTRADE_API_KEY"] = "test-key-not-real"      # the preview would stop at 500 rows
         try:
             s = self.go("UNCOMTRADE_PARTNER_MIRROR")
         finally:
+            del os.environ["COMTRADE_API_KEY"]
             self.apis.comtrade_iso_off = False
         self.assertEqual(s.state, "QUARANTINED", s)  # 999 still has no code: partner_code_known fails
         reasons = [r for (r,) in self.admin.execute(
@@ -581,7 +663,7 @@ class RunnerTest(unittest.TestCase):
         cfg = self.q("""SELECT config FROM catalog.connector_configs c JOIN catalog.source_datasets d USING (dataset_id)
                         WHERE d.dataset_code = 'UNCOMTRADE_PARTNER_MIRROR'""")
         # Only reporter 999's rows are skipped; USA and Germany were mapped.
-        self.assertEqual(len(reasons), len(cfg["cmdCode"]) * (date.today().year - 2022))
+        self.assertEqual(s.rows_skipped, 2 * len(cfg["cmdCode"]) * (date.today().year - 2022))   # both flows
         self.assertEqual(set(reasons), {"missing_iso"})
 
     def test_9_nothing_loaded_is_quarantined(self):
@@ -600,8 +682,9 @@ class RunnerTest(unittest.TestCase):
                          "NOTHING_LOADED")
         cfg = self.q("""SELECT config FROM catalog.connector_configs c JOIN catalog.source_datasets d USING (dataset_id)
                         WHERE d.dataset_code = 'UNCOMTRADE_VN_REPORTED'""")
-        self.assertEqual(len(cfg["partnerCode"].split(",")), 20)
-        self.assertTrue(any("partnerCode=0%2C842" in u for u, _ in self.apis.calls))
+        self.assertEqual(len(cfg["partnerCode"].split(",")), 26)
+        self.assertEqual(cfg["flowCode"], ["X", "M"])
+        self.assertTrue(any("partnerCode=0,842" in u for u, _ in self.apis.calls))
 
     def test_9z_nso_monthly_report(self):
         self.approve("VN_NSO_SOCIOECON_MONTHLY")
@@ -689,6 +772,126 @@ class RunnerTest(unittest.TestCase):
         s = self.customs("VN_CUSTOMS_TRADE_HALFMONTH", [t013(too_big)])
         self.assertEqual(s.state, "SUCCEEDED", s)
         self.assertEqual({c["check_code"]: c["outcome"] for c in s.checks}["groups_le_total"], "warn")
+
+    def test_9zzz_customs_imports(self):
+        self.approve("VN_CUSTOMS_TRADE_MONTHLY")
+        ds = "VN_CUSTOMS_TRADE_MONTHLY"
+        s = self.customs(ds, [t016(), t021()])
+        self.assertEqual((s.state, s.records_fetched, s.rows_new, s.rows_skipped), ("SUCCEEDED", 2, 124, 0), s)
+        self.assertTrue(all(c["outcome"] == "pass" for c in s.checks), s.checks)
+        got = """SELECT {} FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id)
+                 JOIN ref.classification_codes c USING (class_id) JOIN ref.geographies g ON g.geo_id = t.partner_geo_id
+                 WHERE d.dataset_code = 'VN_CUSTOMS_TRADE_MONTHLY' AND t.is_latest AND t.flow_code = 'M'
+                   AND c.code = 'CARS' AND g.code = 'THA' AND t.dimensions = '{{}}' AND t.period_start = '2025-02-01'"""
+        self.assertEqual(self.q(got.format("t.qty::int || t.qty_unit_code")), "7731COUNT")
+        # Exports of the same month and partner are a separate block: large exports never hide or cause a warning.
+        exports = [("THÁI LAN", None, {"m_val": "50.000.000"}), ("Hàng hóa khác", "USD", {"m_val": "50.000.000"})]
+        s = self.customs(ds, [[customs_page("020.T", "Sơ bộ", ["Tháng 2 năm 2025"], exports, "10/03/2025")]])
+        self.assertEqual({c["check_code"]: c["outcome"] for c in s.checks}["groups_le_total"], "pass", s.checks)
+        # The same tables again change nothing; the official one replaces the preliminary one.
+        s = self.customs(ds, [t016(), t021()])
+        self.assertEqual((s.rows_new, s.rows_revised, s.rows_unchanged), (0, 0, 124), s)
+        s = self.customs(ds, [t021("Chính thức")])
+        self.assertEqual((s.rows_new, s.rows_revised), (0, 12), s)
+
+
+class ComtradeRequestTest(unittest.TestCase):
+    def test_both_flows_use_the_same_request(self):
+        from mi.connectors.comtrade import PreviewConnector
+
+        class Ctx:
+            config = {"reporterCode": "704", "partnerCode": "0,842", "flowCode": ["X", "M"], "cmdCode": ["TOTAL", "27", "8542"],
+                      "start_year": 2024}
+
+        class Http:
+            urls = []
+
+            def get(self, url, headers):
+                self.urls.append(url)
+                return Response(url, 200, b'{"data": []}', {})
+        records = list(PreviewConnector().fetch(Ctx, Http()))
+        half = len(records) // 2
+        self.assertEqual([r.meta["flow"] for r in records], ["X"] * half + ["M"] * half)
+        self.assertEqual([u.replace("flowCode=X", "flowCode=M") for u in Http.urls[:half]], Http.urls[half:])
+        self.assertIn("cmdCode=TOTAL,27,8542", Http.urls[0])
+
+
+class CustomsDownloadTest(unittest.TestCase):
+    """scripts/fetch_customs_tables.py with a made-up website."""
+    TODAY = date(2026, 12, 23)
+
+    def setUp(self):
+        import importlib.util
+        path = Path(__file__).resolve().parents[1] / "scripts" / "fetch_customs_tables.py"
+        spec = importlib.util.spec_from_file_location("fetch_customs_tables", path)
+        self.m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.m)
+        self.folder = Path(tempfile.mkdtemp())
+        self.calls = []
+
+    def fetcher(self, answer, quota=None):
+        def transport(url, headers, timeout):
+            self.calls.append(url)
+            return answer(url)
+        policy = AccessPolicy(allow_domains=("files.customs.gov.vn",), respect_robots=False, min_interval_s=0,
+                              user_agent="test", daily_quota=quota, max_bytes=10**6)
+        return PoliteFetcher(policy, transport=transport, sleep=lambda s: None)
+
+    def run_it(self, http, flows="MX", today=TODAY):
+        self.log = []
+        return self.m.download(self.folder, self.m.State(self.folder), http, self.m.wanted(today, flows), today,
+                               self.log.append)
+
+    @staticmethod
+    def site(url):          # groups online on the 9th, countries on the 13th (or the next working day)
+        day = date(*(int(x) for x in url.split("/")[-4:-1]))
+        start = 9 if "-2" in url.rsplit("/", 1)[-1][6:] else 13
+        while date(day.year, day.month, start).weekday() > 4:
+            start += 1
+        if "VN-CT" in url or ("(VN-SB)" in url and day.day == start):
+            return Response(url, 200, b"%PDF-1.7", {})
+        raise FetchFailed(url, 404, "")
+
+    def test_finds_both_sides_and_resumes(self):
+        for _ in range(20):
+            before = len(self.calls)
+            r = self.run_it(self.fetcher(self.site, quota=100))
+            self.assertLessEqual(len(self.calls) - before, 100)
+            if r == "done":
+                break
+            self.assertEqual(r, "limit")
+        self.assertEqual((r, len(list(self.folder.glob("*.pdf")))), ("done", 144))     # 2 sides x (35 months x 2 + 2)
+        self.assertEqual(len(self.calls), len(set(self.calls)))                         # nothing asked for twice
+        # Once the import table is found, the export table is taken from the same address, in one request.
+        self.assertEqual(len([u for u in self.calls if "X(" in u.upper().rsplit("/", 1)[-1]]), 72)
+        n = len(self.calls)
+        self.assertEqual((self.run_it(self.fetcher(self.site)), len(self.calls)), ("done", n))
+
+    def test_other_side(self):
+        url = "https://files.customs.gov.vn/CustomsCMS/TONG_CUC/2026/1/7/2025-{}(vn-sb).pdf"
+        self.assertEqual(self.m.other_side(url.format("t12-2n")), url.format("t12-2x"))
+        self.assertEqual(self.m.other_side(url.format("T12-5X")), url.format("T12-5N"))
+
+    def test_a_table_not_online_yet_is_asked_for_again(self):
+        def nothing(url):
+            raise FetchFailed(url, 404, "")
+        early = date(2024, 2, 7)                # the only month is January 2024
+        self.assertEqual(self.run_it(self.fetcher(nothing), "M", early), "done")
+        self.assertTrue(all(self.m.day_of(u) <= early for u in self.calls))
+        self.assertTrue(any("CHƯA ĐĂNG" in line for line in self.log), self.log)
+        self.assertTrue(all(self.m.day_of(u) < early for u in self.m.State(self.folder).data["missing"]))
+
+    def test_a_refusal_or_no_network_stops_and_marks_nothing(self):
+        def refuse(url):
+            raise FetchFailed(url, 403, "")
+
+        def offline(url):
+            raise OSError("getaddrinfo failed")
+        for answer in (refuse, offline):
+            self.calls.clear()
+            self.assertEqual(self.run_it(self.fetcher(answer)), "stopped")
+            self.assertEqual(len(self.calls), 3)
+            self.assertEqual(self.m.State(self.folder).data["missing"], [])
 
 
 if __name__ == "__main__":

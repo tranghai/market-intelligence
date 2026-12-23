@@ -97,11 +97,12 @@ SELECT r.*, cur.flow_id AS cur_id, cur.trade_value_usd AS cur_value, cur.revisio
        -- ones with the same value. Preliminary figures never replace official ones.
        (cur.flow_id IS NULL
         OR ((cur.trade_value_usd IS DISTINCT FROM r.value_usd OR cur.net_weight_kg IS DISTINCT FROM r.net_weight_kg
+             OR cur.qty IS DISTINCT FROM r.qty
              OR (cur.is_preliminary AND NOT r.is_prelim))
             AND NOT (NOT cur.is_preliminary AND r.is_prelim))) AS changed
 FROM _tr r
 LEFT JOIN LATERAL (
-  SELECT t.flow_id, t.trade_value_usd, t.net_weight_kg, t.is_preliminary, t.revision_no FROM obs.trade_flows t
+  SELECT t.flow_id, t.trade_value_usd, t.net_weight_kg, t.qty, t.is_preliminary, t.revision_no FROM obs.trade_flows t
   WHERE t.dataset_id = %(ds)s AND t.reporter_geo_id = r.reporter_geo_id AND t.partner_geo_id = r.partner_geo_id
     AND t.flow_code = r.flow_code AND t.class_id = r.class_id AND t.period_start = r.period_start
     AND t.frequency = r.frequency AND t.dimensions = r.dims AND t.is_latest
@@ -118,10 +119,11 @@ FROM _tf f WHERE t.flow_id = f.cur_id AND f.changed;
 
 INSERT INTO obs.trade_flows
   (dataset_id, reporter_geo_id, partner_geo_id, flow_code, class_id, period_start, period_end, frequency,
-   trade_value_usd, net_weight_kg, release_id, revision_no, is_latest, raw_asset_id, dimensions, is_preliminary)
+   trade_value_usd, net_weight_kg, release_id, revision_no, is_latest, raw_asset_id, dimensions, is_preliminary,
+   qty, qty_unit_code)
 SELECT %(ds)s, f.reporter_geo_id, f.partner_geo_id, f.flow_code, f.class_id, f.period_start, f.period_end,
        f.frequency, f.value_usd, f.net_weight_kg, rel.release_id, COALESCE(f.cur_rev + 1, 0), true, f.raw_asset_id,
-       f.dims, f.is_prelim
+       f.dims, f.is_prelim, f.qty, f.qty_unit
 FROM _tf f
 JOIN obs.dataset_releases rel
   ON rel.dataset_id = %(ds)s AND rel.release_date = f.release_date AND rel.reference_period = f.ref_period
@@ -195,14 +197,15 @@ def load_trades(conn: Any, dataset_id: UUID, run_id: UUID,
                        flow_code text, cmd_sys text, cmd_code text, period_start date, period_end date,
                        frequency text, value_usd numeric(20,2), net_weight_kg numeric(20,3), ref_period text,
                        raw_asset_id uuid, release_date date, dims jsonb, is_prelim boolean, quote text,
-                       locator jsonb) ON COMMIT DROP""")
+                       locator jsonb, qty numeric(20,3), qty_unit text) ON COMMIT DROP""")
         with cur.copy("COPY _tp FROM STDIN") as cp:
             for seq, (p, asset, rel_date) in enumerate(items):
                 cp.write_row((seq, p.reporter[0], p.reporter[1], p.partner[0], p.partner[1], p.flow_code,
                               p.commodity[0], p.commodity[1], p.period_start, p.period_end, p.frequency,
                               p.value_usd, p.net_weight_kg, p.reference_period, asset, rel_date,
                               json.dumps(p.dimensions, sort_keys=True), p.is_preliminary,
-                              p.locator.get("quote"), json.dumps(p.locator, default=str)))
+                              p.locator.get("quote"), json.dumps(p.locator, default=str),
+                              p.quantity, p.quantity_unit))
         _run_script(cur, _TRADE_SQL, {"ds": dataset_id, "run": run_id})
         cur.execute("""SELECT rep_code, par_code, cmd_code, period_start::text,
                               reporter_geo_id IS NULL, partner_geo_id IS NULL, class_id IS NULL
