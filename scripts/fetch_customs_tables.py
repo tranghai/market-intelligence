@@ -5,6 +5,7 @@ Draft by Claude, 2026-12-23.
   python scripts/fetch_customs_tables.py --flow M      # imports only (X: exports only)
   python scripts/fetch_customs_tables.py --no-load     # download only
   python scripts/fetch_customs_tables.py --reload      # load every file on disk again
+  python scripts/fetch_customs_tables.py --reload 015T_2025-01.pdf    # ... or only the files named
 
 Exports and imports go the same way. Each month has two tables a side, by commodity group for the whole
 country (015.T exports, 016.T imports) and by country and group (020.T exports, 021.T imports), plus the
@@ -96,13 +97,22 @@ def other_side(url: str) -> str:
     return re.sub(r"-([25])([nNxX])\(", lambda m: f"-{m[1]}{m[2].translate(str.maketrans('nNxX', 'xXnN'))}(", url)
 
 
-def candidates(form: str, ym: tuple[int, int], official: bool, found: dict[str, str]) -> Iterator[str]:
-    """Addresses to try, most likely first. found: file name -> address of the tables already found."""
+def twin_name(form: str, ym: tuple[int, int], official: bool) -> str:
+    """File name of the same table of the other side: 016.T for 015.T, 020.T for 021.T, and so on."""
+    pairs = {a: b for f in (GROUP_FORMS, COUNTRY_FORMS) for a, b in ((f["M"], f["X"]), (f["X"], f["M"]))}
+    return file_name(pairs[form], ym, official)
+
+
+def candidates(form: str, ym: tuple[int, int], official: bool, found: dict[str, str],
+               missing: frozenset[str] | set[str] = frozenset()) -> Iterator[str]:
+    """Addresses to try, most likely first. found: file name -> address of the tables already found.
+    missing: addresses that do not exist. All 56 export tables found by 24 December 2026 were at the address
+    of their import table, so an address that failed for one side is not tried for the other, except on the
+    day the month's other table came out."""
     code = CODES[form]
     kind = code[0]
     side = "M" if code[1] == "n" else "X"
-    forms = COUNTRY_FORMS if kind == "5" else GROUP_FORMS
-    twin = found.get(file_name(forms["X" if side == "M" else "M"], ym, official))
+    twin = found.get(twin_name(form, ym, official))
     first = other_side(twin) if twin else None
     if first:
         yield first
@@ -118,19 +128,26 @@ def candidates(form: str, ym: tuple[int, int], official: bool, found: dict[str, 
     # The table by country never comes before the one without countries. Until December 2025 the two came
     # on the same day; since January 2026 it follows three to six days later.
     mate = found.get(file_name((GROUP_FORMS if kind == "5" else COUNTRY_FORMS)[side], ym, False))
-    if mate:
-        d0 = day_of(mate).day
+    d0 = day_of(mate).day if mate else None
+    if d0:
         if kind == "5":
             near = [d for d in range(d0, d0 + 3) if date(py, pm, d).weekday() < 5]
             later = [d for d in days if d >= d0]
             days = list(dict.fromkeys(near[:1] + later + near if y < 2026 else later + near))
         else:
             days = [d for d in days if d <= d0] or days
-    names = (f"{y}-t{m}-{code}(vn-sb).pdf", f"{y}-T{m}-{code.upper()}(VN-SB).pdf")   # both spellings occur
+    # Both spellings occur, and the server tells them apart.
+    names = (f"{y}-t{m}-{code}(vn-sb).pdf", f"{y}-T{m}-{code.upper()}(VN-SB).pdf")
+    mixed = (f"{y}-T{m}-{code.upper()}(vn-sb).pdf", f"{y}-t{m}-{code}(VN-SB).pdf",
+             f"{y}-T{m}-{code}(vn-sb).pdf", f"{y}-t{m}-{code.upper()}(VN-SB).pdf")
     known = KNOWN_DAY[kind].get(ym)
     urls = [f"{BASE}/{py}/{pm}/{known}/{name}" for name in names] if known else []
     urls += [f"{BASE}/{py}/{pm}/{d}/{name}" for name in names for d in days if d != known]
-    yield from (u for u in urls if u != first)
+    urls += [f"{BASE}/{py}/{pm}/{d0}/{name}" for name in mixed if d0]
+    rest = [d for d in range(1, 26) if d not in days and d != known and date(py, pm, d).weekday() < 5]
+    rest.sort(key=lambda d: (d < min(days), abs(d - max(days))))        # late first, then early
+    urls += [f"{BASE}/{py}/{pm}/{d}/{name}" for d in rest for name in names]
+    yield from (u for u in urls if u != first and (other_side(u) not in missing or day_of(u).day == d0))
 
 
 class State:
@@ -148,12 +165,13 @@ def download(folder: Path, state: State, http: PoliteFetcher, tables: list[Table
              log: Any = print) -> str:
     """Fetch missing tables. Returns 'done', 'limit' or 'stopped'."""
     refused = 0
-    for form, ym, official in tables:
+    pending = [t for t in tables if not (folder / file_name(*t)).exists()]
+    while pending:
+        # A table whose other side is found costs one request, so these go first.
+        form, ym, official = pending.pop(next((i for i, t in enumerate(pending) if twin_name(*t) in state.data["urls"]), 0))
         name = file_name(form, ym, official)
-        if (folder / name).exists():
-            continue
         early = False
-        for url in candidates(form, ym, official, state.data["urls"]):
+        for url in candidates(form, ym, official, state.data["urls"], set(state.data["missing"])):
             if day_of(url) > today:
                 early = True
                 continue
@@ -192,14 +210,15 @@ def download(folder: Path, state: State, http: PoliteFetcher, tables: list[Table
     return "done"
 
 
-def load(folder: Path, state: State, conn: Any, store: Any, tables: list[Table], again: bool = False, log: Any = print) -> bool:
+def load(folder: Path, state: State, conn: Any, store: Any, tables: list[Table], again: list[str] | None = None, log: Any = print) -> bool:
+    """again: file names to load even if they were loaded before; an empty list means all."""
     from mi.ingest.runner import run_dataset
     # Oldest address first, so that a later table revises an earlier one and not the other way round.
     names = sorted((n for n in (file_name(*t) for t in tables) if n in state.data["urls"] and (folder / n).exists()),
                    key=lambda n: (day_of(state.data["urls"][n]), n))
     ok = True
     for name in names:
-        if name in state.data["loaded"] and not again:
+        if name in state.data["loaded"] and (again is None or (again and name not in again)):
             continue
         s = run_dataset(conn, DATASET, store, config_override={
             "files": [str(folder / name)], "source_urls": [state.data["urls"][name]]})
@@ -234,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--flow", choices=["MX", "M", "X"], default="MX", help="M imports, X exports, MX both")
     ap.add_argument("--no-load", action="store_true")
     ap.add_argument("--no-download", action="store_true")
-    ap.add_argument("--reload", action="store_true")
+    ap.add_argument("--reload", nargs="*", metavar="FILE", help="load again: the files named, or all")
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(line_buffering=True)
