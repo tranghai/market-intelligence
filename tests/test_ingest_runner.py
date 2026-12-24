@@ -852,7 +852,7 @@ class CustomsDownloadTest(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("fetch_customs_tables", path)
         self.m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.m)
-        self.listed, self.m.LISTED = self.m.LISTED, {}      # the search is tested without the known addresses
+        self.final, self.m.FINAL = self.m.FINAL, {}      # the search for preliminary tables is tested on its own
         self.folder = Path(tempfile.mkdtemp())
         self.calls = []
 
@@ -875,7 +875,7 @@ class CustomsDownloadTest(unittest.TestCase):
         start = 9 if "-2" in url.rsplit("/", 1)[-1][6:] else 13
         while date(day.year, day.month, start).weekday() > 4:
             start += 1
-        if "VN-CT" in url or ("(VN-SB)" in url and day.day == start):
+        if "(VN-SB)" in url and day.day == start:
             return Response(url, 200, b"%PDF-1.7", {})
         raise FetchFailed(url, 404, "")
 
@@ -887,12 +887,13 @@ class CustomsDownloadTest(unittest.TestCase):
             if r == "done":
                 break
             self.assertEqual(r, "limit")
-        self.assertEqual((r, len(list(self.folder.glob("*.pdf")))), ("done", 144))     # 2 sides x (35 months x 2 + 2)
+        self.assertEqual((r, len(list(self.folder.glob("*.pdf")))), ("done", 140))     # 2 sides x 35 months x 2
         self.assertEqual(len(self.calls), len(set(self.calls)))                         # nothing asked for twice
         # Once the import table is found, the export table is taken from the same address, in one request.
-        self.assertEqual(len([u for u in self.calls if "X(" in u.upper().rsplit("/", 1)[-1]]), 72)
+        self.assertEqual(len([u for u in self.calls if "X(" in u.upper().rsplit("/", 1)[-1]]), 70)
         # ... and at once, before the search for other import tables goes on.
-        self.assertEqual(self.m.other_side(self.calls[0]), self.calls[1])
+        i = next(i for i, u in enumerate(self.calls) if "X(" in u.upper().rsplit("/", 1)[-1])
+        self.assertEqual(self.m.other_side(self.calls[i - 1]), self.calls[i])
         n = len(self.calls)
         self.assertEqual((self.run_it(self.fetcher(self.site)), len(self.calls)), ("done", n))
 
@@ -921,37 +922,31 @@ class CustomsDownloadTest(unittest.TestCase):
         self.assertTrue(january and not any("X(" in u.upper() for u in january))      # exports: nothing left to try
         self.assertEqual(len(self.calls), len(set(self.calls)))
 
-    def test_listed_addresses(self):
-        """Tables with odd addresses are found in one request; a file Customs replaced is downloaded again."""
-        self.m.LISTED = self.listed
-        base = self.m.BASE + "/"
-        state, log = self.m.State(self.folder), []
-        kept = {"020T_2024-01.pdf": "2024/2/21/2024-T1-5X(VN-SB).pdf", "021T_2024-05.pdf": "2024/6/6/2024-t5-5n(vn-sb).pdf",
-                "015T_2024-06.pdf": "2024/7/9/2024-T6-2X(VN-SB).pdf"}
-        for name, url in kept.items():
-            (self.folder / name).write_bytes(b"%PDF-old")
-            state.data["urls"][name] = base + url
-            state.data["loaded"].append(name)
+    def test_official_and_revised_tables(self):
+        """One request each, at the address read on the Customs page. Without it the preliminary table stays."""
+        self.m.FINAL = self.final
+        self.assertEqual(len(self.final), 120)                       # 30 months x 4 tables
+        for (form, (y, m)), (status, url) in self.final.items():
+            self.assertRegex(url, rf"^https://files[.]customs[.]gov[.]vn/CustomsCMS/TONG_CUC/202[56]/\d+/\d+/"
+                                  rf"\d*{y}-T{m:02d}T-{self.m.CODES[form].upper()}\((VN|TV)-{'DC' if y == 2026 else 'CT'}\)")
+            self.assertEqual(status, "dieuchinh" if y == 2026 else "chinhthuc")
+            self.assertGreater((self.m.day_of(url).year, self.m.day_of(url).month), (y, m))
 
-        def site(url):
-            if url.endswith("2024-t5-5n(vn-sb).pdf"):
+        def site(url):                      # two official tables are not where they should be
+            if "2024-T07T-5" in url or ("2024-T07-" in url.upper() or "2024-T7-" in url.upper()) and "/2024/8/9/" not in url:
                 raise FetchFailed(url, 404, "")
             return Response(url, 200, b"%PDF-new", {})
-        tables = [("020.T", (2024, 1), False), ("021.T", (2024, 5), False), ("015.T", (2024, 6), False),
-                  ("020.T", (2024, 4), False), ("016.T", (2024, 8), False)]
-        for _ in range(2):                      # the second time there is nothing left to ask
-            self.assertEqual(self.m.download(self.folder, state, self.fetcher(site), tables, self.TODAY, log.append), "done")
-        self.assertEqual(sorted(self.calls), sorted(base + self.listed[n] for n in (
-            "020T_2024-01.pdf", "021T_2024-05.pdf", "020T_2024-04.pdf", "016T_2024-08.pdf")))
-        self.assertFalse([u for u in self.calls if " " in u])
-        self.assertEqual((self.folder / "020T_2024-01.pdf").read_bytes(), b"%PDF-new")
-        self.assertEqual((self.folder / "020T_2024-01_cu.pdf").read_bytes(), b"%PDF-old")
-        self.assertEqual((self.folder / "021T_2024-05.pdf").read_bytes(), b"%PDF-old")       # not there: the old one stays
-        self.assertEqual(state.data["loaded"], ["021T_2024-05.pdf", "015T_2024-06.pdf"])
-        self.assertIn("GIỮ BẢN CŨ", " ".join(log))
-        for name, path in self.listed.items():  # each address is of the table it is listed for
-            form, ym = name[:3] + "." + name[3], (int(name[5:9]), int(name[10:12]))
-            self.assertRegex(path.lower(), rf"/\d*{ym[0]}-t0?{ym[1]}-{self.m.CODES[form]}\(vn-sb\)")
+        state, log = self.m.State(self.folder), []
+        (self.folder / "021T_2024-07.pdf").write_bytes(b"%PDF-old")
+        tables = [t for t in self.m.wanted(self.TODAY) if t[1] in ((2024, 7), (2025, 1), (2026, 6))]
+        self.assertTrue(all(t[2] for t in tables) and len(tables) == 12)
+        self.assertEqual(self.m.download(self.folder, state, self.fetcher(site), tables, self.TODAY, log.append), "done")
+        got = {p.name for p in self.folder.glob("*.pdf")}
+        self.assertEqual({n for n in got if "2024-07" in n}, {"016T_2024-07_chinhthuc.pdf", "015T_2024-07_chinhthuc.pdf",
+                                                              "021T_2024-07.pdf", "020T_2024-07.pdf"})
+        self.assertEqual((len([n for n in got if "chinhthuc" in n]), len([n for n in got if "dieuchinh" in n])), (6, 4))
+        self.assertTrue(any("GIỮ BẢN SƠ BỘ  021T_2024-07.pdf" in x for x in log), log)
+        self.assertEqual([t for t in self.m.wanted(self.TODAY) if t[1] == (2026, 7) and t[2]], [])
 
     def test_country_table_near_its_twin(self):
         """Same day as the table by group until 2025 (4 April, 5 September), a few days later since 2026."""

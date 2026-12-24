@@ -8,23 +8,25 @@ Draft by Claude, 2026-12-23.
   python scripts/fetch_customs_tables.py --reload 015T_2025-01.pdf    # ... or only the files named
 
 Exports and imports go the same way. Each month has two tables a side, by commodity group for the whole
-country (015.T exports, 016.T imports) and by country and group (020.T exports, 021.T imports), plus the
-official ("Chính thức") table by country for December, which holds the final figures of the year.
+country (015.T exports, 016.T imports) and by country and group (020.T exports, 021.T imports).
+Customs first puts a preliminary table online; in September it replaces January to June with a revised one
+("Điều chỉnh"), and in April or May of the next year every month with the official one ("Chính thức").
+The best table of each month is loaded: official, else revised, else preliminary.
 
-The address of a table contains the day it was put online. The Customs list page shows it only in a
-browser, so addresses read there by hand are in LISTED; for the rest the script tries the known days first, then the usual ones (weekdays only). The two sides of a
+The address of a table contains the day it was put online. Official and revised tables: their addresses are in
+customs_addresses.tsv, read by hand on the Customs list page. Preliminary tables: the script tries the
+known days first, then the usual ones (weekdays only). The two sides of a
 month go online together, so one found gives the address of the other. It follows the dataset's access
 policy: 10 seconds between requests and a daily limit. When the limit is reached, run it again the next
 day: files already on disk and addresses already tried are skipped.
 Files, their addresses and the progress are in data/customs/tables.
-When Customs has replaced a file, the new one is loaded as a revision and the old one kept as ..._cu.pdf.
-A table that is found on none of the usual days: look up its address on the list page and add it to LISTED.
+A preliminary table that is found on none of the usual days: save it from www.customs.gov.vn and load it with
+python -m mi.ingest.run --dataset VN_CUSTOMS_TRADE_MONTHLY --file ... --source-url ...
 Exit code: 0 all tables, 1 an error, 2 daily limit reached, 3 some tables not found.
 """
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
 import os
 import re
@@ -55,41 +57,20 @@ KNOWN_DAY = {
           (2026, 7): 10, (2026, 8): 10},
 }
 USUAL_DAYS = {"2": [6, 7, 5, 8, 9, 10, 4, 11, 12, 13], "5": [10, 11, 9, 12, 8, 13, 14, 15, 7, 6, 16, 17, 18]}
-# Official year tables: these days are known for exports; the import table is expected on the same day.
-OFFICIAL = {(2024, 12): date(2025, 5, 13), (2025, 12): date(2026, 5, 18)}
-# Addresses read on the Customs list page (customs.gov.vn, pageId=5002) on 25 December 2026, for the tables whose
-# address the pattern does not give, or whose first file Customs has since replaced with another one. A table already
-# downloaded from an older address is downloaded again from here and loaded as a revision.
-LISTED = {
-    "016T_2024-01.pdf": "2024/2/21/5232024-T1-2N(VN-SB).pdf",
-    "015T_2024-01.pdf": "2024/2/21/1632024-T1-2X(VN-SB).pdf",
-    "021T_2024-01.pdf": "2024/5/10/2024-T1-5N(VN-SB)new.pdf",
-    "020T_2024-01.pdf": "2024/5/10/2024-T1-5X(VN-SB)new.pdf",
-    "021T_2024-02.pdf": "2024/5/10/2024-t2-5n(vn-sb)new.pdf",
-    "020T_2024-02.pdf": "2024/5/10/2024-t2-5x(vn-sb)%20new.pdf",
-    "021T_2024-03.pdf": "2024/5/10/2024-t3-5n(vn-sb)NEW.pdf",
-    "020T_2024-03.pdf": "2024/5/10/9962024-T3-5X(VN-SB)new.pdf",
-    "021T_2024-04.pdf": "2024/5/10/2024-T4-5N(VN-SB)%20new.pdf",
-    "020T_2024-04.pdf": "2024/5/10/2024-T4-5X(VN-SB)%20new.pdf",
-    "016T_2024-05.pdf": "2024/6/10/2024-t5-2n(vn-sb).pdf",
-    "015T_2024-05.pdf": "2024/6/10/2024-t5-2x(vn-sb).pdf",
-    "021T_2024-05.pdf": "2024/6/10/2024-t5-5n(vn-sb).pdf",      # not seen on the page; the other three moved there
-    "020T_2024-05.pdf": "2024/6/10/2024-t5-5x(vn-sb).pdf",
-    "016T_2024-08.pdf": "2024/9/11/2024-t08-2n(vn-sb).pdf",
-    "015T_2024-08.pdf": "2024/9/11/2024-t08-2x(vn-sb).pdf",
-    "021T_2024-08.pdf": "2024/9/11/2024-t08-5n(vn-sb).pdf",
-    "020T_2024-08.pdf": "2024/9/11/2024-t08-5x(vn-sb).pdf",
-    "015T_2025-01.pdf": "2026/5/18/2025-t1-2x(vn-sb).pdf",
-    "021T_2025-12.pdf": "2026/3/9/2025-t12-5n(vn-sb).pdf",
-    "015T_2026-01.pdf": "2026/2/6/2026-T1-2X(VN-SB).pdf",
-    "015T_2026-02.pdf": "2026/5/8/2026-t2-2x(vn-sb).pdf",
-    "016T_2026-03.pdf": "2026/4/9/2026-T3-2N(VN-SB)-1.pdf",
-    "015T_2026-03.pdf": "2026/5/8/2026-T3-2X(VN-SB)-1.pdf",
-}
-# Year ends hold the year totals, so they come first; February 2025 is used by the import golden set.
-FIRST_WANTED = [(2025, 12), (2024, 12), (2025, 2)]
+# August and April 2024 have no preliminary table by country on disk. Year ends hold the year totals; February
+# 2025 is used by the import golden set.
+FIRST_WANTED = [(2024, 8), (2024, 4), (2025, 12), (2024, 12), (2025, 2)]
 
-Table = tuple[str, tuple[int, int], bool]      # form, (year, month), official
+
+def read_addresses(path: Path) -> dict[tuple[str, tuple[int, int]], tuple[str, str]]:
+    """(form, (year, month)) -> (status, address) of the official and revised tables."""
+    rows = [ln.split("\t") for ln in path.read_text(encoding="utf-8").splitlines() if ln and not ln.startswith("#")]
+    return {(f, (int(m[:4]), int(m[5:7]))): (status, f"{BASE}/{p}") for f, m, status, _, p in rows[1:]}
+
+
+FINAL = read_addresses(Path(__file__).with_name("customs_addresses.tsv"))
+
+Table = tuple[str, tuple[int, int], bool]      # form, (year, month), official or revised
 
 
 def months(today: date) -> list[tuple[int, int]]:
@@ -102,28 +83,19 @@ def months(today: date) -> list[tuple[int, int]]:
 
 
 def wanted(today: date, flows: str = "MX") -> list[Table]:
-    """Imports first (exports by group are already loaded), and in each side the most used tables first."""
+    """The best table of each month and form, imports first, and in each side the most used tables first."""
     ms = months(today)
     first = [ym for ym in FIRST_WANTED if ym in ms]
     order = first + [ym for ym in reversed(ms) if ym not in first]
     out: list[Table] = []
     for flow in flows:
-        out += [(COUNTRY_FORMS[flow], ym, True) for ym in OFFICIAL]
-        out += [(form[flow], ym, False) for ym in order for form in (GROUP_FORMS, COUNTRY_FORMS)]
+        out += [(form[flow], ym, (form[flow], ym) in FINAL) for ym in order for form in (GROUP_FORMS, COUNTRY_FORMS)]
     return out
 
 
 def file_name(form: str, ym: tuple[int, int], official: bool) -> str:
-    return f"{form.replace('.', '')}_{ym[0]}-{ym[1]:02d}{'_chinhthuc' if official else ''}.pdf"
-
-
-def listed(name: str) -> str | None:
-    return f"{BASE}/{LISTED[name]}" if name in LISTED else None
-
-
-def old_name(name: str) -> str:
-    """Where the file that Customs replaced is kept."""
-    return name.replace(".pdf", "_cu.pdf")
+    suffix = "_" + FINAL[form, ym][0] if official else ""
+    return f"{form.replace('.', '')}_{ym[0]}-{ym[1]:02d}{suffix}.pdf"
 
 
 def day_of(url: str) -> date:
@@ -138,6 +110,8 @@ def other_side(url: str) -> str:
 
 def twin_name(form: str, ym: tuple[int, int], official: bool) -> str:
     """File name of the same table of the other side: 016.T for 015.T, 020.T for 021.T, and so on."""
+    if official and (form, ym) not in FINAL:
+        return ""
     pairs = {a: b for f in (GROUP_FORMS, COUNTRY_FORMS) for a, b in ((f["M"], f["X"]), (f["X"], f["M"]))}
     return file_name(pairs[form], ym, official)
 
@@ -148,6 +122,9 @@ def candidates(form: str, ym: tuple[int, int], official: bool, found: dict[str, 
     missing: addresses that do not exist. All 56 export tables found by 24 December 2026 were at the address
     of their import table, so an address that failed for one side is not tried for the other, except on the
     day the month's other table came out."""
+    if official:
+        yield FINAL[form, ym][1]
+        return
     code = CODES[form]
     kind = code[0]
     side = "M" if code[1] == "n" else "X"
@@ -156,12 +133,6 @@ def candidates(form: str, ym: tuple[int, int], official: bool, found: dict[str, 
     if first:
         yield first
     y, m = ym
-    if official:
-        d = OFFICIAL[ym]
-        url = f"{BASE}/{d.year}/{d.month}/{d.day}/{y}-T{m}T-{code.upper()}(VN-CT).pdf"
-        if url != first:
-            yield url
-        return
     py, pm = (y, m + 1) if m < 12 else (y + 1, 1)
     days = [d for d in USUAL_DAYS[kind] if date(py, pm, d).weekday() < 5]
     # The table by country never comes before the one without countries. Until December 2025 the two came
@@ -206,21 +177,13 @@ def download(folder: Path, state: State, http: PoliteFetcher, tables: list[Table
              log: Any = print) -> str:
     """Fetch missing tables. Returns 'done', 'limit' or 'stopped'."""
     refused = 0
-
-    def replaced(name: str) -> bool:
-        """Downloaded before, but from an address the Customs page no longer links to."""
-        url = listed(name)
-        return (url is not None and (folder / name).exists() and state.data["urls"].get(name) != url
-                and url not in state.data["missing"])
-
-    pending = [t for t in tables if not (folder / file_name(*t)).exists() or replaced(file_name(*t))]
+    pending = [t for t in tables if not (folder / file_name(*t)).exists()]
     while pending:
         # A table whose other side is found costs one request, so these go first.
         form, ym, official = pending.pop(next((i for i, t in enumerate(pending) if twin_name(*t) in state.data["urls"]), 0))
         name = file_name(form, ym, official)
-        early, again, exact = False, replaced(name), listed(name)
-        urls = [] if again else candidates(form, ym, official, state.data["urls"], set(state.data["missing"]))
-        for url in itertools.chain([exact] if exact else [], (u for u in urls if u != exact)):
+        early = False
+        for url in candidates(form, ym, official, state.data["urls"], set(state.data["missing"])):
             if day_of(url) > today:
                 early = True
                 continue
@@ -246,19 +209,23 @@ def download(folder: Path, state: State, http: PoliteFetcher, tables: list[Table
                 state.data["requests"][today.isoformat()] = http.used_today
             refused = 0
             if resp is not None and resp.body[:4] == b"%PDF":
-                if again:
-                    (folder / name).replace(folder / old_name(name))
-                    state.data["loaded"] = [n for n in state.data["loaded"] if n != name]
                 (folder / name).write_bytes(resp.body)
                 state.data["urls"][name] = url
                 state.save()
-                log(f"{'THAY ' if again else 'OK   '}  {name}  {len(resp.body) / 1e6:.1f} MB  {url}")
+                log(f"OK     {name}  {len(resp.body) / 1e6:.1f} MB  {url}")
                 break
             if day_of(url) < today:             # today's table may still come
                 state.data["missing"].append(url)
         else:
-            log(f"GIỮ BẢN CŨ  {name}: địa chỉ mới không có biểu" if again
-                else f"CHƯA ĐĂNG  {name}" if early else f"THIẾU  {name}: không thấy ở các ngày thường đăng")
+            if official and not early:
+                if (folder / file_name(form, ym, False)).exists():
+                    log(f"GIỮ BẢN SƠ BỘ  {file_name(form, ym, False)}: không thấy {name}")
+                else:
+                    pending.append((form, ym, False))
+                    log(f"THIẾU  {name}: tìm bản sơ bộ")
+                state.save()
+                continue
+            log(f"CHƯA ĐĂNG  {name}" if early else f"THIẾU  {name}: không thấy ở các ngày thường đăng")
         state.save()
     return "done"
 
@@ -267,7 +234,9 @@ def load(folder: Path, state: State, conn: Any, store: Any, tables: list[Table],
     """again: file names to load even if they were loaded before; an empty list means all."""
     from mi.ingest.runner import run_dataset
     # Oldest address first, so that a later table revises an earlier one and not the other way round.
-    names = sorted((n for n in (file_name(*t) for t in tables) if n in state.data["urls"] and (folder / n).exists()),
+    # Where the official or revised table is not on disk, the preliminary one counts.
+    best = (file_name(*t) if not t[2] or (folder / file_name(*t)).exists() else file_name(t[0], t[1], False) for t in tables)
+    names = sorted((n for n in best if n in state.data["urls"] and (folder / n).exists()),
                    key=lambda n: (day_of(state.data["urls"][n]), n))
     ok = True
     for name in names:
@@ -281,8 +250,6 @@ def load(folder: Path, state: State, conn: Any, store: Any, tables: list[Table],
         for c in s.checks:
             if c["outcome"] != "pass":
                 log(f"  DQ {c['outcome']} {c['check_code']}: {json.dumps(c['detail'], ensure_ascii=False, default=str)[:600]}")
-        if good and (folder / old_name(name)).exists():
-            log(f"  so với bản cũ: {compare(folder / old_name(name), folder / name)}")
         if s.rows_skipped:
             log(f"  bỏ qua: {skipped_note(folder / name)}")
         if s.error:
@@ -294,23 +261,45 @@ def load(folder: Path, state: State, conn: Any, store: Any, tables: list[Table],
     return ok
 
 
-def compare(old: Path, new: Path) -> str:
-    """What changed between the file that Customs replaced and the new one. A row that only the old file has
-    stays in the database, so it is named here."""
-    from mi.connectors import customs
+def settle(folder: Path, state: State, conn: Any, tables: list[Table], log: Any = print) -> None:
+    """Compare each official or revised table with the preliminary one it replaces. A row that only the
+    preliminary table has is no longer a Customs figure, so it stops being the latest value (it stays as history)."""
+    done = state.data.setdefault("settled", [])
+    for form, ym, final in tables:
+        if not final:
+            continue
+        name, before = file_name(form, ym, True), folder / file_name(form, ym, False)
+        if name in done or name not in state.data["loaded"] or not before.exists():
+            continue
+        old, _ = points_of(before)
+        new, skipped = points_of(folder / name)
+        changed = [k for k in old.keys() & new.keys() if old[k] != new[k]]
+        gone = sorted(old.keys() - new.keys(), key=str)
+        text = f"{len(changed)}/{len(old)} số đổi, {len(new.keys() - old.keys())} dòng mới, {len(gone)} dòng bị bỏ"
+        big = max(changed, key=lambda k: abs(new[k] - old[k]), default=None)
+        if big:
+            text += f"; đổi nhiều nhất {big[0]} {big[1]} {big[4]}: {old[big]:,.0f} -> {new[big]:,.0f}"
+        if gone and (skipped or len(gone) > len(old) // 10):
+            log(f"XEM LẠI  {name}: {text}. Chưa bỏ dòng nào: {', '.join(' '.join(map(str, k)) for k in gone[:5])}")
+            continue
+        for partner, code, start, freq, dims in gone:
+            conn.execute("""UPDATE obs.trade_flows t SET is_latest = false
+                FROM catalog.source_datasets d, ref.geographies g, ref.classification_codes c
+                WHERE d.dataset_id = t.dataset_id AND d.dataset_code = %s AND g.geo_id = t.partner_geo_id AND g.code = %s
+                  AND c.class_id = t.class_id AND c.code = %s AND t.flow_code = %s AND t.period_start = %s
+                  AND t.frequency = %s AND t.dimensions = %s::jsonb AND t.is_latest AND t.is_preliminary""",
+                         (DATASET, partner, code, "M" if form in ("016.T", "021.T") else "X", start, freq, dims))
+        conn.commit()
+        done.append(name)
+        state.save()
+        log(f"SO VỚI SƠ BỘ  {name}: {text}")
 
-    def values(path: Path) -> dict[tuple[Any, ...], Any]:
-        points, _ = customs.to_points(customs.parse_tables(customs.pdf_words(path.read_bytes())))
-        return {(p.partner[1], p.commodity[1], p.period_start, p.frequency, json.dumps(p.dimensions, sort_keys=True)):
-                p.value_usd for p in points}
-    a, b = values(old), values(new)
-    changed = [k for k in a.keys() & b.keys() if a[k] != b[k]]
-    gone = sorted(a.keys() - b.keys(), key=str)
-    text = f"{len(changed)} số đổi, {len(b.keys() - a.keys())} dòng mới, {len(gone)} dòng chỉ có ở bản cũ"
-    if changed:
-        k = max(changed, key=lambda k: abs(b[k] - a[k]))
-        text += f"; đổi nhiều nhất {k[0]} {k[1]} {k[4]}: {a[k]:,.0f} -> {b[k]:,.0f}"
-    return text + (f"; bản cũ: {', '.join(f'{k[0]} {k[1]} {k[4]}' for k in gone[:10])}" if gone else "")
+
+def points_of(path: Path) -> tuple[dict[tuple[Any, ...], Any], list[dict[str, Any]]]:
+    from mi.connectors import customs
+    points, skipped = customs.to_points(customs.parse_tables(customs.pdf_words(path.read_bytes())))
+    return ({(p.partner[1], p.commodity[1], p.period_start, p.frequency, json.dumps(p.dimensions, sort_keys=True)):
+             p.value_usd for p in points}, skipped)
 
 
 def skipped_note(path: Path) -> str:
@@ -364,16 +353,22 @@ def main(argv: list[str] | None = None) -> int:
             http = PoliteFetcher(policy, used_today=state.data["requests"].get(today.isoformat(), 0))
             result = download(folder, state, http, tables, today)
         ok = args.no_load or load(folder, state, conn, store, tables, args.reload)
+        if not args.no_load:
+            settle(folder, state, conn, tables)
+    have = {t: next((n for n in ([file_name(*t)] + ([file_name(t[0], t[1], False)] if t[2] else []))
+                     if (folder / n).exists()), None) for t in tables}
     for flow in args.flow:
-        names = [file_name(*t) for t in wanted(today, flow)]
-        print(f"{'Nhập khẩu' if flow == 'M' else 'Xuất khẩu'}: có {sum((folder / n).exists() for n in names)}/{len(names)} biểu, "
-              f"đã nạp {sum(n in state.data['loaded'] for n in names)}.")
+        mine = [have[t] for t in tables if t in wanted(today, flow)]
+        got = [n for n in mine if n]
+        print(f"{'Nhập khẩu' if flow == 'M' else 'Xuất khẩu'}: có {len(got)}/{len(mine)} biểu tháng "
+              f"({sum('chinhthuc' in n for n in got)} chính thức, {sum('dieuchinh' in n for n in got)} điều chỉnh, "
+              f"còn lại sơ bộ), đã nạp {sum(n in state.data['loaded'] for n in got)}.")
     if result != "done":
         print({"limit": "Hết lượt tải hôm nay: chạy lại vào ngày mai để tải tiếp.",
                "stopped": "Việc tải bị dừng giữa chừng, xem dòng DỪNG ở trên."}[result])
     if not ok or result == "stopped":
         return 1
-    return 2 if result == "limit" else 0 if all((folder / file_name(*t)).exists() for t in tables) else 3
+    return 2 if result == "limit" else 0 if all(have.values()) else 3
 
 
 if __name__ == "__main__":

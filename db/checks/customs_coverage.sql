@@ -2,7 +2,9 @@
 -- Chạy: psql -d mi -f db/checks/customs_coverage.sql
 -- lech_nhom = tổng các nhóm trừ tổng trị giá trong tháng (015.T, 016.T); đơn vị USD, đúng thì bằng 0 hoặc vài USD do làm tròn.
 -- lech_luy_ke_trieu (triệu USD) = cộng các tháng từ tháng 1 trừ số lũy kế cùng biểu; khác 0 khi Hải quan điều chỉnh
--- tháng trước, trống khi thiếu tháng.
+-- tháng trước, trống khi thiếu tháng. Tháng đã có số chính thức thì cột này phải gần 0.
+-- loai = số tổng của tháng là chính thức hay sơ bộ (biểu "Điều chỉnh" vẫn là sơ bộ); cong_bo = ngày đăng biểu đó;
+-- con_so_bo = số dòng theo nước vẫn là sơ bộ trong tháng đã có số chính thức, đúng thì bằng 0.
 \pset pager off
 WITH f AS (
   SELECT t.*, c.system_code, c.code, c.parent_class_id, g.code AS partner
@@ -18,7 +20,8 @@ thang AS (
        generate_series('2024-01-01'::date, date_trunc('month', now()) - interval '1 month', '1 month') AS m
 ),
 tong AS (
-  SELECT flow_code, period_start AS m, trade_value_usd AS v FROM f
+  SELECT f.flow_code, f.period_start AS m, f.trade_value_usd AS v, f.is_preliminary AS so_bo, r.release_date AS ngay
+  FROM f JOIN obs.dataset_releases r USING (release_id)
   WHERE partner = 'WLD' AND code = 'TOTAL' AND frequency = 'M' AND dimensions = '{}'
 ),
 nhom AS (
@@ -29,8 +32,9 @@ nhom AS (
   GROUP BY 1, 2
 ),
 nuoc AS (
-  SELECT flow_code, period_start AS m, count(DISTINCT partner) AS n, sum(trade_value_usd) AS v FROM f
-  WHERE partner <> 'WLD' AND code = 'TOTAL' AND frequency = 'M' AND dimensions = '{}' GROUP BY 1, 2
+  SELECT flow_code, period_start AS m, count(DISTINCT partner) FILTER (WHERE code = 'TOTAL') AS n,
+         sum(trade_value_usd) FILTER (WHERE code = 'TOTAL') AS v, count(*) FILTER (WHERE is_preliminary) AS so_bo FROM f
+  WHERE partner <> 'WLD' AND frequency = 'M' AND dimensions = '{}' GROUP BY 1, 2
 ),
 luy_ke AS (
   SELECT flow_code, date_trunc('month', period_end)::date AS m, trade_value_usd AS v FROM f
@@ -40,6 +44,8 @@ SELECT thang.chieu, to_char(thang.m, 'YYYY-MM') AS thang,
        round(tong.v / 1e6, 1) AS tong_trieu_usd, nhom.n AS so_nhom, nhom.v - tong.v AS lech_nhom,
        nuoc.n AS so_nuoc, round(100 * nuoc.v / tong.v, 1) AS nuoc_pct_tong,
        CASE WHEN count(tong.v) OVER w = extract(month FROM thang.m) THEN round((sum(tong.v) OVER w - luy_ke.v) / 1e6, 1) END AS lech_luy_ke_trieu,
+       CASE WHEN tong.so_bo THEN 'sơ bộ' WHEN NOT tong.so_bo THEN 'chính thức' END AS loai, tong.ngay AS cong_bo,
+       CASE WHEN NOT tong.so_bo THEN nuoc.so_bo END AS con_so_bo,
        concat_ws(', ', CASE WHEN tong.v IS NULL THEN 'thiếu ' || bieu_nhom END, CASE WHEN nuoc.n IS NULL THEN 'thiếu ' || bieu_nuoc END) AS ghi_chu
 FROM thang LEFT JOIN tong USING (flow_code, m) LEFT JOIN nhom USING (flow_code, m)
            LEFT JOIN nuoc USING (flow_code, m) LEFT JOIN luy_ke USING (flow_code, m)
