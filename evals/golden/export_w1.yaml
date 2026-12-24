@@ -10,7 +10,7 @@
 #   obs.trade_flows: dataset, reporter (mặc định VNM), partner, flow (mặc định X), commodity, kỳ
 #   (start, end), frequency, dimensions (đúng y như vậy) và giá trị USD; tol là sai số tương đối.
 version: 0.7
-status: draft            # đổi thành approved khi chủ dự án duyệt
+status: approved         # chủ dự án duyệt ngày 24/12/2026, trừ các câu có review: pending
 questions:
   - id: EXP-01
     question: "Kim ngạch xuất khẩu cả nước 11 tháng năm 2026 là bao nhiêu và tăng bao nhiêu so với cùng kỳ?"
@@ -194,6 +194,7 @@ questions:
       - {dataset: VN_CUSTOMS_TRADE_MONTHLY, partner: WLD, commodity: TOTAL, start: 2025-01-01, end: 2025-12-31, frequency: Y, usd: 475059570223, tol: 0.0000001}
 
   - id: EXP-17
+    review: pending      # chờ số 11 tháng 2025, rồi chủ dự án duyệt
     question: "Xuất khẩu dệt may sang Nhật Bản năm 2026 tăng hay giảm so với năm 2025?"
     expected_answer_type: partial
     answer: "Chưa có số cả năm 2026, nên chỉ so được 11 tháng: 11 tháng 2026 đạt 3.974,5 triệu USD (sơ bộ, Hải quan 020.T tháng 11/2026), so với 11 tháng 2025 trong biểu 020.T tháng 11/2025. Cả năm 2025 là 4.595,0 triệu USD."
