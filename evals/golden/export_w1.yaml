@@ -1,4 +1,4 @@
-# Golden set xuất khẩu tuần 1, bản 0.8. Đề xuất của Claude ngày 25/12/2026; chủ dự án duyệt từng câu.
+# Golden set xuất khẩu tuần 1, bản 0.8. Đề xuất của Claude ngày 24/12/2026; chủ dự án duyệt từng câu.
 # Thay phần EXPORT của pilot_draft.yaml. Đáp án lấy từ chính các file đã nạp vào database
 # (Hải quan 020.T 12/2024 và 12/2025 chính thức, 015.T 12/2025 và 4/2026, 013.K kỳ 1 tháng 3/2026, NSO tháng 11/2026,
 # bộ số baseline 2022-2025), không lấy từ trí nhớ.
@@ -10,7 +10,7 @@
 #   obs.trade_flows: dataset, reporter (mặc định VNM), partner, flow (mặc định X), commodity, kỳ
 #   (start, end), frequency, dimensions (đúng y như vậy) và giá trị USD; tol là sai số tương đối.
 version: 0.8
-status: approved         # chủ dự án duyệt ngày 24/12/2026; EXP-17 điền đủ số ngày 25/12, duyệt khi merge
+status: approved         # chủ dự án duyệt ngày 24/12/2026; EXP-17 điền đủ số cùng ngày, duyệt khi merge
 questions:
   - id: EXP-01
     question: "Kim ngạch xuất khẩu cả nước 11 tháng năm 2026 là bao nhiêu và tăng bao nhiêu so với cùng kỳ?"
