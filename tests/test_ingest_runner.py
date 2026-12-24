@@ -852,6 +852,7 @@ class CustomsDownloadTest(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("fetch_customs_tables", path)
         self.m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.m)
+        self.listed, self.m.LISTED = self.m.LISTED, {}      # the search is tested without the known addresses
         self.folder = Path(tempfile.mkdtemp())
         self.calls = []
 
@@ -919,6 +920,38 @@ class CustomsDownloadTest(unittest.TestCase):
         january = [u for u in self.calls if "/2024-T1-" in u.upper()]
         self.assertTrue(january and not any("X(" in u.upper() for u in january))      # exports: nothing left to try
         self.assertEqual(len(self.calls), len(set(self.calls)))
+
+    def test_listed_addresses(self):
+        """Tables with odd addresses are found in one request; a file Customs replaced is downloaded again."""
+        self.m.LISTED = self.listed
+        base = self.m.BASE + "/"
+        state, log = self.m.State(self.folder), []
+        kept = {"020T_2024-01.pdf": "2024/2/21/2024-T1-5X(VN-SB).pdf", "021T_2024-05.pdf": "2024/6/6/2024-t5-5n(vn-sb).pdf",
+                "015T_2024-06.pdf": "2024/7/9/2024-T6-2X(VN-SB).pdf"}
+        for name, url in kept.items():
+            (self.folder / name).write_bytes(b"%PDF-old")
+            state.data["urls"][name] = base + url
+            state.data["loaded"].append(name)
+
+        def site(url):
+            if url.endswith("2024-t5-5n(vn-sb).pdf"):
+                raise FetchFailed(url, 404, "")
+            return Response(url, 200, b"%PDF-new", {})
+        tables = [("020.T", (2024, 1), False), ("021.T", (2024, 5), False), ("015.T", (2024, 6), False),
+                  ("020.T", (2024, 4), False), ("016.T", (2024, 8), False)]
+        for _ in range(2):                      # the second time there is nothing left to ask
+            self.assertEqual(self.m.download(self.folder, state, self.fetcher(site), tables, self.TODAY, log.append), "done")
+        self.assertEqual(sorted(self.calls), sorted(base + self.listed[n] for n in (
+            "020T_2024-01.pdf", "021T_2024-05.pdf", "020T_2024-04.pdf", "016T_2024-08.pdf")))
+        self.assertFalse([u for u in self.calls if " " in u])
+        self.assertEqual((self.folder / "020T_2024-01.pdf").read_bytes(), b"%PDF-new")
+        self.assertEqual((self.folder / "020T_2024-01_cu.pdf").read_bytes(), b"%PDF-old")
+        self.assertEqual((self.folder / "021T_2024-05.pdf").read_bytes(), b"%PDF-old")       # not there: the old one stays
+        self.assertEqual(state.data["loaded"], ["021T_2024-05.pdf", "015T_2024-06.pdf"])
+        self.assertIn("GIỮ BẢN CŨ", " ".join(log))
+        for name, path in self.listed.items():  # each address is of the table it is listed for
+            form, ym = name[:3] + "." + name[3], (int(name[5:9]), int(name[10:12]))
+            self.assertRegex(path.lower(), rf"/\d*{ym[0]}-t0?{ym[1]}-{self.m.CODES[form]}\(vn-sb\)")
 
     def test_country_table_near_its_twin(self):
         """Same day as the table by group until 2025 (4 April, 5 September), a few days later since 2026."""
