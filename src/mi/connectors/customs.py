@@ -347,8 +347,9 @@ def parse_tables(pages: list[list[Word]]) -> Table:
             stt = None
             if label_ws and re.fullmatch(r"\d{1,3}", label_ws[0]["text"]):
                 stt, label = label_ws[0]["text"], _text(label_ws[1:])
-            # 016.T of March 2026 prints stray digits beside the unit of some rows ("USD 3229").
-            unit = re.sub(r"\s+\d+$", "", _text(unit_ws)) or None
+            # A change of 1000% or more is printed without a decimal ("3214"), so it is not taken as a number
+            # above and ends up here, behind the unit: "Tấn 3214 1753" (coal, 015.T of January 2025).
+            unit = re.sub(r"(\s+\d+)+$", "", _text(unit_ws)) or None
             if label.upper().startswith("TỔNG TRỊ GIÁ"):
                 kind = "total"
             elif label.startswith("Trong đó"):

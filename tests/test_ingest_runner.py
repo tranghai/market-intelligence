@@ -388,13 +388,16 @@ class CustomsParseTest(unittest.TestCase):
         self.assertEqual((skipped, check_sums(t), len(points)), ([], [], 12))
         self.assertEqual({(p.partner[1], p.flow_code) for p in points}, {("QAT", "M"), ("THA", "M")})
 
-    def test_stray_digits_beside_the_unit(self):
-        """016.T of March 2026: "USD 3229" is USD."""
+    def test_change_of_more_than_1000_percent(self):
+        """Printed as "3214 1753" behind the figures: not part of the unit, so the weight is kept."""
         from mi.connectors.customs import parse_tables, to_points
-        rows = [(a, "USD 3229" if a == "Hàng hóa khác" else u, v) for a, u, v in T021]
+        extra = {"Hàng hóa khác": " 3229", "Khí đốt hóa lỏng": " 3214 1753"}
+        rows = [(a, u and u + extra.get(a, ""), v) for a, u, v in T021]
         t = parse_tables(t021(rows=rows))
         self.assertEqual({r.unit for r in t.rows if r.kind == "group"}, {"USD", "Tấn", "Chiếc"})
-        self.assertEqual(to_points(t)[1], [])
+        points, skipped = to_points(t)
+        self.assertEqual(skipped, [])
+        self.assertEqual([p.net_weight_kg for p in points if p.commodity[1] == "LPG"], [150000000, 450000000])
 
     def test_half_month_imports(self):
         """014.K has the layout of 013.K."""
@@ -887,6 +890,8 @@ class CustomsDownloadTest(unittest.TestCase):
         self.assertEqual(len(self.calls), len(set(self.calls)))                         # nothing asked for twice
         # Once the import table is found, the export table is taken from the same address, in one request.
         self.assertEqual(len([u for u in self.calls if "X(" in u.upper().rsplit("/", 1)[-1]]), 72)
+        # ... and at once, before the search for other import tables goes on.
+        self.assertEqual(self.m.other_side(self.calls[0]), self.calls[1])
         n = len(self.calls)
         self.assertEqual((self.run_it(self.fetcher(self.site)), len(self.calls)), ("done", n))
 
@@ -894,6 +899,26 @@ class CustomsDownloadTest(unittest.TestCase):
         url = "https://files.customs.gov.vn/CustomsCMS/TONG_CUC/2026/1/7/2025-{}(vn-sb).pdf"
         self.assertEqual(self.m.other_side(url.format("t12-2n")), url.format("t12-2x"))
         self.assertEqual(self.m.other_side(url.format("T12-5X")), url.format("T12-5N"))
+
+    def test_dead_addresses_are_not_tried_for_the_other_side(self):
+        """August 2024: online late, on the 19th. April 2024: the table by country has an odd spelling."""
+        late = {"2024/9/19/2024-t8-2", "2024/9/19/2024-t8-5"}
+
+        def site(url):
+            name = url.rsplit("/", 1)[-1]
+            if any(k in url for k in late) or url.endswith(
+                    ("2024/5/10/2024-t4-2n(vn-sb).pdf", "2024/5/10/2024-t4-2x(vn-sb).pdf", "2024/5/10/2024-T4-5X(vn-sb).pdf")):
+                return Response(url, 200, b"%PDF-1.7", {})
+            raise FetchFailed(url, 404, name)
+        tables = [(f, ym, False) for f in ("016.T", "021.T", "015.T", "020.T") for ym in ((2024, 8), (2024, 4), (2024, 1))]
+        state, log = self.m.State(self.folder), []
+        self.assertEqual(self.m.download(self.folder, state, self.fetcher(site), tables, self.TODAY, log.append), "done")
+        got = {p.name for p in self.folder.glob("*.pdf")}
+        self.assertEqual({n for n in got if "2024-08" in n}, {f"{f}_2024-08.pdf" for f in ("016T", "021T", "015T", "020T")})
+        self.assertEqual({n for n in got if "2024-04" in n}, {"016T_2024-04.pdf", "015T_2024-04.pdf", "020T_2024-04.pdf"})
+        january = [u for u in self.calls if "/2024-T1-" in u.upper()]
+        self.assertTrue(january and not any("X(" in u.upper() for u in january))      # exports: nothing left to try
+        self.assertEqual(len(self.calls), len(set(self.calls)))
 
     def test_country_table_near_its_twin(self):
         """Same day as the table by group until 2025 (4 April, 5 September), a few days later since 2026."""

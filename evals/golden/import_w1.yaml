@@ -4,7 +4,7 @@
 #   python -m mi.eval.golden_check --file evals/golden/import_w1.yaml
 # Chạy sau load_customs.ps1; biểu chưa tải thì câu đó báo MISSING.
 version: 0.1
-status: draft            # đổi thành approved khi chủ dự án duyệt
+status: approved         # chủ dự án duyệt ngày 24/12/2026
 questions:
   - id: IMP-01
     question: "Kim ngạch nhập khẩu cả nước tháng 2 năm 2025 và 2 tháng đầu năm 2025 là bao nhiêu?"
