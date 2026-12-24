@@ -122,7 +122,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--retrieval", action="store_true", help="search FTA questions (needs Qdrant and the embedder)")
     ap.add_argument("--k", type=int, default=8, help="hits per retrieval search")
     args = ap.parse_args(argv)
-    from mi.gateway import server, tools   # loads .env and connects as the gateway does
+    try:
+        from mi.gateway import server, tools   # loads .env and connects as the gateway does
+    except ModuleNotFoundError as exc:
+        print(f"DỪNG: thiếu gói Python '{exc.name}'. Chạy ở thư mục repo: python -m pip install -e .")
+        return 1
     conn = server._connect()
     search = status = loaded = None
     if args.retrieval:
