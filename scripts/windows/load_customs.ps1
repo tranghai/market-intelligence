@@ -1,5 +1,5 @@
 ﻿# Xuất khẩu và nhập khẩu theo Hải quan từ 1/2024: tải biểu theo nhóm hàng (015.T xuất, 016.T nhập) và theo nước
-# (020.T xuất, 021.T nhập), nạp vào database, in bảng kiểm, chạy golden set nhập khẩu. Hai chiều đi cùng một đường.
+# (020.T xuất, 021.T nhập), lấy bản chính thức nếu đã đăng, rồi đến bản điều chỉnh, rồi đến bản sơ bộ; nạp vào database, in bảng kiểm, chạy golden set nhập khẩu. Hai chiều đi cùng một đường.
 #   powershell -ExecutionPolicy Bypass -File .\scripts\windows\load_customs.ps1            # cả hai chiều
 #   powershell -ExecutionPolicy Bypass -File .\scripts\windows\load_customs.ps1 -Flow M    # chỉ nhập khẩu (X: chỉ xuất khẩu)
 # MinIO chưa chạy thì script tự bật Docker. Tải chậm có chủ ý (10 giây một lần, tối đa 200 lần một ngày), một lượt khoảng 40 phút.
