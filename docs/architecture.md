@@ -1,6 +1,8 @@
 # Architecture
 
-Eight layers, with a control plane beside them. Draft, updated 23 Dec 2026.
+## Data layers
+
+Eight layers, with a control plane beside them.
 
 | Layer | What it holds | Store |
 | --- | --- | --- |
@@ -45,22 +47,85 @@ LangFuse), golden set evaluation, roles and row-level security.
 
 Still open: sources for weeks 2 to 4 in the registry, HS and VSIC 2025 full lists, connectors and parsers, backup and restore, retention periods (proposal only).
 
-## Which package does what
+## Main tables
 
-| Layer | Code | State |
+```mermaid
+erDiagram
+  data_sources ||--o{ source_datasets : publishes
+  source_datasets ||--o{ ingestion_jobs : scheduled_as
+  ingestion_jobs ||--o{ ingestion_runs : runs
+  source_datasets ||--o{ raw_assets : lands
+  ingestion_runs ||--o{ raw_assets : first_fetched
+  source_datasets ||--o{ dataset_releases : releases
+  dataset_releases ||--o{ indicator_observations : contains
+  indicators ||--o{ indicator_observations : measures
+  geographies ||--o{ indicator_observations : located
+  raw_assets ||--o{ indicator_observations : provenance
+  raw_assets ||--o{ document_versions : parsed_into
+  documents ||--o{ document_versions : has
+  document_versions ||--o{ document_chunks : split_into
+  companies ||--o{ company_financials : reports
+  companies ||--o{ company_events : has
+  raw_assets ||--o{ evidence_items : backs
+  evidence_items }o--o{ claims : claim_evidence
+  research_runs ||--o{ research_plans : plans
+  research_runs ||--o{ research_tasks : executes
+  research_tasks ||--o{ agent_steps : steps
+  agent_steps ||--o{ tool_calls : calls
+  research_runs ||--o{ claims : asserts
+  research_runs ||--o{ report_versions : produces
+  research_runs ||--o{ research_run_data_pins : pins
+  research_runs ||--o{ llm_usage : costs
+```
+
+## Code layers
+
+One package, `mi`, in four layers. A layer uses only the ones below it in this table; `lint-imports` checks that
+in CI.
+
+| Layer | Holds | May use |
 | --- | --- | --- |
-| 2. Ingestion | `mi.connectors`, `mi.ingest` | built for the week 1 export sources; runs by hand, no scheduler |
-| 4. Processing | `mi.connectors` (parsing), `mi.ingest.dq`, `mi.docs` (extract, chunk, embed, index) | built; no OCR, so scanned PDFs are reported as `no_text` |
-| 6A, 6B. Retrieval | `mi.gateway.tools`, `mi.docs.search` | built; hybrid search without a reranker |
-| 7. Gateway | `mi.gateway` | built: 4 tools; web search not added yet |
-| 8. Agents | none yet | next step |
-| Evaluation | `mi.eval`, `evals/golden/` | numbers and retrieval checked; answer quality (RAGAS) not built |
+| `mi.entrypoints` | the commands (`python -m mi ...`), the MCP server, `settings.py` (the only reader of `.env`), `bootstrap.py` (the only place that opens connections and picks adapters) | everything below |
+| `mi.infrastructure` | one package per technology: `postgres` (all SQL), `qdrant`, `storage` (MinIO, folders), `http`, `embedding`, `parsing`, `sources` (one module per data source), `llm` | application, domain |
+| `mi.application` | the use cases, and in `ports` the protocols they need from outside | domain |
+| `mi.domain` | business rules and data types: observations, documents, chunking, legal texts, what a licence allows, where Customs tables are; standard library only, no I/O | nothing |
 
-Imports go one way: `connectors` and `docs` do not import `ingest` or `gateway`; `gateway` may import
-`docs`; agents call the gateway through MCP and import neither `ingest` nor `docs`.
+The use cases:
+
+| Module in `mi.application` | What it does | Ports it needs |
+| --- | --- | --- |
+| `ingestion.run_dataset` | one dataset end to end: fetch, keep the original, parse, load, check, commit or undo | `IngestUnitOfWork`, `ObjectStore`, `SourceConnector`, `HttpClient` |
+| `ingestion.quality_checks` | the rules of `catalog.dq_rules`, one function each | `QualityFigures` |
+| `ingestion.sync_customs_tables` | which Customs tables are missing, download, load, drop what the official table no longer has | `TableFolder`, `HttpClient` |
+| `documents.load_documents` | versions, chunks, evidence and index jobs | `DocumentStore` |
+| `documents.index_documents` | carry out the index jobs | `IndexQueue`, `VectorIndex`, `Embedder` |
+| `documents.legal_register` | the register of legal texts | `LegalRegister` |
+| `retrieval.tools` | the four tools agents read with | `MetricReader`, `PassageReader`, `EvidenceReader`, `VectorIndex`, `Embedder` |
+| `evaluation.golden_check` | expected answers against what an agent can read | the four tools |
+
+What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
+(`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day
+(`doc.legal_status`). Every program that connects gets the same answer.
+
+Not built yet: OCR (scanned PDFs are reported as `no_text`), a reranker, web search in the gateway, a scheduler,
+the research agents, and answer quality scores (RAGAS).
+
+### Where new code goes
+
+- **A data source:** a class in `infrastructure/sources` with `fetch`, `parse` and `get_next_cursor`, its name in
+  `CONNECTORS` there, and the dataset in `registry/` and a migration.
+- **A data quality rule:** a function in `application/ingestion/quality_checks.py`, listed in `CHECKS`, and a row in
+  `catalog.dq_rules`. If it needs a new count, add it to `QualityFigures` and `infrastructure/postgres/quality.py`.
+- **A gateway tool:** a use case in `application/retrieval`, a method on `RetrievalTools`, and its description for the
+  model in `entrypoints/mcp_server/server.py`.
+- **A command:** a module in `entrypoints/cli`, listed in `COMMANDS`.
+- **The agents:** `application/research` for the steps, `infrastructure` for the graph and the MCP client. They reach
+  data only through the gateway, so they import neither `application.retrieval` nor `application.ingestion`.
 
 ## Rules
 
 - Data flows one way: connectors, ingestion, processing, intelligence and documents,
   retrieval, gateway, agents. Agents read data only through the gateway.
 - Migrations are forward only; a merged migration file is never edited.
+- SQL is only in `infrastructure/postgres` and `db/`; environment variables are read only in `entrypoints/settings.py`.
+- Loading and checking share one transaction: a failed check leaves nothing behind.

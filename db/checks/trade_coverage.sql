@@ -1,7 +1,6 @@
 -- Dữ liệu xuất khẩu và nhập khẩu 2024-2026 đang có trong database, theo dataset, chiều, năm và loại kỳ.
 -- chieu nhìn từ phía Việt Nam; "đối tác báo" là số do nước đối tác ghi nhận.
 -- Chạy trong pgAdmin (Query Tool, database mi) hoặc: psql -d mi -f db/checks/trade_coverage.sql
--- Draft by Claude, 2026-12-22.
 SELECT d.dataset_code,
        CASE WHEN rg.code = 'VNM' THEN CASE t.flow_code WHEN 'X' THEN 'xuất' ELSE 'nhập' END
             ELSE CASE t.flow_code WHEN 'M' THEN 'xuất, đối tác báo' ELSE 'nhập, đối tác báo' END END AS chieu,

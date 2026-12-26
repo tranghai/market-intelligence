@@ -3,7 +3,7 @@
 # điền đáp án cụ thể đối chiếu trên văn bản và thêm FTA-013..015. Chủ dự án duyệt từng câu.
 #
 # as_of: ngày câu hỏi được đặt; câu trả lời phải theo văn bản có hiệu lực ngày đó.
-# expected_doc_numbers: văn bản câu trả lời dựa vào. `python -m mi.eval.golden_check --retrieval`
+# expected_doc_numbers: văn bản câu trả lời dựa vào. `python -m mi golden-check --retrieval`
 #   tìm câu hỏi qua search_documents (as_of đó) và kiểm văn bản còn hiệu lực trong danh sách này
 #   có nằm trong kết quả tìm được không. Văn bản đã hết hiệu lực ngày as_of chỉ để đối chiếu.
 # answer_status: đáp án đã đối chiếu ở đâu, phần nào còn phải kiểm khi văn bản được nạp.

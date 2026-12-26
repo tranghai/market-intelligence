@@ -1,5 +1,5 @@
 -- =====================================================================
--- Reference rows the Viet Nam export baseline needs. Draft by Claude, 2026-12-19.
+-- Reference rows the Viet Nam export baseline needs.
 -- Runs after the database build; safe to run again (ON CONFLICT DO NOTHING).
 -- Called by db/load_vn_export_baseline.ps1 and .sh before load.sql.
 --

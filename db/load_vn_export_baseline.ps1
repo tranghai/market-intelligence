@@ -1,6 +1,6 @@
 <#
   Load vn_export_long.csv (Viet Nam exports 2022-2025) into obs.trade_flows on Windows.
-  Draft by Claude, 2026-12-19. Windows version of db/load_vn_export_baseline.sh.
+  Windows version of db/load_vn_export_baseline.sh.
 
   Usage (from any folder):
     powershell -ExecutionPolicy Bypass -File .\db\load_vn_export_baseline.ps1 -Csv C:\data\vn_export_long.csv

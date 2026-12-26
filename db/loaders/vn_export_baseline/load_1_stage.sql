@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Load vn_export_long.csv (Viet Nam exports 2022-2025) into obs.trade_flows.
--- Draft by Claude, 2026-12-19. Run it through db/load_vn_export_baseline.ps1
+-- Run it through db/load_vn_export_baseline.ps1
 -- (Windows) or db/load_vn_export_baseline.sh. They call psql once with three
 -- files in one session: load_1_stage.sql (this part), a generated file with
 -- "COPY _stg FROM STDIN" and the CSV rows, then load_2_apply.sql. Variables:

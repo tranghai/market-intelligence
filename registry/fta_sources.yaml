@@ -1,5 +1,5 @@
 # Where to download each rules-of-origin text with a readable text layer (chinhphu.vn mostly has scans).
-# Draft by Claude, 2026-12-22. Used by: python scripts/fetch_fta_texts.py
+# Used by: python scripts/fetch_fta_texts.py
 # urls are tried in order; a file is kept only when its number matches, it has min_chars of text and,
 # when min_articles is set, "Điều 1." to "Điều n." all appear. cite_url (optional): the page to cite.
 # method: seen_text = the text was read on 22/12/2026; unchecked = found by search only.

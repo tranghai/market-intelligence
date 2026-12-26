@@ -1,5 +1,5 @@
 # Local stack for the Market Intelligence data foundation.
-# Draft by Claude, 2026-12-17. Stack as decided: PostgreSQL, Qdrant, MinIO.
+# Stack as decided: PostgreSQL, Qdrant, MinIO.
 # PostgreSQL is NOT in this file: it runs on your own machine (PostgreSQL 16 or
 # 17), and db/build_db.ps1 (or db/build_db.sh) builds the database there.
 # Copy .env.example to .env and set your own passwords first. See docs/RUN.md.
@@ -18,7 +18,7 @@ name: mi-data-foundation
 
 services:
   qdrant:
-    image: qdrant/qdrant:v1.12.6    # matches qdrant-client 1.12.1 used by infra/qdrant_collections.py; v1.9.2 fails (needs is_tenant and UUID indexes, 1.11+)
+    image: qdrant/qdrant:v1.12.6    # matches qdrant-client 1.12.1 used by infra/qdrant_init.py; v1.9.2 fails (needs is_tenant and UUID indexes, 1.11+)
     ports:
       - "127.0.0.1:${QDRANT_HTTP_PORT:-6333}:6333"
       - "127.0.0.1:${QDRANT_GRPC_PORT:-6334}:6334"
@@ -53,7 +53,7 @@ services:
       dockerfile: infra/tools.Dockerfile
     depends_on:
       - qdrant
-    # Shares Qdrant's network so that infra/qdrant_collections.py can reach localhost:6333.
+    # Shares Qdrant's network so that infra/qdrant_init.py can reach localhost:6333.
     network_mode: "service:qdrant"
     environment:
       MI_QDRANT_URL: http://localhost:6333   # inside Qdrant's network; QDRANT_HTTP_PORT only changes the host side
