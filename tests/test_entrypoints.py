@@ -1,0 +1,48 @@
+"""Settings and the command line."""
+import contextlib
+import io
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from mi.entrypoints.cli import COMMANDS, main
+from mi.entrypoints.settings import Settings
+
+
+class SettingsTest(unittest.TestCase):
+    def test_defaults_and_secrets(self):
+        s = Settings.from_env({"MI_DB": "x", "COMTRADE_API_KEY": " k ", "MI_BUCKET_PREFIX": "p",
+                               "MI_INGEST_DSN": "", "MINIO_ROOT_PASSWORD": "hidden"})
+        self.assertEqual((s.ingest_dsn, s.gateway_dsn, s.raw_store.bucket, s.raw_store.endpoint),
+                         ("dbname=x", None, "p-raw", "localhost:9000"))
+        self.assertEqual((s.secret("env:COMTRADE_API_KEY"), s.secret("env:OTHER")), ("k", None))
+        self.assertNotIn("hidden", repr(s))
+
+    def test_dotenv_does_not_overwrite(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, {"MI_DB": "set"}, clear=True):
+            env = Path(t) / ".env"
+            env.write_text('\ufeff# note\nMI_DB=file\nMI_QDRANT_COLLECTION="c"\n', encoding="utf-8")
+            s = Settings.load(env)
+            self.assertEqual((s.ingest_dsn, s.qdrant_collection), ("dbname=set", "c"))
+
+
+class CommandLineTest(unittest.TestCase):
+    def test_every_command_has_help(self):
+        for name in COMMANDS:
+            out = io.StringIO()
+            with self.assertRaises(SystemExit) as stop, contextlib.redirect_stdout(out):
+                main([name, "--help"])
+            self.assertEqual(stop.exception.code, 0, name)
+            self.assertIn(f"python -m mi {name}", out.getvalue())
+
+    def test_unknown_command_lists_them(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(main(["nope"]), 2)
+        self.assertIn("golden-check", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

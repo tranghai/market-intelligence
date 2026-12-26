@@ -1,0 +1,63 @@
+"""The four tools over MCP. Agents read data only through them (docs/architecture.md).
+
+  python -m mi gateway                                         # stdio, for an agent or a desktop client
+  npx @modelcontextprotocol/inspector python -m mi gateway     # try the tools by hand
+
+What the docstrings below say is what a model sees when it chooses a tool."""
+from __future__ import annotations
+
+from typing import Any
+
+from mcp.server.fastmcp import FastMCP
+
+from mi.entrypoints.mcp_server.gateway import Gateway
+
+
+def build_server(gateway: Gateway) -> FastMCP:
+    mcp = FastMCP("mi-retrieval-gateway")
+
+    @mcp.tool()
+    def list_datasets(topic: str | None = None) -> list[dict[str, Any]]:
+        """Datasets you may use now: what each covers (periods, documents), its publisher, and how it may be
+        quoted and cited. topic filters by words in the code, name or description (e.g. "customs", "FTA")."""
+        return gateway.call("list_datasets", topic=topic)
+
+    @mcp.tool()
+    def query_metric(metric: str = "trade", partner: list[str] | None = None, commodity: list[str] | None = None,
+                     flow: str = "X", period_from: str | None = None, period_to: str | None = None,
+                     frequency: str | None = None, dataset: str | None = None, dimensions: Any = None,
+                     geo: str | None = None, limit: int = 100, reporter: str = "VNM") -> dict[str, Any]:
+        """Numbers with release date, preliminary flag and evidence_id.
+        metric "trade": Viet Nam's trade flows: flow X exports (FOB), flow M imports (CIF). For the partner's
+        own record of the same trade, set reporter to its ISO3 and partner VNM: flow M is what it imported
+        from Viet Nam (CIF), flow X what it exported to Viet Nam (FOB).
+        partner: ISO3 codes or WLD; commodity: Customs group codes (COFFEE, SEAFOOD, TEXTILES ...),
+        HS codes, or TOTAL; flow X or M; frequency Y, M or H; period_from/period_to as YYYY-MM-DD.
+        dimensions: omit for plain values, {"ytd_months": n} for year to date,
+        {"ownership": "fdi"} for the FDI share, "any" for all. Any other metric is an indicator code
+        (e.g. MERCH_EXPORT_VALUE_WDI) for geo (default VNM). At most 200 rows."""
+        return gateway.call("query_metric", metric=metric, partner=partner, commodity=commodity, flow=flow,
+                            period_from=period_from, period_to=period_to, frequency=frequency, dataset=dataset,
+                            dimensions=dimensions, geo=geo, limit=limit, reporter=reporter)
+
+    @mcp.tool()
+    def search_documents(query: str, k: int = 5, dataset: str | None = None, as_of: str | None = None,
+                         include_expired: bool = False, agreement: str | None = None) -> list[dict[str, Any]]:
+        """Passages from approved documents (FTA texts, rules of origin, news excerpts) for a question, with
+        title, pages, section, url and evidence_id. Quote a passage only where may_quote is true.
+        Legal texts come with doc_number and legal_status on the day as_of (YYYY-MM-DD, default today):
+        in_force, not_yet, expired, or unknown. Repealed texts are left out unless include_expired;
+        say which text applies on which date, and name repealed_by / amended_by when they matter.
+        agreement: EVFTA, CPTPP, RCEP or UKVFTA keeps the search to its texts; a question that names
+        agreements is searched one agreement at a time without it. Up to 2 extra hits have related set:
+        texts that amend or are amended by a hit; read them before stating the rule."""
+        return gateway.call("search_documents", query=query, k=k, dataset=dataset, as_of=as_of,
+                            include_expired=include_expired, agreement=agreement)
+
+    @mcp.tool()
+    def get_evidence(evidence_id: str) -> dict[str, Any] | None:
+        """One evidence row: the number or passage it supports, its source, locator (page, row, chars),
+        the quote where quoting is allowed, and a ready citation line."""
+        return gateway.call("get_evidence", evidence_id=evidence_id)
+
+    return mcp

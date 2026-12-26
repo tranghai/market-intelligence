@@ -1,0 +1,39 @@
+"""The four tools of the Retrieval Gateway, the only way agents read data.
+
+Every answer comes from datasets that may be used now, carries evidence ids so that every number or passage can
+be cited, and respects the dataset's rights. The MCP server and the golden check both use this class."""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from mi.application.ports.embedding import Embedder
+from mi.application.ports.retrieval import EvidenceReader, MetricReader, PassageReader
+from mi.application.ports.vector_index import VectorIndex
+from mi.application.retrieval.evidence import get_evidence
+from mi.application.retrieval.metrics import query_metric
+from mi.application.retrieval.passages import search_documents
+
+
+@dataclass
+class RetrievalTools:
+    metrics: MetricReader
+    passages: PassageReader
+    evidence: EvidenceReader
+    search_parts: Callable[[], tuple[VectorIndex, Embedder]]      # called on the first search: the model is large
+    tenant: str | None = None
+
+    def list_datasets(self, topic: str | None = None) -> list[dict[str, Any]]:
+        """Datasets an agent may use now, with what they cover and how they may be cited."""
+        return self.metrics.datasets(topic)
+
+    def query_metric(self, metric: str = "trade", **filters: Any) -> dict[str, Any]:
+        return query_metric(self.metrics, metric, **filters)
+
+    def search_documents(self, query: str, k: int = 5, **filters: Any) -> list[dict[str, Any]]:
+        index, embedder = self.search_parts()
+        return search_documents(self.passages, index, embedder, query, k, tenant=self.tenant, **filters)
+
+    def get_evidence(self, evidence_id: str) -> dict[str, Any] | None:
+        return get_evidence(self.evidence, evidence_id)

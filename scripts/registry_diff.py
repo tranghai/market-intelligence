@@ -1,6 +1,6 @@
 """Compare a registry YAML file with the catalog tables (read only).
 
-Draft by Claude, 2026-12-17. Prints one line per difference and exits 1 if
+Prints one line per difference and exits 1 if
 there is any, so it can run in CI after the build. It never writes to the
 database: a change to the catalog still goes through a migration or seed file,
 and approval still goes through catalog.approve_dataset(...).

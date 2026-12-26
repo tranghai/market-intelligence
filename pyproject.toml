@@ -1,6 +1,6 @@
 [project]
 name = "market-intelligence"
-version = "0.1.0"
+version = "0.2.0"
 description = "Market Intelligence & Deep Research platform: data foundation, retrieval gateway and research agents"
 requires-python = ">=3.12"
 dependencies = [
@@ -9,12 +9,14 @@ dependencies = [
   "qdrant-client==1.12.1",
   "minio==7.2.20",
   "pdfplumber==0.11.10",
-  "mcp==1.30.0",              # 1.x: langchain-mcp-adapters (the agent, day 7) needs mcp<2
+  "mcp==1.30.0",
 ]
 
 [project.optional-dependencies]
-# BGE-M3 embeddings for the document index (python -m mi.docs.index); brings torch.
+# BGE-M3 embeddings for the document index (python -m mi index); brings torch.
 embed = ["FlagEmbedding==1.4.2"]
+# Checks that CI runs.
+dev = ["import-linter==2.18", "ruff==0.17.8"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -22,3 +24,30 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B905"]      # zip() without strict=
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]  # made-up tables and SQL are easier to read on one line
+
+# The four layers (docs/architecture.md). Run: lint-imports
+[tool.importlinter]
+root_package = "mi"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: entrypoints -> infrastructure -> application -> domain"
+type = "layers"
+layers = ["mi.entrypoints", "mi.infrastructure", "mi.application", "mi.domain"]
+
+[[tool.importlinter.contracts]]
+name = "Domain and application know no database, index, protocol or file library"
+type = "forbidden"
+source_modules = ["mi.domain", "mi.application"]
+forbidden_modules = ["psycopg", "qdrant_client", "minio", "mcp", "pdfplumber", "yaml"]
