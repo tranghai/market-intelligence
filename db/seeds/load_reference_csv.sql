@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Load reference data from the CSV files in db/reference/.
--- Draft by Claude, 2026-12-17. Run from the db/ folder (build_db.sh and
+-- Run from the db/ folder (build_db.sh and
 -- build_db.ps1 do), because \copy paths are relative to psql's folder.
 -- Safe to run again: every insert is an upsert.
 --

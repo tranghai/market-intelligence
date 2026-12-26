@@ -1,0 +1,71 @@
+"""What agents may read. Every method returns only datasets that may be used now (catalog.can_fetch),
+as plain values ready for JSON."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+Row = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class PeriodFilter:
+    """Filters that trade flows and indicators share. dimensions: {} plain values only, "any" every
+    breakdown, an object keeps the rows containing it."""
+    period_from: str | None
+    period_to: str | None
+    frequency: str | None
+    dataset: str | None
+    dimensions: Any
+    limit: int
+
+
+@dataclass(frozen=True)
+class TradeQuery:
+    reporter: str
+    flow: str
+    partners: list[str]               # empty: all
+    commodities: list[str]            # empty: all
+    period: PeriodFilter
+
+
+@dataclass(frozen=True)
+class IndicatorQuery:
+    indicator: str                    # our code, or an external one such as a World Bank series
+    geo: str
+    period: PeriodFilter
+
+
+class MetricReader(Protocol):
+    def datasets(self, topic: str | None) -> list[Row]: ...
+
+    def trade(self, query: TradeQuery) -> list[Row]: ...
+
+    def indicator(self, query: IndicatorQuery) -> list[Row]: ...
+
+
+class PassageReader(Protocol):
+    def chunks(self, chunk_ids: list[str], as_of: str) -> dict[str, Row]:
+        """Current, not risky chunks by id, with rights, evidence id and legal status on as_of."""
+        ...
+
+    def documents_of_agreement(self, agreement: str) -> list[str]: ...
+
+    def documents_numbered(self, doc_number: str) -> list[str]: ...
+
+    def loaded_numbers(self, doc_numbers: list[str]) -> set[str]: ...
+
+    def amendments(self, doc_number: str, as_of: str) -> list[tuple[str, str, str]]:
+        """(from_doc, relation, to_doc) of texts amending or correcting this one, or the other way round,
+        in effect on as_of."""
+        ...
+
+    def legal_status(self, doc_number: str, as_of: str) -> str: ...
+
+
+class EvidenceReader(Protocol):
+    def evidence(self, evidence_id: str) -> Row | None: ...
+
+    def target(self, kind: str, target_id: str) -> Row:
+        """The number or passage the evidence supports."""
+        ...

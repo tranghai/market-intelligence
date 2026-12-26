@@ -1,19 +1,18 @@
 # Run the data foundation locally
 
-Draft by Claude, 2026-12-17. Written for Windows (PowerShell); the commands are the same
+ Written for Windows (PowerShell); the commands are the same
 on Linux and macOS, except where noted.
 
 The setup has two parts:
 
 | Part | Runs on | Built by |
 |---|---|---|
-| PostgreSQL database `mi` | the PostgreSQL installed on your machine (16 or 17) | `db\build_db.ps1`, or the 10 SQL files run by hand |
+| PostgreSQL database `mi` | the PostgreSQL installed on your machine (16 or 17) | `db\build_db.ps1` |
 | Qdrant and MinIO | Docker | `docker compose up -d` |
 
 PostgreSQL is not in `docker-compose.yml`, so Docker never starts a second PostgreSQL
-or competes for port 5432. The database is built from 10 files in a fixed order, then 14
-checks that must all say PASS. The checks run in CI on PostgreSQL 16.15; PostgreSQL 17
-is expected to work but has not been tested yet.
+or competes for port 5432. The database is built from SQL files in a fixed order, then 14
+checks that must all say PASS. CI builds it on PostgreSQL 16; it also runs on PostgreSQL 17.
 
 ## Before you start
 
@@ -71,13 +70,11 @@ is expected to work but has not been tested yet.
 
 ## Step 1: build the database
 
-### Option A: the build script (recommended)
-
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\db\build_db.ps1            # builds database "mi"
 ```
 
-`build_db.ps1` creates the database in UTF-8, runs the 10 files in order, stops at the
+`build_db.ps1` creates the database in UTF-8, runs the files in order, stops at the
 first error, runs the 14 checks, then creates the logins from the `MI_*_PASSWORD` values
 in `.env`. Use `-Db mi_dev` for another name and `-SkipLogins` to skip the logins. If the
 database already exists it skips the build, so drop it first to rebuild: `dropdb mi`.
@@ -85,41 +82,8 @@ database already exists it skips the build, so drop it first to rebuild: `dropdb
 On Linux or macOS: export the `PG*` settings and any `MI_*_PASSWORD` values, then
 `MI_DB=mi bash infra/db_init.sh` (or `make db`) does the build, the checks and the logins.
 
-### Option B: one file at a time with psql
-
-Run these from the `db` folder, because `seeds/load_reference_csv.sql` reads the CSV files
-by a relative path:
-
-```powershell
-cd db
-$env:PGCLIENTENCODING = "UTF8"        # the files hold Vietnamese text
-createdb --encoding=UTF8 --template=template0 mi
-```
-
-Then run each file, in this order, with
-`psql -X -v ON_ERROR_STOP=1 -d mi -f <file>`:
-
-| # | File | What it does |
-|---|---|---|
-| 1 | `migrations/0001_schema.sql` | 10 schemas, the core tables, views and functions |
-| 2 | `seeds/seed_reference.sql` | units, classification systems, Viet Nam, Ha Noi, HCMC, licences |
-| 3 | `migrations/0002_multi_sector.sql` | 4 industries, facilities, one grain per source |
-| 4 | `seeds/seed_sectors.sql` | sectors, units and 12 indicators |
-| 5 | `migrations/0003_collection_governance.sql` | rights, retention, row-level security, outbox, data pins, lineage |
-| 6 | `migrations/0004_registry_checks.sql` | registry gaps, `can_fetch`, `approve_dataset` |
-| 7 | `seeds/seed_w1_export_catalog.sql` | the 7 week 1 export datasets, all pending review |
-| 8 | `migrations/0005_coverage_gaps.sql` | FX, metric definitions, estimates, company relationships, reviews, personal data register, eval |
-| 9 | `migrations/0006_w1_registry_fixes.sql` | week 1 release lags, 10 mirror partners, `TRADE_NEWS`, legal set narrowed to FTAs |
-| 10 | `migrations/0007_comtrade_vn_partners.sql` | Comtrade with Viet Nam as reporter asks only for the 19 tracked markets and World |
-| 11 | `migrations/0008_nso_monthly_report.sql` | the NSO monthly report is found through its listing page |
-| 12 | `migrations/0009_customs_pdf_tables.sql` | Customs PDF tables: 59 commodity groups, 85 countries, the connector settings |
-| 13 | `migrations/0010_documents.sql` | FTA texts saved by hand: access policy and connector |
-| 14 | `seeds/load_reference_csv.sql` | 34 + 63 provinces, the crosswalk, and the pilot HS codes from `reference/*.csv` |
-| 15 | `roles_and_grants.sql` | the four group roles and their rights; must run last |
-
-The order matters: each file uses tables from the ones before it, and the grants must
-come after every table exists. Every file must finish with no `ERROR`; if one fails, drop
-the database and start again from file 1 rather than carrying on.
+The files and their order are in the script. The order matters: each file uses tables from the ones before it, and
+the grants come last. If one fails, drop the database and build again.
 
 Check the result:
 
@@ -208,7 +172,7 @@ release only arrives when you change that line.
 | start them again | `docker compose up -d` (the setup job runs again and skips what exists) |
 | delete the Qdrant and MinIO data | `docker compose down -v` (the database is not touched) |
 | compare the registry with the catalog | `docker compose run --rm --build tools python scripts/registry_diff.py registry/w1_export.yaml` |
-| apply a new migration to an existing database | rebuild from nothing for now; there is no migration runner yet |
+| apply a new migration to an existing database | see "Update a database you already built" |
 
 The registry check runs in Docker and reaches your PostgreSQL at `host.docker.internal`
 with `PG_PORT`, `PG_USER` and `PG_PASSWORD` from `.env`. If it can't connect, run it with
@@ -243,35 +207,20 @@ gateway, agents), `mi_ingest` (connectors and loaders, bypasses row-level securi
 `app.tenant_id` per session so row-level security applies. Never let the app connect as
 the table owner, because row-level security does not apply to the owner.
 
-## Update a database you already built (migrations 0006 to 0019)
+## Update a database you already built
 
-A database built before 0006 to 0019 needs these files, from the `db` folder. All are safe
-to run again and leave your loaded data as it is:
+Run the migrations your database does not have yet, in order. From 0006 on they are safe to run again and leave
+your loaded data as it is, so when in doubt run them all:
 
 ```powershell
 cd db
 $env:PGCLIENTENCODING = "UTF8"
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0006_w1_registry_fixes.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0007_comtrade_vn_partners.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0008_nso_monthly_report.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0009_customs_pdf_tables.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0010_documents.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0011_wb_macro_indicators.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0012_legal_validity.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0014_evidence_for_numbers.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0015_publisher_names.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0016_market_names.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0017_customs_imports.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0018_imports_like_exports.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0019_mirror_hkg_can.sql
-psql -X -v ON_ERROR_STOP=1 -d mi -f seeds\load_reference_csv.sql
+Get-ChildItem migrations\*.sql | Where-Object Name -ge "0006" | Sort-Object Name | ForEach-Object {
+  psql -X -q -v ON_ERROR_STOP=1 -d mi -f "migrations/$($_.Name)"
+  if ($LASTEXITCODE -ne 0) { throw "$($_.Name) failed" }
+}
+psql -X -v ON_ERROR_STOP=1 -d mi -f seeds/load_reference_csv.sql
 ```
-
-0006 prints the five changed datasets with their new lags, 0007 the partner list for
-Comtrade with Viet Nam as reporter, 0008 the NSO listing page, 0009 the two Customs
-connector rows and the number of commodity groups (59), and the last file adds the
-pilot HS codes. 0014 prints how many numbers got an evidence row (0 when run again).
 
 `checks/check_db.sql` is written for a fresh build. On a database where you already ran
 the export loader, check 2 stops with an error because the loader registered three more
@@ -341,7 +290,7 @@ the connector uses the public preview, which stops at 500 rows per call.
 
 ```powershell
 python -m pip install -e .
-python -m mi.ingest.run --dataset WB_WDI_TRADE_VN --dataset UNCOMTRADE_PARTNER_MIRROR --dataset UNCOMTRADE_VN_REPORTED
+python -m mi ingest --dataset WB_WDI_TRADE_VN --dataset UNCOMTRADE_PARTNER_MIRROR --dataset UNCOMTRADE_VN_REPORTED
 psql -X -d mi -c "SELECT d.dataset_code, r.state, r.records_fetched, r.records_loaded, r.records_quarantined, r.error_code FROM ingest.ingestion_runs r JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) ORDER BY r.started_at DESC LIMIT 5;"
 ```
 
@@ -366,7 +315,7 @@ Customs publishes its statistics as PDF tables. Save the tables from www.customs
 came from; the address is what citations point to, and its date part gives the release date:
 
 ```powershell
-python -m mi.ingest.run --dataset VN_CUSTOMS_TRADE_MONTHLY --dataset VN_CUSTOMS_TRADE_HALFMONTH `
+python -m mi ingest --dataset VN_CUSTOMS_TRADE_MONTHLY --dataset VN_CUSTOMS_TRADE_HALFMONTH `
   --file "data\customs\2025-T12T-5X(VN-CT).pdf" `
   --source-url "https://files.customs.gov.vn/CustomsCMS/TONG_CUC/2026/5/18/2025-T12T-5X(VN-CT).pdf"
 ```
@@ -385,7 +334,7 @@ table's year to date is stored as the year (frequency `Y`). The official table (
 thức") replaces the preliminary one ("Sơ bộ") even where the numbers are equal, and a
 preliminary table read later never replaces official figures. A commodity group Customs
 has not printed before stops the run (`unmapped_group`) until it is added to
-`src/mi/connectors/customs.py` and a migration; a country not yet mapped is skipped and
+`src/mi/infrastructure/sources/customs.py` and a migration; a country not yet mapped is skipped and
 listed in `ingest.quarantine_records`.
 
 ### Which HS codes a commodity group covers
@@ -417,9 +366,6 @@ for 25 partners and World as Viet Nam reports it, and 19 partners as they report
 flow `M` is Viet Nam's export and its flow `X` is Viet Nam's import. In October 2026 Comtrade had
 Viet Nam's own report only to 2023, so for 2024 onward the partners' side is the one with figures.
 
-Apply 0013 to an existing database from the `db` folder:
-`psql -X -v ON_ERROR_STOP=1 -d mi -f migrations\0013_customs_group_hs.sql`.
-
 ## Main files
 
 | Path | Purpose |
@@ -428,10 +374,10 @@ Apply 0013 to an existing database from the `db` folder:
 | `db/build_db.sh`, `db/build_db.ps1` | build the database in order, then run the checks |
 | `db/migrations/`, `db/seeds/`, `db/reference/`, `db/roles_and_grants.sql`, `db/checks/check_db.sql` | schema, data, roles and the 14 checks |
 | `infra/db_init.sh`, `infra/dev_logins.sql` | Linux and macOS build, then optional logins |
-| `infra/qdrant_init.py`, `infra/qdrant_collections.py`, `infra/tools.Dockerfile` | Qdrant collection and the small Python image |
+| `infra/qdrant_init.py`, `infra/tools.Dockerfile` | Qdrant collection and the small Python image |
 | `registry/w1_export.yaml`, `scripts/registry_diff.py` | reviewed registry of the week 1 datasets and its check |
 | `scripts/windows/` | Windows entry points, below |
-| `src/mi/connectors/contract.py` | connector protocol, raw object key, retention trim, `can_fetch` helper |
+| `src/mi/` | the Python package; its layers are in `docs/architecture.md` |
 
 ### Windows scripts
 
@@ -443,7 +389,7 @@ Each finds `psql`, reads `.env` and can be run again. Run with
 | `refresh_data.ps1` | runs `load_world_bank`, `setup_gateway`, `load_fta_documents` and `load_comtrade`, loads new Customs tables from `data\customs\new`, checks 2024 to 2026 coverage, runs the golden sets; log in `logs\` |
 | `load_world_bank.ps1` | the 7 World Bank indicators |
 | `load_comtrade.ps1` | UN Comtrade, Viet Nam's and the partners' reports, exports and imports; prints totals and how much of them the HS chapters add up to |
-| `load_customs.ps1` | Customs exports and imports from January 2024: downloads 015.T, 020.T, 016.T and 021.T (slowly, at most 200 requests a day; run again to continue, or each month for the new tables), loads them, prints `db/checks/customs_coverage.sql`. `-Flow M` or `-Flow X` for one side |
+| `load_customs.ps1` | Customs exports and imports from January 2024: downloads 015.T, 020.T, 016.T and 021.T (slowly, at most 200 requests a day; run again to continue, or each month for the new tables), loads them, prints `db/checks/customs_coverage.sql`. `-Flow M` or `-Flow X` for one side. Ends with the golden set |
 | `setup_gateway.ps1` | the `mi_app_login` login and a test of the gateway tools |
 | `load_fta_documents.ps1` | loads and embeds the texts in `data\docs\fta`, then the FTA golden set |
 
@@ -451,7 +397,7 @@ Each finds `psql`, reads `.env` and can be run again. Run with
 when MinIO or Qdrant is not running, and stop before any download when that fails.
 
 `refresh_data.ps1` does not fetch the NSO monthly report. For that:
-`python -m mi.ingest.run --dataset VN_NSO_SOCIOECON_MONTHLY`.
+`python -m mi ingest --dataset VN_NSO_SOCIOECON_MONTHLY`.
 
 ## Documents: FTA texts into doc.* and Qdrant
 
@@ -463,15 +409,15 @@ and load them, with the address each came from:
 ```powershell
 python -m pip install -e .[embed]          # BGE-M3 through FlagEmbedding; brings torch
 python infra\qdrant_init.py                # once: collection mi_chunks_v1 and alias mi_chunks
-python -m mi.ingest.run --dataset VN_LEGAL_FTA_TEXTS --file "data\docs\fta\TT-11-2020-TT-BCT.pdf" --source-url "https://..."
-python -m mi.docs.index                    # embeds the new chunks and writes them to Qdrant
-python -m mi.docs.search "quy tắc xuất xứ hàng dệt may trong EVFTA"
+python -m mi ingest --dataset VN_LEGAL_FTA_TEXTS --file "data\docs\fta\TT-11-2020-TT-BCT.pdf" --source-url "https://..."
+python -m mi index                         # embeds the new chunks and writes them to Qdrant
+python -m mi search "quy tắc xuất xứ hàng dệt may trong EVFTA"
 ```
 
 The runner splits each text by chapter and article (tables keep their header row on every
 chunk), writes `doc.documents`, a version, the chunks and one evidence row per chunk with its
 pages, section and character span, and queues the chunks in `ops.index_outbox`. The same file
-again adds nothing, unless the chunker changed since (`CHUNKER` in `src/mi/docs/chunk.py`); changed text adds a
+again adds nothing, unless the chunker changed since (`CHUNKER` in `src/mi/domain/chunking.py`); changed text adds a
 version and queues the old chunks for deletion. A file loaded without its address and given again with
 `--source-url` keeps its document and gets the address. The
 indexer embeds with BGE-M3 (GPU in fp16 if torch sees CUDA, otherwise CPU; the model, about
@@ -488,8 +434,8 @@ dates (each read on the page in its `source_url`) and which text amends or repea
 and see the status on a day:
 
 ```powershell
-python -m mi.docs.legal_register                     # load the file, show status today
-python -m mi.docs.legal_register --as-of 2026-01-01  # status on another day
+python -m mi legal-register                     # load the file, show status today
+python -m mi legal-register --as-of 2026-01-01  # status on another day
 ```
 
 A loaded document is tied to its register row by its number, read from "Số: 14/2026/TT-BCT" near
@@ -498,7 +444,7 @@ the top of the text or from a file name such as `EVFTA_14-2026_TT-BCT.pdf`. The 
 `include_expired` is set. A question that names EVFTA, CPTPP, RCEP or UKVFTA (or the `agreement` argument)
 is searched in that agreement's texts, each agreement on its own, and up to 2 extra hits bring the texts that
 amend or are amended by a hit (`related`). Every hit carries `doc_number` and `legal_status`. To add a text,
-add it to the YAML file and run the loader again.
+add it to the YAML file and run the command again.
 
 ## Retrieval Gateway (MCP server)
 
@@ -515,9 +461,9 @@ security applies, and only from datasets that may be used now (`catalog.can_fetc
 Set `MI_GATEWAY_DSN` in `.env` to a login that acts as `mi_app` (`infra/dev_logins.sql`, `app_pw`), then:
 
 ```powershell
-python -m mi.gateway.smoke                                   # the tools through MCP, in one process
-python -m mi.gateway.smoke --search "quy tắc xuất xứ hàng dệt may"
-npx @modelcontextprotocol/inspector python -m mi.gateway     # try the tools by hand (needs Node.js)
+python -m mi gateway-smoke                                   # the tools through MCP, in one process
+python -m mi gateway-smoke --search "quy tắc xuất xứ hàng dệt may"
+npx @modelcontextprotocol/inspector python -m mi gateway     # try the tools by hand (needs Node.js)
 ```
 
 Each call is written to `ops.audit_events` (tool, arguments, rows, milliseconds); a server
@@ -526,14 +472,14 @@ process allows `MI_GATEWAY_MAX_CALLS` calls (default 200).
 ## Golden set: check the expected answers against the database
 
 `evals/golden/export_w1.yaml` holds the week 1 export questions with their expected
-answers. `python -m mi.eval.golden_check` reads every expected number back through the gateway's
+answers. `python -m mi golden-check` reads every expected number back through the gateway's
 `query_metric` (as `mi_app`, so only approved datasets count) and prints PASS, DIFF, MISSING or
 PENDING for each:
 
 ```powershell
-python -m mi.eval.golden_check
-python -m mi.eval.golden_check --only EXP-03
-python -m mi.eval.golden_check --retrieval      # also search each FTA question (Qdrant and the embedder)
+python -m mi golden-check
+python -m mi golden-check --only EXP-03
+python -m mi golden-check --retrieval      # also search each FTA question (Qdrant and the embedder)
 ```
 
 `evals/golden/fta_w1.yaml` holds 15 rules-of-origin questions, each with the day it is

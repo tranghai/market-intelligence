@@ -1,6 +1,6 @@
 # Viet Nam export baseline loader
 
-Draft by Claude, 2026-12-19. Loads `vn_export_long.csv` (Viet Nam exports 2022–2025: totals,
+Loads `vn_export_long.csv` (Viet Nam exports 2022–2025: totals,
 coffee, seafood and 10 commodity groups for 16 markets, 1,588 figures) into `obs.trade_flows`.
 
 The CSV itself is not in this repository: it holds about 1,100 UN Comtrade figures, and the

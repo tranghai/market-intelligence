@@ -1,0 +1,99 @@
+"""Passages from documents for a question.
+
+The index only proposes chunks; text, rights and evidence come from the database, so a withdrawn document or a
+dataset no longer approved drops out even if the index still holds its points.
+
+Legal texts are checked against the register for the day as_of: a text already repealed or not yet in force
+drops out unless include_expired.
+
+Agreements: when one is given, or the question names some, only their texts are searched, each agreement on its
+own, and the hits take turns, so a comparison sees all of them. An agreement with no loaded text falls back to
+the whole set. After the k hits come up to MAX_RELATED more: one passage from each text that amends, corrects
+or is amended by a text found, or that the question names. "related" says why it is there."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from itertools import zip_longest
+from typing import Any
+
+from mi.application.ports.embedding import Embedder, Vectors
+from mi.application.ports.retrieval import PassageReader
+from mi.application.ports.vector_index import VectorIndex
+from mi.domain.legal import NOT_IN_FORCE, agreements_in, doc_numbers_in, relation_seen_from
+
+MAX_HITS = 20
+MAX_TEXT = 2000
+MAX_RELATED = 2
+
+Hit = dict[str, Any]
+
+
+@dataclass
+class _Search:
+    reader: PassageReader
+    index: VectorIndex
+    vectors: Vectors
+    dataset: str | None
+    tenant: str | None
+    day: str
+    include_expired: bool
+
+    def best(self, limit: int, document_ids: list[str] | None = None) -> list[Hit]:
+        """The best usable hits. Asks for more than needed, because some drop out here."""
+        found = self.index.search(self.vectors, min(limit * 3, 60), dataset=self.dataset, tenant=self.tenant,
+                                  document_ids=document_ids)
+        rows = self.reader.chunks([f.chunk_id for f in found], self.day)
+        hits: list[Hit] = []
+        for f in found:
+            row = rows.get(f.chunk_id)
+            if row is None or (row["legal_status"] in NOT_IN_FORCE and not self.include_expired):
+                continue
+            if len(hits) == limit:
+                break
+            hits.append(_hit(row, f.score, self.day))
+        return hits
+
+
+def search_documents(reader: PassageReader, index: VectorIndex, embedder: Embedder, query: str, k: int = 5, *,
+                     dataset: str | None = None, tenant: str | None = None, as_of: str | None = None,
+                     include_expired: bool = False, agreement: str | None = None) -> list[Hit]:
+    k = max(1, min(int(k), MAX_HITS))
+    day = (date.fromisoformat(as_of) if as_of else date.today()).isoformat()
+    search = _Search(reader, index, embedder.embed([query])[0], dataset, tenant, day, include_expired)
+
+    agreements = [agreement.strip().upper()] if agreement else agreements_in(query)
+    per_agreement = [search.best(k, ids) for a in agreements if (ids := reader.documents_of_agreement(a))]
+    if per_agreement:
+        hits = [h for turn in zip_longest(*per_agreement) for h in turn if h][:k]
+    else:
+        hits = search.best(k)
+    for number, why in _related(reader, query, hits, day):
+        hits += [{**h, "related": why} for h in search.best(1, reader.documents_numbered(number))]
+    return hits
+
+
+def _related(reader: PassageReader, query: str, hits: list[Hit], day: str) -> list[tuple[str, str]]:
+    """(doc_number, why) of loaded texts the answer also depends on."""
+    found = list(dict.fromkeys(h["doc_number"] for h in hits if h["doc_number"]))
+    wanted = {number: "named in the question" for number in doc_numbers_in(query)}
+    for number in found:
+        for relation in reader.amendments(number, day):
+            other, why = relation_seen_from(number, *relation)
+            wanted.setdefault(other, why)
+    loaded = reader.loaded_numbers(list(wanted))
+    return [(n, why) for n, why in wanted.items() if n not in found and n in loaded][:MAX_RELATED]
+
+
+def _hit(row: dict[str, Any], score: float, day: str) -> Hit:
+    text = row["text"] or ""
+    if row["retention"] == "excerpt_only":
+        text = text[: row["excerpt_max_chars"] or 300]
+    return {"chunk_id": row["chunk_id"], "evidence_id": row["evidence_id"], "score": round(score, 4),
+            "title": row["title"], "dataset_code": row["dataset_code"], "doc_type": row["doc_type"],
+            "pages": [row["page_from"], row["page_to"]], "section": " > ".join(row["section_path"] or []),
+            "url": row["canonical_url"], "published_at": row["published_at"], "may_quote": row["may_quote"],
+            "doc_number": row["doc_number"], "legal_status": row["legal_status"] if row["doc_number"] else None,
+            "status_on": day, "effective_from": row["effective_from"], "in_force_until": row["in_force_until"],
+            "repealed_by": row["repealed_by"], "amended_by": row["amended_by"], "related": None,
+            "text": text[:MAX_TEXT] if row["retention"] != "metadata_only" else None}

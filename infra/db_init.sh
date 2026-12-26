@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the database once, then create optional local logins.
-# Draft by Claude, 2026-12-17. Linux and macOS version of db/build_db.ps1: run it
+# Linux and macOS version of db/build_db.ps1: run it
 # on a host with psql, with PGHOST, PGPORT, PGUSER and PGPASSWORD set.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"

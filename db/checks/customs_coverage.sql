@@ -1,4 +1,4 @@
--- Xuất khẩu và nhập khẩu theo Hải quan từ 2024: tháng nào đã có, và số có tự khớp không. Draft by Claude, 2026-12-23.
+-- Xuất khẩu và nhập khẩu theo Hải quan từ 2024: tháng nào đã có, và số có tự khớp không.
 -- Chạy: psql -d mi -f db/checks/customs_coverage.sql
 -- lech_nhom = tổng các nhóm trừ tổng trị giá trong tháng (015.T, 016.T); đơn vị USD, đúng thì bằng 0 hoặc vài USD do làm tròn.
 -- lech_luy_ke_trieu (triệu USD) = cộng các tháng từ tháng 1 trừ số lũy kế cùng biểu; khác 0 khi Hải quan điều chỉnh

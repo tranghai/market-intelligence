@@ -1,5 +1,5 @@
 # Local data foundation: PostgreSQL on your machine, Qdrant and MinIO in Docker.
-# Draft by Claude, 2026-12-17. Linux and macOS; on Windows use the commands in docs/RUN.md.
+# Linux and macOS; on Windows use the commands in docs/RUN.md.
 # Needs psql on PATH with PGHOST, PGPORT, PGUSER and PGPASSWORD set, Docker with the
 # compose plugin, and a .env copied from .env.example.
 
