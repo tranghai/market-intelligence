@@ -46,12 +46,12 @@ python -m mi                                                                   #
 ## Layout
 
 ```
-src/mi/            the Python package, in four layers (docs/architecture.md)
-  domain/            business rules and data types, no I/O
-  application/       use cases, and the ports they need
-  infrastructure/    PostgreSQL, Qdrant, MinIO, HTTP, data sources, models
+src/mi/            the Python package (docs/architecture.md); each block has the layers domain, application, infrastructure
+  data_pipeline/     prepares the data: fetch, parse, check, load, index
+  retrieval/         reads it: the four tools of the gateway, golden check
+  shared/            what both need: document and legal rules, embedding, vector index, chat models
   entrypoints/       commands, MCP server, settings, wiring
-tests/             one folder per layer; tests/integration needs a built database
+tests/             one folder per block; tests/integration needs a built database
 evals/golden/      golden questions (YAML): export_w1, import_w1, fta_w1, pilot_draft (weeks 2 to 4)
 registry/          reviewed sources, Customs table addresses, FTA texts and legal register
 db/                migrations (forward only), seeds, reference data, roles, checks, build scripts

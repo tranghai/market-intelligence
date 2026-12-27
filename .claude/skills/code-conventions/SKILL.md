@@ -52,7 +52,7 @@ a tool cannot see.
 
 ## Tests
 
-- `unittest`, in the folder of the layer. Test names state the behaviour: `test_repealed_text_is_left_out`.
+- `unittest`, in the folder of the block. Test names state the behaviour: `test_repealed_text_is_left_out`.
 - Test what a caller sees. Fakes implement the port; do not patch modules.
 - One test per behaviour, including the failure case. No test that only repeats the code or a constant.
 - Fix a bug by writing the failing test first. Made-up numbers are marked as invented.

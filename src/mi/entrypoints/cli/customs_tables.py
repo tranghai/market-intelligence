@@ -20,14 +20,14 @@ import sys
 from dataclasses import replace
 from datetime import date
 
-from mi.application.ingestion.sync_customs_tables import DATASET, RESERVED_REQUESTS, CustomsDownload, CustomsLoad
-from mi.application.ports.storage import StoreUnavailable
-from mi.domain.customs_tables import Table, TableCatalog
+from mi.data_pipeline.application.ports.storage import StoreUnavailable
+from mi.data_pipeline.application.sync_customs_tables import DATASET, RESERVED_REQUESTS, CustomsDownload, CustomsLoad
+from mi.data_pipeline.domain.customs_tables import Table, TableCatalog
+from mi.data_pipeline.infrastructure.postgres.connection import connect_ingest
+from mi.data_pipeline.infrastructure.sources.customs import read_points
+from mi.data_pipeline.infrastructure.storage.local import LocalTableFolder
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import REGISTRY_DIR, Settings
-from mi.infrastructure.postgres.connection import connect_ingest
-from mi.infrastructure.sources.customs import read_points
-from mi.infrastructure.storage.local import LocalTableFolder
 
 ADDRESSES = REGISTRY_DIR / "customs_addresses.tsv"
 STOPPED = {"limit": "Hết lượt tải hôm nay: chạy lại vào ngày mai để tải tiếp.",

@@ -11,12 +11,12 @@ import argparse
 from datetime import date
 from pathlib import Path
 
-from mi.application.documents.legal_register import load_register
-from mi.application.ports.documents import RegisterStatus
+from mi.data_pipeline.application.legal_register import load_register
+from mi.data_pipeline.application.ports.documents import RegisterStatus
+from mi.data_pipeline.infrastructure.postgres.connection import connect_ingest
+from mi.data_pipeline.infrastructure.postgres.legal_register import PostgresLegalRegister
 from mi.entrypoints.settings import REGISTRY_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
-from mi.infrastructure.postgres.connection import connect_ingest
-from mi.infrastructure.postgres.legal_register import PostgresLegalRegister
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:

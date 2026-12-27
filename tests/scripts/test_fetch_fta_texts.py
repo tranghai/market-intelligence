@@ -63,7 +63,7 @@ class FetchTest(unittest.TestCase):
     def test_real_list_names_match_numbers(self):
         import yaml
 
-        from mi.domain.legal import doc_number_of
+        from mi.shared.domain.legal import doc_number_of
         texts = yaml.safe_load((ROOT / "registry" / "fta_sources.yaml").read_text(encoding="utf-8"))["texts"]
         for w in texts:
             self.assertEqual(doc_number_of("", w["name"] + ".pdf"), w["doc_number"], w["name"])

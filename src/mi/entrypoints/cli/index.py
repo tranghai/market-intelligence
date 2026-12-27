@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import argparse
 
-from mi.application.documents.index_documents import index_documents
+from mi.data_pipeline.application.index_documents import index_documents
+from mi.data_pipeline.infrastructure.postgres.connection import connect_ingest
+from mi.data_pipeline.infrastructure.postgres.index_queue import PostgresIndexQueue
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import Settings
-from mi.infrastructure.postgres.connection import connect_ingest
-from mi.infrastructure.postgres.index_queue import PostgresIndexQueue
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:

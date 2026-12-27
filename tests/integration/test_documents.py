@@ -9,12 +9,12 @@ import psycopg
 
 from integration import COLLECTION, DB_READY, approve, gateway_connection, ingest_connection, memory_index, run_dataset
 from made_up_sources import RULES_TEXT
-from mi.application.documents.index_documents import index_documents
+from mi.data_pipeline.application.index_documents import index_documents
+from mi.data_pipeline.infrastructure.postgres.index_queue import PostgresIndexQueue
+from mi.data_pipeline.infrastructure.sources import documents
+from mi.data_pipeline.infrastructure.storage.local import LocalStore
 from mi.entrypoints import bootstrap
-from mi.infrastructure.embedding.hashing import HashEmbedder
-from mi.infrastructure.postgres.index_queue import PostgresIndexQueue
-from mi.infrastructure.sources import documents
-from mi.infrastructure.storage.local import LocalStore
+from mi.shared.infrastructure.embedding.hashing import HashEmbedder
 
 
 @unittest.skipUnless(DB_READY, "needs PGDATABASE (a built database)")

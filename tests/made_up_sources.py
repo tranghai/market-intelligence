@@ -5,7 +5,7 @@ import urllib.parse
 import zipfile
 from pathlib import Path
 
-from mi.application.ports.sources import FetchFailed, Response
+from mi.data_pipeline.application.ports.sources import FetchFailed, Response
 
 RULES_TEXT = """BỘ CÔNG THƯƠNG
 THÔNG TƯ QUY ĐỊNH VỀ QUY TẮC XUẤT XỨ HÀNG HÓA TRONG HIỆP ĐỊNH THỬ NGHIỆM

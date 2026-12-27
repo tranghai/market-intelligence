@@ -8,7 +8,7 @@ SRC = Path(__file__).resolve().parents[1] / "src" / "mi"
 SQL = re.compile(r"^\s*(SELECT\s.+\sFROM|WITH\s.+\sAS\s*\(|INSERT\s+INTO|UPDATE\s.+\sSET|DELETE\s+FROM)\s", re.S)
 VAGUE = {"utils", "util", "helpers", "helper", "common", "misc", "manager", "base"}
 MAX_LINES = 300
-LONGER = {"infrastructure/sources/customs.py": 509}      # to be split; lower the number, never raise it
+LONGER = {"data_pipeline/infrastructure/sources/customs.py": 509}      # to be split; lower the number, never raise it
 
 
 def modules():
@@ -17,8 +17,8 @@ def modules():
 
 
 def found(hit, *, except_in):
-    """Files outside except_in with a node that hit() accepts, as "file:line"."""
-    return [f"{name}:{node.lineno}" for name, text in modules() if not name.startswith(except_in)
+    """Files whose path does not contain except_in, with a node that hit() accepts, as "file:line"."""
+    return [f"{name}:{node.lineno}" for name, text in modules() if except_in not in name
             for node in ast.walk(ast.parse(text)) if hit(node)]
 
 
@@ -31,12 +31,12 @@ class ArchitectureTest(unittest.TestCase):
     def test_sql_is_only_in_the_postgres_adapters(self):
         def is_sql(node):
             return isinstance(node, ast.Constant) and isinstance(node.value, str) and bool(SQL.match(node.value))
-        self.assertEqual(found(is_sql, except_in="infrastructure/postgres/"), [])
+        self.assertEqual(found(is_sql, except_in="/infrastructure/postgres/"), [])
 
     def test_ports_are_only_in_the_application_layer(self):
         def is_port(node):
             return isinstance(node, ast.ClassDef) and any(getattr(b, "id", None) == "Protocol" for b in node.bases)
-        self.assertEqual(found(is_port, except_in="application/ports/"), [])
+        self.assertEqual(found(is_port, except_in="/application/ports"), [])
 
     def test_modules_have_a_real_name(self):
         self.assertEqual([name for name, _ in modules() if VAGUE & set(name.removesuffix(".py").split("/"))], [])

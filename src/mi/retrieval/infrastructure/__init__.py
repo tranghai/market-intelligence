@@ -1,0 +1,1 @@
+"""Adapters of reading data."""

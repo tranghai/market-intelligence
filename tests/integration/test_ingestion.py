@@ -11,10 +11,10 @@ import psycopg
 
 from integration import DB_READY, approve, ingest_connection, run_dataset
 from made_up_sources import T013_2026, FakeApis, customs_page, t013, t016, t020, t021
-from mi.application.ports.sources import Response
-from mi.infrastructure.sources import customs
-from mi.infrastructure.sources.comtrade import M49_TO_ISO3
-from mi.infrastructure.storage.local import LocalStore
+from mi.data_pipeline.application.ports.sources import Response
+from mi.data_pipeline.infrastructure.sources import customs
+from mi.data_pipeline.infrastructure.sources.comtrade import M49_TO_ISO3
+from mi.data_pipeline.infrastructure.storage.local import LocalStore
 
 
 @unittest.skipUnless(DB_READY, "needs PGDATABASE (a built database)")

@@ -15,8 +15,8 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 from mi.entrypoints.settings import REPO_ROOT, Settings
-from mi.infrastructure.llm.chat import complete
-from mi.infrastructure.llm.roles import LLMConfigError, all_settings, settings_for
+from mi.shared.infrastructure.llm.chat import complete
+from mi.shared.infrastructure.llm.roles import LLMConfigError, all_settings, settings_for
 
 # Model ids that are not chat models (embeddings, rerankers, safety, vision, speech, images).
 NOT_CHAT = re.compile(

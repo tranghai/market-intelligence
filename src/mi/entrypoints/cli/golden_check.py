@@ -11,12 +11,12 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from mi.application.evaluation.golden_check import OK_STATES, RetrievalCheck, check_ids, count_states
-from mi.application.evaluation.golden_check import run as run_checks
-from mi.application.retrieval.tools import RetrievalTools
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import GOLDEN_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
+from mi.retrieval.application.golden_check import OK_STATES, RetrievalCheck, check_ids, count_states
+from mi.retrieval.application.golden_check import run as run_checks
+from mi.retrieval.application.tools import RetrievalTools
 
 DEFAULT_FILES = [GOLDEN_DIR / "export_w1.yaml", GOLDEN_DIR / "fta_w1.yaml"]
 NOTES = {"MISSING": "MISSING: no such row an agent can read. Either the file was not loaded, or the dataset "

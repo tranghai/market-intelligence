@@ -19,11 +19,11 @@ import os
 from dataclasses import replace
 from typing import Any
 
-from mi.application.ports.storage import StoreUnavailable
-from mi.domain.ingestion import RunSummary
+from mi.data_pipeline.application.ports.storage import StoreUnavailable
+from mi.data_pipeline.domain.ingestion import RunSummary
+from mi.data_pipeline.infrastructure.postgres.connection import connect_ingest
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import Settings
-from mi.infrastructure.postgres.connection import connect_ingest
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
