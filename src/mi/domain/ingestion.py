@@ -86,7 +86,6 @@ class RunSummary:
     state: str                        # RUNNING, SUCCEEDED, PARTIAL_SUCCESS, QUARANTINED or FAILED
     records_fetched: int = 0
     raw_new: int = 0
-    raw_unchanged: int = 0
     rows_new: int = 0
     rows_revised: int = 0
     rows_unchanged: int = 0

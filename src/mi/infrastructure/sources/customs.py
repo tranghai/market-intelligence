@@ -296,7 +296,7 @@ def read_header(table: Table, pages: list[list[Word]]) -> None:
             break
 
 
-def parse_tables(pages: list[list[Word]]) -> Table:
+def parse_tables(pages: list[list[Word]]) -> Table:  # noqa: C901 - to be split
     """Rows of a Customs table, with each number put in its column."""
     table = Table()
     read_header(table, pages)
@@ -390,7 +390,7 @@ def _quote(form: str, row: Row) -> str:
     return f"Biểu {form}: " + " | ".join(parts + nums)
 
 
-def to_points(table: Table) -> tuple[list[TradePoint], list[dict[str, Any]]]:
+def to_points(table: Table) -> tuple[list[TradePoint], list[dict[str, Any]]]:  # noqa: C901 - to be split
     """TradePoints for every value of the table, and what could not be used."""
     skipped = list(table.skipped)
     form, y, m = table.form, table.year, table.month
@@ -455,25 +455,6 @@ def to_points(table: Table) -> tuple[list[TradePoint], list[dict[str, Any]]]:
     for name, n in bad_countries.items():
         skipped.append({"reason": "unknown_country", "country": name, "rows": n})
     return points, skipped
-
-
-def check_sums(table: Table) -> list[dict[str, Any]]:
-    """Groups that do not add up to their total (sub-items excluded), per block and column."""
-    blocks: dict[str | None, list[Row]] = {}
-    for r in table.rows:
-        blocks.setdefault(r.country if table.form in COUNTRY_FORMS else None, []).append(r)
-    out = []
-    for name, rows in blocks.items():
-        total = next((r for r in rows if r.kind in ("total", "country")), None)
-        if total is None:
-            continue
-        for col in ("m_val", "ytd_val"):
-            if col not in total.cells:
-                continue
-            s = sum(vn_int(r.cells[col]) for r in rows if r.kind == "group" and col in r.cells)
-            if s != vn_int(total.cells[col]):
-                out.append({"block": name, "column": col, "total": str(vn_int(total.cells[col])), "sum": str(s)})
-    return out
 
 
 def release_date_from_url(url: str | None) -> date | None:

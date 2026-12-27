@@ -89,7 +89,7 @@ class FakeApis:
         self.comtrade_only_unknown = False
         self.calls: list[tuple[str, dict]] = []
 
-    def __call__(self, url, headers, timeout):
+    def __call__(self, url, headers, timeout):  # noqa: C901 - one branch for each address
         self.calls.append((url, headers))
         u = urllib.parse.urlsplit(url)
         if u.path == "/robots.txt":

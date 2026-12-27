@@ -16,7 +16,7 @@ dependencies = [
 # BGE-M3 embeddings for the document index (python -m mi index); brings torch.
 embed = ["FlagEmbedding==1.4.2"]
 # Checks that CI runs.
-dev = ["import-linter==2.18", "ruff==0.17.8"]
+dev = ["import-linter==2.18", "ruff==0.17.8", "vulture==2.16"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -30,11 +30,41 @@ line-length = 120
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
-ignore = ["B905"]      # zip() without strict=
+select = [
+  "E", "F", "I", "B", "UP",       # style, mistakes, imports, current syntax
+  "ARG", "ERA", "T20",            # leftovers: unused arguments, commented-out code, prints
+  "C4", "PIE", "RET", "SIM",      # needless code
+  "C90", "N",                     # functions that do too much, names
+  "BLE", "S",                     # exceptions that swallow everything, security
+]
+ignore = [
+  "ARG002",   # a method of a port takes what the port says, used or not
+  "B905",     # zip() without strict=
+  "N818",     # exceptions say what happened: PolicyBlocked, FetchFailed
+  "SIM108",   # if/else is often easier to read than one long line
+  "S101",     # assert states what the code above made sure of
+]
+mccabe.max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["E501"]  # made-up tables and SQL are easier to read on one line
+"src/mi/entrypoints/cli/**" = ["ARG001", "T20"]           # run(args, settings) is the same for every command
+"src/mi/infrastructure/http/polite_fetcher.py" = ["S310"]  # this is where the scheme and domain are checked
+"src/mi/infrastructure/llm/chat.py" = ["S310"]             # the address comes from .env
+"src/mi/infrastructure/parsing/text.py" = ["S314"]         # Python's expat (2.4.1+) limits entity expansion
+"src/mi/infrastructure/sources/rss.py" = ["S314"]
+"{scripts,infra}/**" = ["S310", "S603", "S607", "T20"]     # run by a person, with fixed commands and addresses
+"tests/**" = ["ARG", "E501", "S"]                          # fakes, long made-up tables, throwaway passwords
+
+# Code nobody uses. Tests are left out: code that only a test calls is dead too.
+[tool.vulture]
+paths = ["src", "scripts", "infra"]
+ignore_decorators = ["@mcp.tool"]
+ignore_names = [
+  "list_datasets",                                         # called by name in the gateway
+  "may_transform", "cite_only",                            # columns of catalog.dataset_rights
+  "handle_*", "attrs",                                     # html.parser calls them
+  "Visible", "DisplayAlerts", "AutomationSecurity",        # settings of Word
+]
 
 # The four layers (docs/architecture.md). Run: lint-imports
 [tool.importlinter]

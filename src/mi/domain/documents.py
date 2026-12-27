@@ -38,7 +38,6 @@ class DocumentItem:
 
 @dataclass
 class DocumentLoadResult:
-    new_documents: int = 0
     new_versions: int = 0
     unchanged: int = 0
     chunks: int = 0

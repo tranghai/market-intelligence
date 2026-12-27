@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from typing import Any
 
 from psycopg import Connection
@@ -45,10 +46,8 @@ class Gateway:
         conn = self._connection()
         tools: RetrievalTools = bootstrap.retrieval_tools(conn, self._search, self._tenant)
         result = getattr(tools, tool)(**args)
-        try:
+        with suppress(Exception):      # the audit row must never hide the answer
             record_tool_call(conn, tool, args, _row_count(result), round((time.monotonic() - started) * 1000))
-        except Exception:              # the audit row must never hide the answer
-            pass
         return result
 
 

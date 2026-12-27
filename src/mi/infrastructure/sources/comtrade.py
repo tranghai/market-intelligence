@@ -62,7 +62,7 @@ def _geo(iso: str) -> tuple[str, str]:
 
 
 class ComtradeConnector:
-    secret_ref = "env:COMTRADE_API_KEY"       # the catalog names no secret for its datasets
+    secret_ref = "env:COMTRADE_API_KEY"  # noqa: S105 - a name, not a key; the catalog names none for its datasets
 
     def _years(self, ctx: FetchContext) -> list[int]:
         start = int(ctx.config.get("start_year", 2022))

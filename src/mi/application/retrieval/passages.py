@@ -76,7 +76,7 @@ def search_documents(reader: PassageReader, index: VectorIndex, embedder: Embedd
 def _related(reader: PassageReader, query: str, hits: list[Hit], day: str) -> list[tuple[str, str]]:
     """(doc_number, why) of loaded texts the answer also depends on."""
     found = list(dict.fromkeys(h["doc_number"] for h in hits if h["doc_number"]))
-    wanted = {number: "named in the question" for number in doc_numbers_in(query)}
+    wanted = dict.fromkeys(doc_numbers_in(query), "named in the question")
     for number in found:
         for relation in reader.amendments(number, day):
             other, why = relation_seen_from(number, *relation)

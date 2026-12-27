@@ -47,7 +47,7 @@ def norm(v):
     return v
 
 
-def main(path: str) -> int:
+def main(path: str) -> int:  # noqa: C901 - to be split
     reg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     wanted = {d["dataset_code"]: d for d in reg.get("datasets", [])}
     with psycopg.connect() as conn:

@@ -96,7 +96,7 @@ class DatasetRunner:
 
         try:
             loaded = self._load(dataset, run_id, fetched)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the run must record why it failed
             return self._finish(run_id, summary, "FAILED", "LOAD_ERROR", f"{type(exc).__name__}: {exc}"[:500])
         return self._keep_or_reject(dataset, run_id, ctx, connector, fetched, loaded, summary)
 
@@ -119,7 +119,6 @@ class DatasetRunner:
             out.records.append(record)
             asset_id, is_new = self._keep_original(dataset, run_id, record)
             summary.raw_new += is_new
-            summary.raw_unchanged += not is_new
             out.batches.append((connector.parse(record), asset_id, record.release_date))
             self.uow.commit()
         return out

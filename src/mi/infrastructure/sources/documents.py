@@ -79,7 +79,7 @@ class LocalDocumentConnector:
                                  canonical_url=m["canonical_url"], title=m["titles"].get(record.file_name),
                                  doc_type=m["doc_type"], publisher=m["publisher"], sector_codes=m["sector_codes"],
                                  max_chars=m["max_chars"], overlap=m["overlap"])
-        except Exception as exc:          # one unreadable file must not stop the others
+        except Exception as exc:  # noqa: BLE001 - one unreadable file must not stop the others
             return ParsedBatch(skipped=[{"reason": "document_not_read", "file": record.file_name,
                                          "error": f"{type(exc).__name__}: {exc}"[:300]}])
         if not doc.chunks:

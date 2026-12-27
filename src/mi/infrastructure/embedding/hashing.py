@@ -20,7 +20,7 @@ class HashEmbedder:
     def _vectors(text: str) -> Vectors:
         counts: dict[int, float] = {}
         for token in re.findall(r"\w+", text.lower()):
-            h = int.from_bytes(hashlib.sha1(token.encode()).digest()[:4], "big")
+            h = int.from_bytes(hashlib.sha1(token.encode(), usedforsecurity=False).digest()[:4], "big")
             counts[h] = counts.get(h, 0.0) + 1.0
         dense = [0.0] * DENSE_SIZE
         for h, c in counts.items():

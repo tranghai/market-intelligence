@@ -47,7 +47,7 @@ def index_documents(queue: IndexQueue, index: VectorIndex, embedder: Embedder,
             note = _run_job(job, queue, index, embedder, summary)
             queue.done(job.outbox_id, note)
             summary.jobs += 1
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - recorded with the job, and tried again next time
             queue.failed(job.outbox_id, f"{type(exc).__name__}: {exc}"[:500])
             summary.failed += 1
     return summary

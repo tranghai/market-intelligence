@@ -52,7 +52,7 @@ def probe_nim(env: Mapping[str, str]) -> int:
             print(f"  OK    {secs:5.1f}s  {model_id}")
         except urllib.error.HTTPError as exc:
             print(f"  --    HTTP {exc.code}  {model_id}")
-        except Exception as exc:  # timeouts and resets: the model is not usable now
+        except Exception as exc:  # noqa: BLE001 - timeouts and resets: the model is not usable now
             print(f"  --    {type(exc).__name__}  {model_id}")
         time.sleep(2)
     print(f"\n{len(ok)} models answered. Fastest first:")
@@ -94,7 +94,7 @@ def main() -> int:
             detail = exc.read().decode(errors="replace")[:200]
             hint = f" (run: ollama pull {s.model})" if s.provider == "ollama" and exc.code == 404 else ""
             print(f"FAIL  {s.role:7} HTTP {exc.code} for {s.model}: {detail}{hint}")
-        except Exception as exc:  # report every role, then exit non-zero
+        except Exception as exc:  # noqa: BLE001 - report every role, then exit non-zero
             failed += 1
             hint = f" (is Ollama running at {s.base_url}?)" if s.provider == "ollama" else ""
             print(f"FAIL  {s.role:7} {type(exc).__name__}: {exc}{hint}")
@@ -104,7 +104,7 @@ def main() -> int:
             with urllib.request.urlopen(local[0].base_url.removesuffix("/v1") + "/api/ps", timeout=10) as resp:
                 for line in ollama_context_note(json.load(resp), {s.model for s in local}):
                     print(line)
-        except Exception as exc:  # only a check; the calls above already said whether it answers
+        except Exception as exc:  # noqa: BLE001 - the calls above already said whether it answers
             print(f"NOTE  could not read the context length from Ollama: {type(exc).__name__}")
     return 1 if failed else 0
 

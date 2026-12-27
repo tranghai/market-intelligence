@@ -69,8 +69,8 @@ def dataset_runner(conn: Connection, store: ObjectStore, settings: Settings,
 def code_version() -> str | None:
     """The commit a run was made with."""
     try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5,
-                              cwd=REPO_ROOT).stdout.strip() or None
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"],  # noqa: S607 - a fixed command
+                              capture_output=True, text=True, timeout=5, cwd=REPO_ROOT).stdout.strip() or None
     except (OSError, subprocess.SubprocessError):
         return None
 
