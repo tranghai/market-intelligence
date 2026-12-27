@@ -236,6 +236,8 @@ Every setting is in `.env`; no code changes. NVIDIA NIM is the default.
 
 | To do this | Change in `.env` |
 | --- | --- |
+| Use OpenAI for every role | `MI_LLM_PROVIDER=openai` and fill `OPENAI_API_KEY` |
+| OpenAI for the agents, judge on NIM | `MI_LLM_PROVIDER=openai` and `MI_JUDGE_PROVIDER=nim`, with both keys |
 | Use Claude for every role | `MI_LLM_PROVIDER=anthropic` and fill `ANTHROPIC_API_KEY` (then `pip install anthropic`) |
 | Use Ollama on this machine for every role | `MI_LLM_PROVIDER=ollama` (no key; first `ollama pull qwen3.5:4b`) |
 | Go back to NIM | `MI_LLM_PROVIDER=nim` |
@@ -254,7 +256,9 @@ Then check that each role answers:
 python scripts\llm_check.py
 ```
 
-It prints each role's provider and model, then `OK` or `FAIL` with the error for each.
+It prints each role's provider and model, then `OK` or `FAIL` with the error for each: a short answer, then what
+the agents need from that role: JSON that follows a schema (agent, judge) or a tool call (worker). With OpenAI keep
+`gpt-6-luna` as the worker: the larger GPT-6 models do not call tools through this API.
 NIM does not offer every catalog model to every key, and it retires models often (HTTP 410
 Gone). To see which models answer for your key right now:
 
