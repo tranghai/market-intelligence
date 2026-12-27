@@ -48,10 +48,10 @@ mccabe.max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
 "src/mi/entrypoints/cli/**" = ["ARG001", "T20"]           # run(args, settings) is the same for every command
-"src/mi/infrastructure/http/polite_fetcher.py" = ["S310"]  # this is where the scheme and domain are checked
-"src/mi/infrastructure/llm/chat.py" = ["S310"]             # the address comes from .env
-"src/mi/infrastructure/parsing/text.py" = ["S314"]         # Python's expat (2.4.1+) limits entity expansion
-"src/mi/infrastructure/sources/rss.py" = ["S314"]
+"src/mi/data_pipeline/infrastructure/http/polite_fetcher.py" = ["S310"]  # this is where the scheme and domain are checked
+"src/mi/shared/infrastructure/llm/chat.py" = ["S310"]  # the address comes from .env
+"src/mi/data_pipeline/infrastructure/parsing/text.py" = ["S314"]  # Python's expat (2.4.1+) limits entity expansion
+"src/mi/data_pipeline/infrastructure/sources/rss.py" = ["S314"]
 "{scripts,infra}/**" = ["S310", "S603", "S607", "T20"]     # run by a person, with fixed commands and addresses
 "tests/**" = ["ARG", "E501", "S"]                          # fakes, long made-up tables, throwaway passwords
 
@@ -66,18 +66,36 @@ ignore_names = [
   "Visible", "DisplayAlerts", "AutomationSecurity",        # settings of Word
 ]
 
-# The four layers (docs/architecture.md). Run: lint-imports
+# Blocks, and the layers inside each (docs/architecture.md). Run: python scripts/check.py
 [tool.importlinter]
 root_package = "mi"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Layers: entrypoints -> infrastructure -> application -> domain"
+name = "Blocks: loading and reading data do not know each other; both may use shared"
 type = "layers"
-layers = ["mi.entrypoints", "mi.infrastructure", "mi.application", "mi.domain"]
+layers = ["mi.entrypoints", "mi.data_pipeline | mi.retrieval", "mi.shared"]
+
+[[tool.importlinter.contracts]]
+name = "Layers in each block: infrastructure -> application -> domain"
+type = "layers"
+containers = ["mi.data_pipeline", "mi.retrieval", "mi.shared"]
+layers = ["infrastructure", "application", "(domain)"]
+
+[[tool.importlinter.contracts]]
+name = "Layers across blocks: application uses no infrastructure"
+type = "forbidden"
+source_modules = ["mi.*.application", "mi.*.domain"]
+forbidden_modules = ["mi.*.infrastructure"]
+
+[[tool.importlinter.contracts]]
+name = "Layers across blocks: domain uses only domain"
+type = "forbidden"
+source_modules = ["mi.*.domain"]
+forbidden_modules = ["mi.*.application"]
 
 [[tool.importlinter.contracts]]
 name = "Domain and application know no database, index, protocol or file library"
 type = "forbidden"
-source_modules = ["mi.domain", "mi.application"]
+source_modules = ["mi.*.domain", "mi.*.application"]
 forbidden_modules = ["psycopg", "qdrant_client", "minio", "mcp", "pdfplumber", "yaml"]

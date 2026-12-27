@@ -6,11 +6,11 @@ import os
 import psycopg
 from qdrant_client import QdrantClient, models
 
-from mi.domain.ingestion import RunSummary
+from mi.data_pipeline.domain.ingestion import RunSummary
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import Settings
-from mi.infrastructure.embedding.hashing import DENSE_SIZE
-from mi.infrastructure.qdrant.vector_index import QdrantIndex
+from mi.shared.infrastructure.embedding.hashing import DENSE_SIZE
+from mi.shared.infrastructure.qdrant.vector_index import QdrantIndex
 
 DB_READY = bool(os.environ.get("PGDATABASE"))
 COLLECTION = "mi_chunks_v1"

@@ -8,10 +8,10 @@ from typing import Any
 
 from psycopg import Connection
 
-from mi.application.retrieval.tools import RetrievalTools
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import Settings
-from mi.infrastructure.postgres.audit import record_tool_call
+from mi.retrieval.application.tools import RetrievalTools
+from mi.retrieval.infrastructure.postgres.audit import record_tool_call
 
 
 class Budget:

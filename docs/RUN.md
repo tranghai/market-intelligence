@@ -334,7 +334,7 @@ table's year to date is stored as the year (frequency `Y`). The official table (
 thức") replaces the preliminary one ("Sơ bộ") even where the numbers are equal, and a
 preliminary table read later never replaces official figures. A commodity group Customs
 has not printed before stops the run (`unmapped_group`) until it is added to
-`src/mi/infrastructure/sources/customs.py` and a migration; a country not yet mapped is skipped and
+`src/mi/data_pipeline/infrastructure/sources/customs.py` and a migration; a country not yet mapped is skipped and
 listed in `ingest.quarantine_records`.
 
 ### Which HS codes a commodity group covers
@@ -417,7 +417,7 @@ python -m mi search "quy tắc xuất xứ hàng dệt may trong EVFTA"
 The runner splits each text by chapter and article (tables keep their header row on every
 chunk), writes `doc.documents`, a version, the chunks and one evidence row per chunk with its
 pages, section and character span, and queues the chunks in `ops.index_outbox`. The same file
-again adds nothing, unless the chunker changed since (`CHUNKER` in `src/mi/domain/chunking.py`); changed text adds a
+again adds nothing, unless the chunker changed since (`CHUNKER` in `src/mi/data_pipeline/domain/chunking.py`); changed text adds a
 version and queues the old chunks for deletion. A file loaded without its address and given again with
 `--source-url` keeps its document and gets the address. The
 indexer embeds with BGE-M3 (GPU in fp16 if torch sees CUDA, otherwise CPU; the model, about

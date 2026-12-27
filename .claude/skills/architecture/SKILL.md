@@ -1,6 +1,6 @@
 ---
 name: architecture
-description: Where code goes in the mi package and what it may import (clean architecture, ports and adapters). Use before adding or moving a file, class, dependency, port, use case, data source, gateway tool, command or agent step, when planning a feature, and when lint-imports or tests/test_architecture.py fails.
+description: Where code goes in the mi package and what it may import (blocks, clean architecture, ports and adapters). Use before adding or moving a file, class, dependency, port, use case, data source, gateway tool, command or agent step, when planning a feature, and when lint-imports or tests/test_architecture.py fails.
 ---
 
 # Architecture
@@ -9,7 +9,19 @@ The point of the layers: business rules can be read, tested and explained withou
 and a technology can be swapped by writing one adapter. A shortcut across layers takes that away for everyone after
 you, so CI refuses it.
 
-`docs/architecture.md` has the full tables. Read its "Code layers" section when you plan a new use case.
+`docs/architecture.md` has the full tables. Read its "Code" section when you plan a new use case.
+
+## Pick the block
+
+| The code | Block |
+| --- | --- |
+| runs before anyone asks: fetch, parse, check, load, index | `data_pipeline` |
+| reads prepared data for a question | `retrieval` |
+| is needed by two blocks today | `shared` |
+| is a command, a protocol server, settings or wiring | `entrypoints` |
+
+`data_pipeline` and `retrieval` never import each other; they meet in PostgreSQL and Qdrant. When you want such an
+import, either the code belongs in `shared`, or the data should be stored by one and read by the other.
 
 ## Pick the layer
 
@@ -17,7 +29,7 @@ Ask in this order and stop at the first yes.
 
 1. Would the rule still be true with other software, on paper? -> `domain`. Standard library only, no I/O, no clock
    or random value taken inside: pass them in.
-2. Is it the order of steps of one thing the system does for someone? -> `application/<area>/<verb_noun>.py`. It gets
+2. Is it the order of steps of one thing the system does for someone? -> `application/<verb_noun>.py`. It gets
    everything from outside through ports.
 3. Does it speak to one technology (SQL, Qdrant, HTTP, a file format, a model provider)? ->
    `infrastructure/<technology>`. It translates; it does not decide.
@@ -27,8 +39,8 @@ If two answers fit, the function does two things: split it.
 
 ## Rules
 
-- **Imports go down only:** `entrypoints -> infrastructure -> application -> domain`.
-- **A port belongs to the use case that needs it.** Put the `Protocol` in `application/ports`, name it after what the
+- **Imports go down only:** `infrastructure -> application -> domain`, in the same block or in `shared`.
+- **A port belongs to the use case that needs it.** Put the `Protocol` in the block's `application/ports`, name it after what the
   use case wants (`EvidenceReader`), not after the technology (`PostgresClient`), and give it only the methods that
   are called today.
 - **Adapters are chosen in `entrypoints/bootstrap.py` and nowhere else.** No use case builds its own adapter.
@@ -37,8 +49,8 @@ If two answers fit, the function does two things: split it.
 - **Rows stop at the adapter.** Return a dataclass or plain values, never a cursor, a driver type or a framework object.
 - **Framework types stay in `infrastructure` and `entrypoints`.** LangChain, LangGraph, MCP and psycopg names never
   appear in `domain` or `application`.
-- **Agents read data only through the gateway.** Their steps live in `application/research` and import neither
-  `application.retrieval` nor `application.ingestion`.
+- **Agents read data only through the gateway.** They get a block of their own, `research`, which imports neither
+  `data_pipeline` nor `retrieval`.
 - **What stays in the database, stays there:** tenant isolation, `catalog.can_fetch`, licence limits,
   `doc.legal_status`. Ask the database; do not write a second version in Python.
 
@@ -46,14 +58,14 @@ If two answers fit, the function does two things: split it.
 
 | Adding | Files, in this order |
 | --- | --- |
-| a rule | function in `domain`, its test in `tests/domain` |
+| a rule | function in the block's `domain`, its test in `tests/<block>` |
 | a use case | port, use case, test with a fake port, adapter, wiring in `bootstrap.py`, command or tool |
-| a data source | class in `infrastructure/sources`, its name in `CONNECTORS`, `registry/`, a migration |
-| a gateway tool | use case in `application/retrieval`, method on `RetrievalTools`, description in `mcp_server/server.py` |
+| a data source | class in `data_pipeline/infrastructure/sources`, its name in `CONNECTORS`, `registry/`, a migration |
+| a gateway tool | use case in `retrieval/application`, method on `RetrievalTools`, description in `mcp_server/server.py` |
 | a command | module in `entrypoints/cli` with `add_arguments` and `run`, listed in `COMMANDS` |
 
-Copy the shape of the nearest example: `application/retrieval/evidence.py` with `infrastructure/postgres/evidence.py`
-is the smallest complete one.
+Copy the shape of the nearest example: `application/evidence.py` with `infrastructure/postgres/evidence.py`, both in
+`retrieval`, is the smallest complete one.
 
 ## Before you add
 

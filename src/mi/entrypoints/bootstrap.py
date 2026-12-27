@@ -7,24 +7,24 @@ from typing import Any
 
 from psycopg import Connection
 
-from mi.application.ingestion.run_dataset import DatasetRunner
-from mi.application.ports.embedding import Embedder
-from mi.application.ports.storage import ObjectStore
-from mi.application.ports.vector_index import VectorIndex
-from mi.application.retrieval.tools import RetrievalTools
-from mi.domain.access import AccessPolicy
+from mi.data_pipeline.application.ports.storage import ObjectStore
+from mi.data_pipeline.application.run_dataset import DatasetRunner
+from mi.data_pipeline.domain.access import AccessPolicy
+from mi.data_pipeline.infrastructure.http.polite_fetcher import PoliteFetcher
+from mi.data_pipeline.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
+from mi.data_pipeline.infrastructure.sources import connector_for
+from mi.data_pipeline.infrastructure.storage.local import LocalStore
 from mi.entrypoints.settings import REPO_ROOT, RawStoreSettings, Settings
-from mi.infrastructure.embedding.bge_m3 import BgeM3Embedder
-from mi.infrastructure.embedding.hashing import HashEmbedder
-from mi.infrastructure.http.polite_fetcher import PoliteFetcher
-from mi.infrastructure.postgres.connection import connect_gateway
-from mi.infrastructure.postgres.evidence import PostgresEvidence
-from mi.infrastructure.postgres.metrics import PostgresMetrics
-from mi.infrastructure.postgres.passages import PostgresPassages
-from mi.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
-from mi.infrastructure.qdrant.vector_index import QdrantIndex
-from mi.infrastructure.sources import connector_for
-from mi.infrastructure.storage.local import LocalStore
+from mi.retrieval.application.tools import RetrievalTools
+from mi.retrieval.infrastructure.postgres.connection import connect_gateway
+from mi.retrieval.infrastructure.postgres.evidence import PostgresEvidence
+from mi.retrieval.infrastructure.postgres.metrics import PostgresMetrics
+from mi.retrieval.infrastructure.postgres.passages import PostgresPassages
+from mi.shared.application.ports.embedding import Embedder
+from mi.shared.application.ports.vector_index import VectorIndex
+from mi.shared.infrastructure.embedding.bge_m3 import BgeM3Embedder
+from mi.shared.infrastructure.embedding.hashing import HashEmbedder
+from mi.shared.infrastructure.qdrant.vector_index import QdrantIndex
 
 
 def raw_store(settings: RawStoreSettings) -> ObjectStore:
@@ -34,7 +34,7 @@ def raw_store(settings: RawStoreSettings) -> ObjectStore:
         raise ValueError(f"MI_RAW_STORE={settings.kind!r}; use minio or local")
     if not settings.access_key or not settings.secret_key:
         raise ValueError("MINIO_ROOT_USER and MINIO_ROOT_PASSWORD must be set in .env")
-    from mi.infrastructure.storage.minio import MinioStore
+    from mi.data_pipeline.infrastructure.storage.minio import MinioStore
     return MinioStore(settings.endpoint, settings.access_key, settings.secret_key, settings.bucket,
                       secure=settings.endpoint.startswith("https"))
 

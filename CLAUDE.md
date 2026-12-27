@@ -1,7 +1,7 @@
 # Market Intelligence
 
 Research platform for Vietnamese industries. Data goes through ingestion into PostgreSQL and Qdrant; agents read it
-only through the Retrieval Gateway (MCP). Python 3.12+, one package `mi` in `src/`, four layers.
+only through the Retrieval Gateway (MCP). Python 3.12+, one package `mi` in `src/`: blocks first, layers inside each.
 
 One person reviews every pull request and must be able to explain every line. Write the least code that does the
 job, in the place a reader expects it.
@@ -20,9 +20,10 @@ Read the skill that fits, in `.claude/skills/`:
 
 ## Rules that always hold
 
-- Imports go one way: `entrypoints -> infrastructure -> application -> domain`.
-- SQL only in `infrastructure/postgres` and `db/`. Environment variables only in `entrypoints/settings.py`. Adapters are
-  chosen only in `entrypoints/bootstrap.py`.
+- `data_pipeline` prepares data, `retrieval` reads it, `shared` holds what both need. The first two never import each other.
+- Inside a block imports go one way: `infrastructure -> application -> domain`. `entrypoints` may use every block.
+- SQL only in the `infrastructure/postgres` folders and `db/`. Environment variables only in `entrypoints/settings.py`.
+  Adapters are chosen only in `entrypoints/bootstrap.py`.
 - Numbers come from the database and from code, never from a model's memory.
 - A merged migration is never edited; add a new one.
 - Change only what the task needs. Mention other problems you see; do not fix them in the same diff.
@@ -40,4 +41,4 @@ It must pass before a commit; CI runs the same. If a check is wrong for one line
 
 Integration tests write made-up numbers: point `PGDATABASE` only at a scratch database.
 
-More: `docs/architecture.md` (layers, use cases, where new code goes), `docs/RUN.md` (how to run).
+More: `docs/architecture.md` (blocks, layers, use cases, where new code goes), `docs/RUN.md` (how to run).

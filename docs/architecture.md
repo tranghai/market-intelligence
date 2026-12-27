@@ -78,30 +78,53 @@ erDiagram
   research_runs ||--o{ llm_usage : costs
 ```
 
-## Code layers
+## Code
 
-One package, `mi`, in four layers. A layer uses only the ones below it in this table; `lint-imports` checks that
-in CI.
+One package, `mi`, split first by what a part is for, then by layer.
 
-| Layer | Holds | May use |
+### Blocks
+
+| Block | What it is for | When it runs | May use |
+| --- | --- | --- | --- |
+| `mi.data_pipeline` | prepares the data: fetch, keep the original, parse, check, load, index | by hand or each month, before any question | `shared` |
+| `mi.retrieval` | reads the prepared data: the four tools of the gateway, and the golden check of what they return | while someone asks | `shared` |
+| `mi.shared` | what both must agree on: document and legal rules, the embedding model, the vector index, chat models | | nothing |
+| `mi.entrypoints` | the commands (`python -m mi ...`), the MCP server, `settings.py` (the only reader of `.env`), `bootstrap.py` (the only place that opens connections and picks adapters) | | all blocks |
+
+`data_pipeline` and `retrieval` do not import each other. They meet in PostgreSQL and Qdrant:
+
+```mermaid
+flowchart LR
+  sources[Sources] --> pipeline[data_pipeline]
+  pipeline --> stores[(PostgreSQL, Qdrant)]
+  stores --> retrieval[retrieval]
+  retrieval --> gateway[Gateway, MCP]
+  gateway --> agents[Agents]
+```
+
+### Layers in a block
+
+A layer uses only the ones below it, in its own block and in `shared`. `python scripts/check.py` and CI check this and
+the table above.
+
+| Layer | Holds |
+| --- | --- |
+| `infrastructure` | one package per technology: `postgres` (all SQL), `qdrant`, `storage` (MinIO, folders), `http`, `embedding`, `parsing`, `sources` (one module per data source), `llm` |
+| `application` | the use cases, and in `ports` the protocols they need from outside |
+| `domain` | business rules and data types; standard library only, no I/O |
+
+### Use cases
+
+| Module | What it does | Ports it needs |
 | --- | --- | --- |
-| `mi.entrypoints` | the commands (`python -m mi ...`), the MCP server, `settings.py` (the only reader of `.env`), `bootstrap.py` (the only place that opens connections and picks adapters) | everything below |
-| `mi.infrastructure` | one package per technology: `postgres` (all SQL), `qdrant`, `storage` (MinIO, folders), `http`, `embedding`, `parsing`, `sources` (one module per data source), `llm` | application, domain |
-| `mi.application` | the use cases, and in `ports` the protocols they need from outside | domain |
-| `mi.domain` | business rules and data types: observations, documents, chunking, legal texts, what a licence allows, where Customs tables are; standard library only, no I/O | nothing |
-
-The use cases:
-
-| Module in `mi.application` | What it does | Ports it needs |
-| --- | --- | --- |
-| `ingestion.run_dataset` | one dataset end to end: fetch, keep the original, parse, load, check, commit or undo | `IngestUnitOfWork`, `ObjectStore`, `SourceConnector`, `HttpClient` |
-| `ingestion.quality_checks` | the rules of `catalog.dq_rules`, one function each | `QualityFigures` |
-| `ingestion.sync_customs_tables` | which Customs tables are missing, download, load, drop what the official table no longer has | `TableFolder`, `HttpClient` |
-| `documents.load_documents` | versions, chunks, evidence and index jobs | `DocumentStore` |
-| `documents.index_documents` | carry out the index jobs | `IndexQueue`, `VectorIndex`, `Embedder` |
-| `documents.legal_register` | the register of legal texts | `LegalRegister` |
-| `retrieval.tools` | the four tools agents read with | `MetricReader`, `PassageReader`, `EvidenceReader`, `VectorIndex`, `Embedder` |
-| `evaluation.golden_check` | expected answers against what an agent can read | the four tools |
+| `data_pipeline.application.run_dataset` | one dataset end to end: fetch, keep the original, parse, load, check, commit or undo | `IngestUnitOfWork`, `ObjectStore`, `SourceConnector`, `HttpClient` |
+| `data_pipeline.application.quality_checks` | the rules of `catalog.dq_rules`, one function each | `QualityFigures` |
+| `data_pipeline.application.sync_customs_tables` | which Customs tables are missing, download, load, drop what the official table no longer has | `TableFolder`, `HttpClient` |
+| `data_pipeline.application.load_documents` | versions, chunks, evidence and index jobs | `DocumentStore` |
+| `data_pipeline.application.index_documents` | carry out the index jobs | `IndexQueue`, `VectorIndex`, `Embedder` |
+| `data_pipeline.application.legal_register` | the register of legal texts | `LegalRegister` |
+| `retrieval.application.tools` | the four tools agents read with | `MetricReader`, `PassageReader`, `EvidenceReader`, `VectorIndex`, `Embedder` |
+| `retrieval.application.golden_check` | expected answers against what an agent can read | the four tools |
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day
@@ -112,20 +135,22 @@ the research agents, and answer quality scores (RAGAS).
 
 ### Where new code goes
 
-- **A data source:** a class in `infrastructure/sources` with `fetch`, `parse` and `get_next_cursor`, its name in
-  `CONNECTORS` there, and the dataset in `registry/` and a migration.
-- **A data quality rule:** a function in `application/ingestion/quality_checks.py`, listed in `CHECKS`, and a row in
-  `catalog.dq_rules`. If it needs a new count, add it to `QualityFigures` and `infrastructure/postgres/quality.py`.
-- **A gateway tool:** a use case in `application/retrieval`, a method on `RetrievalTools`, and its description for the
+- **A data source:** a class in `data_pipeline/infrastructure/sources` with `fetch`, `parse` and `get_next_cursor`, its
+  name in `CONNECTORS` there, and the dataset in `registry/` and a migration.
+- **A data quality rule:** a function in `data_pipeline/application/quality_checks.py`, listed in `CHECKS`, and a row in
+  `catalog.dq_rules`. If it needs a new count, add it to `QualityFigures` and
+  `data_pipeline/infrastructure/postgres/quality.py`.
+- **A gateway tool:** a use case in `retrieval/application`, a method on `RetrievalTools`, and its description for the
   model in `entrypoints/mcp_server/server.py`.
 - **A command:** a module in `entrypoints/cli`, listed in `COMMANDS`.
-- **The agents:** `application/research` for the steps, `infrastructure` for the graph and the MCP client. They reach
-  data only through the gateway, so they import neither `application.retrieval` nor `application.ingestion`.
+- **The agents:** a block of their own, `mi.research`, with the same layers. They reach data only through the gateway, so
+  the block imports neither `data_pipeline` nor `retrieval`.
+- **Something two blocks need:** `shared`, once the second block really needs it.
 
 ## Rules
 
 - Data flows one way: connectors, ingestion, processing, intelligence and documents,
   retrieval, gateway, agents. Agents read data only through the gateway.
 - Migrations are forward only; a merged migration file is never edited.
-- SQL is only in `infrastructure/postgres` and `db/`; environment variables are read only in `entrypoints/settings.py`.
+- SQL is only in the `infrastructure/postgres` folders and `db/`; environment variables are read only in `entrypoints/settings.py`.
 - Loading and checking share one transaction: a failed check leaves nothing behind.

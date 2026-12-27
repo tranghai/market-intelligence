@@ -9,17 +9,17 @@ import psycopg
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from integration import DB_READY, approve, gateway_connection, ingest_connection, memory_index, run_dataset
-from mi.application.documents.index_documents import index_documents
-from mi.application.documents.legal_register import load_register
+from mi.data_pipeline.application.index_documents import index_documents
+from mi.data_pipeline.application.legal_register import load_register
+from mi.data_pipeline.infrastructure.postgres.index_queue import PostgresIndexQueue
+from mi.data_pipeline.infrastructure.postgres.legal_register import PostgresLegalRegister
+from mi.data_pipeline.infrastructure.storage.local import LocalStore
 from mi.entrypoints import bootstrap
 from mi.entrypoints.mcp_server.gateway import Gateway
 from mi.entrypoints.mcp_server.server import build_server
 from mi.entrypoints.settings import REGISTRY_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
-from mi.infrastructure.embedding.hashing import HashEmbedder
-from mi.infrastructure.postgres.index_queue import PostgresIndexQueue
-from mi.infrastructure.postgres.legal_register import PostgresLegalRegister
-from mi.infrastructure.storage.local import LocalStore
+from mi.shared.infrastructure.embedding.hashing import HashEmbedder
 
 LAW = """Chương I
 Điều 1. Phạm vi

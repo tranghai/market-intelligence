@@ -2,7 +2,7 @@
 
 One shared collection, filtered by tenant in the payload, instead of one collection for each tenant. For another
 embedding model, create mi_chunks_v2 and move the alias. Points are written and searched by
-src/mi/infrastructure/qdrant/vector_index.py; their payload holds no text.
+src/mi/shared/infrastructure/qdrant/vector_index.py; their payload holds no text.
 
 It talks to MI_QDRANT_URL (default http://localhost:6333, which is right inside the qdrant-init service, as it
 shares Qdrant's network). Run on your own machine with QDRANT_HTTP_PORT set to another port, set MI_QDRANT_URL to

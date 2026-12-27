@@ -29,8 +29,8 @@ from typing import Any
 
 import yaml
 
-from mi.domain.legal import doc_number_of
-from mi.infrastructure.parsing.text import CONTENT_TYPES, extract
+from mi.data_pipeline.infrastructure.parsing.text import CONTENT_TYPES, extract
+from mi.shared.domain.legal import doc_number_of
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) market-intelligence/0.1 (one-off download of public legal texts)"
 MAX_BYTES = 60_000_000
