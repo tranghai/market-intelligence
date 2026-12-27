@@ -15,6 +15,7 @@ COMMANDS = {
     "legal-register": ("legal_register", "load the register of legal texts and show which are in force"),
     "index": ("index", "embed new document chunks and put them in Qdrant"),
     "search": ("search", "search the documents the way an agent does"),
+    "trade": ("trade", "compare trade of a commodity between two years, with sources"),
     "golden-check": ("golden_check", "check the golden sets against the database"),
     "gateway": ("gateway", "run the Retrieval Gateway (MCP over stdio)"),
     "gateway-smoke": ("gateway_smoke", "try the gateway end to end in one process"),

@@ -87,11 +87,13 @@ One package, `mi`, split first by what a part is for, then by layer.
 | Block | What it is for | When it runs | May use |
 | --- | --- | --- | --- |
 | `mi.data_pipeline` | prepares the data: fetch, keep the original, parse, check, load, index | by hand or each month, before any question | `shared` |
-| `mi.retrieval` | reads the prepared data: the four tools of the gateway, and the golden check of what they return | while someone asks | `shared` |
+| `mi.retrieval` | reads the prepared data: the tools of the gateway, and the golden check of what they return | while someone asks | `shared` |
+| `mi.research` | answers a question: calculates, writes statements, refuses a number without a source | while someone asks | `shared`; data only through the gateway |
 | `mi.shared` | what both must agree on: document and legal rules, the embedding model, the vector index, chat models | | nothing |
 | `mi.entrypoints` | the commands (`python -m mi ...`), the MCP server, `settings.py` (the only reader of `.env`), `bootstrap.py` (the only place that opens connections and picks adapters) | | all blocks |
 
-`data_pipeline` and `retrieval` do not import each other. They meet in PostgreSQL and Qdrant:
+`data_pipeline`, `retrieval` and `research` do not import each other. The first two meet in PostgreSQL and Qdrant,
+the last two at the gateway:
 
 ```mermaid
 flowchart LR
@@ -99,7 +101,7 @@ flowchart LR
   pipeline --> stores[(PostgreSQL, Qdrant)]
   stores --> retrieval[retrieval]
   retrieval --> gateway[Gateway, MCP]
-  gateway --> agents[Agents]
+  gateway --> research[research]
 ```
 
 ### Layers in a block
@@ -123,8 +125,9 @@ the table above.
 | `data_pipeline.application.load_documents` | versions, chunks, evidence and index jobs | `DocumentStore` |
 | `data_pipeline.application.index_documents` | carry out the index jobs | `IndexQueue`, `VectorIndex`, `Embedder` |
 | `data_pipeline.application.legal_register` | the register of legal texts | `LegalRegister` |
-| `retrieval.application.tools` | the four tools agents read with | `MetricReader`, `PassageReader`, `EvidenceReader`, `VectorIndex`, `Embedder` |
-| `retrieval.application.golden_check` | expected answers against what an agent can read | the four tools |
+| `retrieval.application.tools` | the tools agents read with | `NameReader`, `MetricReader`, `PassageReader`, `EvidenceReader`, `VectorIndex`, `Embedder` |
+| `retrieval.application.golden_check` | expected answers against what an agent can read | the gateway's tools |
+| `research.application.compare_trade` | one commodity or market, a year against another, in checked statements | `GatewayTools` |
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day

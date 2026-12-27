@@ -1,4 +1,4 @@
-"""The four tools of the Retrieval Gateway, the only way agents read data.
+"""The tools of the Retrieval Gateway, the only way agents read data.
 
 Every answer comes from datasets that may be used now, carries evidence ids so that every number or passage can
 be cited, and respects the dataset's rights. The MCP server and the golden check both use this class."""
@@ -8,16 +8,18 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from mi.retrieval.application.codes import find_codes
 from mi.retrieval.application.evidence import get_evidence
 from mi.retrieval.application.metrics import query_metric
 from mi.retrieval.application.passages import search_documents
-from mi.retrieval.application.ports import EvidenceReader, MetricReader, PassageReader
+from mi.retrieval.application.ports import EvidenceReader, MetricReader, NameReader, PassageReader
 from mi.shared.application.ports.embedding import Embedder
 from mi.shared.application.ports.vector_index import VectorIndex
 
 
 @dataclass
 class RetrievalTools:
+    names: NameReader
     metrics: MetricReader
     passages: PassageReader
     evidence: EvidenceReader
@@ -27,6 +29,9 @@ class RetrievalTools:
     def list_datasets(self, topic: str | None = None) -> list[dict[str, Any]]:
         """Datasets an agent may use now, with what they cover and how they may be cited."""
         return self.metrics.datasets(topic)
+
+    def find_codes(self, text: str) -> dict[str, list[dict[str, Any]]]:
+        return find_codes(self.names, text)
 
     def query_metric(self, metric: str = "trade", **filters: Any) -> dict[str, Any]:
         return query_metric(self.metrics, metric, **filters)

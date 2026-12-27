@@ -19,6 +19,7 @@ from mi.retrieval.application.tools import RetrievalTools
 from mi.retrieval.infrastructure.postgres.connection import connect_gateway
 from mi.retrieval.infrastructure.postgres.evidence import PostgresEvidence
 from mi.retrieval.infrastructure.postgres.metrics import PostgresMetrics
+from mi.retrieval.infrastructure.postgres.names import PostgresNames
 from mi.retrieval.infrastructure.postgres.passages import PostgresPassages
 from mi.shared.application.ports.embedding import Embedder
 from mi.shared.application.ports.vector_index import VectorIndex
@@ -96,4 +97,5 @@ def search_parts(settings: Settings) -> SearchParts:
 
 
 def retrieval_tools(conn: Connection, search: SearchParts, tenant: str | None = None) -> RetrievalTools:
-    return RetrievalTools(PostgresMetrics(conn), PostgresPassages(conn), PostgresEvidence(conn), search, tenant or None)
+    return RetrievalTools(PostgresNames(conn), PostgresMetrics(conn), PostgresPassages(conn), PostgresEvidence(conn),
+                          search, tenant or None)

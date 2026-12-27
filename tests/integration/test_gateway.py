@@ -1,4 +1,4 @@
-"""The gateway's four tools on a built database, run as mi_app, and once over MCP."""
+"""The gateway's tools on a built database, run as mi_app, and once over MCP."""
 import asyncio
 import tempfile
 import unittest
@@ -19,6 +19,7 @@ from mi.entrypoints.mcp_server.gateway import Gateway
 from mi.entrypoints.mcp_server.server import build_server
 from mi.entrypoints.settings import REGISTRY_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
+from mi.research.application.compare_trade import TradeQuestion, compare_trade
 from mi.shared.infrastructure.embedding.hashing import HashEmbedder
 
 LAW = """Chương I
@@ -197,6 +198,16 @@ class GatewayToolsTest(unittest.TestCase):
                                     ).fetchone()[0]
         self.assertEqual(amended, ["32/2022/TT-BCT (2023-01-01)"])
 
+    def test_words_become_codes_and_codes_become_an_answer(self):
+        gateway = Gateway(Settings.from_env({}), connect=lambda: self.conn)
+        codes = gateway.call("find_codes", text="Xuất khẩu dệt may và cà phê sang Mỹ, Nhật Bản")
+        self.assertEqual([c["code"] for c in codes["commodities"]], ["TEXTILES", "COFFEE"])
+        self.assertEqual([c["code"] for c in codes["partners"]], ["USA", "JPN"])
+        question = TradeQuestion("TOTAL", "Tất cả hàng hóa", "USA", "Hoa Kỳ", "X", 2025, 2024)
+        answer = compare_trade(gateway, question)
+        self.assertEqual(answer.claims[0].text, "Xuất khẩu tất cả hàng hóa sang Hoa Kỳ năm 2025 đạt 2,0 triệu USD.")
+        self.assertEqual(len(answer.sources), 1)
+
     def test_mcp_round_trip(self):
         gateway = Gateway(Settings.from_env({"MI_GATEWAY_MAX_CALLS": "1"}), connect=lambda: self.conn)
         mcp = build_server(gateway)
@@ -209,7 +220,7 @@ class GatewayToolsTest(unittest.TestCase):
                                                               "dataset": "VN_CUSTOMS_TRADE_MONTHLY"})
                 return names, res
         names, res = asyncio.run(go())
-        self.assertEqual(names, ["get_evidence", "list_datasets", "query_metric", "search_documents"])
+        self.assertEqual(names, ["find_codes", "get_evidence", "list_datasets", "query_metric", "search_documents"])
         self.assertFalse(res.isError, res)
         self.assertIn("2000000", res.content[0].text)
         self.assertEqual(gateway.budget.used, 1)
