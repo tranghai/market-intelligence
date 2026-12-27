@@ -1,5 +1,6 @@
-"""Check the model settings in .env: prints each role's provider and model, then sends one short
-question to each. Run from the repo root:  python scripts/llm_check.py
+"""Check the model settings in .env: prints each role's provider and model, then asks each for a short answer and
+for what the agents need from that role: JSON that follows a schema, or a tool call. Run from the repo root:
+  python scripts/llm_check.py
 With --probe (NIM only): lists the models your NVIDIA key can see, sends each chat model one short
 question, and prints the ones that answer, fastest first, so you can pick NIM_*_MODEL values.
 NIM retires models often (HTTP 410 Gone); run --probe again when a role fails."""
@@ -15,8 +16,8 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 from mi.entrypoints.settings import REPO_ROOT, Settings
-from mi.shared.infrastructure.llm.chat import complete
-from mi.shared.infrastructure.llm.roles import LLMConfigError, all_settings, settings_for
+from mi.shared.infrastructure.llm.chat import chat_message, complete
+from mi.shared.infrastructure.llm.roles import LLMConfigError, RoleSettings, all_settings, settings_for
 
 # Model ids that are not chat models (embeddings, rerankers, safety, vision, speech, images).
 NOT_CHAT = re.compile(
@@ -61,6 +62,58 @@ def probe_nim(env: Mapping[str, str]) -> int:
     return 0 if ok else 1
 
 
+CAPITAL = {"type": "object", "properties": {"capital": {"type": "string"}}, "required": ["capital"],
+           "additionalProperties": False}
+SKILLS = {
+    "JSON schema": {"response_format": {"type": "json_schema", "json_schema": {
+        "name": "answer", "strict": True, "schema": CAPITAL}}},
+    "tool call": {"tools": [{"type": "function", "function": {
+        "name": "save_capital", "description": "Save the capital of a country.", "parameters": CAPITAL}}]},
+}
+NEEDED = {"agent": "JSON schema", "worker": "tool call", "judge": "JSON schema"}
+
+
+def has_skill(message: dict, skill: str) -> bool:
+    """Whether a reply is JSON with the field asked for, or a call of the tool with it."""
+    calls = message.get("tool_calls") or []
+    text = message.get("content") if skill == "JSON schema" else calls and calls[0]["function"]["arguments"]
+    try:
+        return "capital" in json.loads(text or "")
+    except (ValueError, TypeError):
+        return False
+
+
+def check_role(s: RoleSettings) -> bool:
+    """Whether the model answers and can do what its role needs; prints one line for each."""
+    try:
+        answer = complete(s, "Thủ đô của Việt Nam là gì? Trả lời một câu.", max_tokens=1024)
+    except Exception as exc:  # noqa: BLE001 - report every role, then exit non-zero
+        print(f"FAIL  {s.role:7} {problem(exc, s)}")
+        return False
+    print(f"OK    {s.role:7} {answer.strip()[:80]!r}")
+    if not s.base_url:
+        return True
+    skill = NEEDED[s.role]
+    # OpenAI's small GPT-6 model calls tools on this API only without reasoning; its larger ones do not at all.
+    options = SKILLS[skill] | ({"reasoning_effort": "none"} if (s.provider, skill) == ("openai", "tool call") else {})
+    try:
+        reply = chat_message(s, "Thủ đô của Việt Nam là gì? Dùng công cụ nếu có.", 1024, 120, **options)
+        found, note = has_skill(reply, skill), "the reply does not have it"
+    except Exception as exc:  # noqa: BLE001 - reported like the others
+        found, note = False, problem(exc, s)
+    print(f"OK    {s.role:7} {skill}" if found else f"FAIL  {s.role:7} {skill}: {note}")
+    return found
+
+
+def problem(exc: Exception, s: RoleSettings) -> str:
+    """What went wrong, and what to do about it on Ollama."""
+    if isinstance(exc, urllib.error.HTTPError):
+        hint = f" (run: ollama pull {s.model})" if s.provider == "ollama" and exc.code == 404 else ""
+        return f"HTTP {exc.code} for {s.model}: {exc.read().decode(errors='replace')[:200]}{hint}"
+    hint = f" (is Ollama running at {s.base_url}?)" if s.provider == "ollama" else ""
+    return f"{type(exc).__name__}: {exc}{hint}"
+
+
 MIN_CONTEXT = 16384   # retrieved passages plus instructions need about this much
 
 
@@ -81,23 +134,10 @@ def main() -> int:
     except LLMConfigError as exc:
         print(f"CONFIG ERROR: {exc}")
         return 2
-    failed = 0
     for s in roles:
         print(f"{s.role:7} {s.provider:10} {s.model}")
     print()
-    for s in roles:
-        try:
-            answer = complete(s, "Thủ đô của Việt Nam là gì? Trả lời một câu.", max_tokens=256)
-            print(f"OK    {s.role:7} {answer.strip()[:80]!r}")
-        except urllib.error.HTTPError as exc:
-            failed += 1
-            detail = exc.read().decode(errors="replace")[:200]
-            hint = f" (run: ollama pull {s.model})" if s.provider == "ollama" and exc.code == 404 else ""
-            print(f"FAIL  {s.role:7} HTTP {exc.code} for {s.model}: {detail}{hint}")
-        except Exception as exc:  # noqa: BLE001 - report every role, then exit non-zero
-            failed += 1
-            hint = f" (is Ollama running at {s.base_url}?)" if s.provider == "ollama" else ""
-            print(f"FAIL  {s.role:7} {type(exc).__name__}: {exc}{hint}")
+    failed = [s.role for s in roles if not check_role(s)]
     local = [s for s in roles if s.provider == "ollama"]
     if local:
         try:

@@ -1,6 +1,6 @@
 """Which model plays which role, from the settings in .env:
 
-    MI_LLM_PROVIDER=nim            # nim (NVIDIA NIM, default), ollama (local) or anthropic (Claude API), for every role
+    MI_LLM_PROVIDER=nim            # for every role: nim (NVIDIA, default), openai, ollama (local) or anthropic
     MI_WORKER_PROVIDER=ollama      # optional: one role on another provider
     NIM_AGENT_MODEL=...            # the model each provider uses for each role
 
@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 ROLES = ("agent", "worker", "judge")
-PROVIDERS = ("nim", "ollama", "anthropic")
+PROVIDERS = ("nim", "openai", "ollama", "anthropic")
 
 # Used only when .env leaves a model empty. Change them in .env, not here.
 DEFAULT_MODELS = {
@@ -22,6 +22,7 @@ DEFAULT_MODELS = {
         "worker": "nvidia/nemotron-3.5-lightning-30b-a3b",
         "judge": "thinkingmachines/inkling-2-small",
     },
+    "openai": {"agent": "gpt-6.1-sol", "worker": "gpt-6-luna", "judge": "gpt-6.1-sol"},
     # One small model for the three roles: it has to share an 8 GB card with its context.
     "ollama": {"agent": "qwen3.5:4b", "worker": "qwen3.5:4b", "judge": "qwen3.5:4b"},
     "anthropic": {
@@ -30,9 +31,13 @@ DEFAULT_MODELS = {
         "judge": "claude-opus-5-5",
     },
 }
-API_KEY_ENV = {"nim": "NVIDIA_API_KEY", "ollama": None, "anthropic": "ANTHROPIC_API_KEY"}
-DEFAULT_NIM_BASE_URL = "https://integrate.api.nvidia.com/v1"
-DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
+API_KEY_ENV = {"nim": "NVIDIA_API_KEY", "openai": "OPENAI_API_KEY", "ollama": None, "anthropic": "ANTHROPIC_API_KEY"}
+# Servers that speak the OpenAI chat API; <PROVIDER>_BASE_URL in .env replaces an address.
+BASE_URLS = {
+    "nim": "https://integrate.api.nvidia.com/v1",
+    "openai": "https://api.openai.com/v1",
+    "ollama": "http://localhost:11434/v1",
+}
 
 
 class LLMConfigError(ValueError):
@@ -62,10 +67,8 @@ def settings_for(role: str, env: Mapping[str, str]) -> RoleSettings:
         raise LLMConfigError(f"provider {provider!r} for role {role}; use one of {', '.join(PROVIDERS)}")
     model = _value(env, f"{provider.upper()}_{role.upper()}_MODEL") or DEFAULT_MODELS[provider][role]
     base_url = None
-    if provider == "nim":
-        base_url = (_value(env, "NIM_BASE_URL") or DEFAULT_NIM_BASE_URL).rstrip("/")
-    elif provider == "ollama":
-        base_url = (_value(env, "OLLAMA_BASE_URL") or DEFAULT_OLLAMA_BASE_URL).rstrip("/")
+    if provider in BASE_URLS:
+        base_url = (_value(env, f"{provider.upper()}_BASE_URL") or BASE_URLS[provider]).rstrip("/")
     key_name = API_KEY_ENV[provider]
     # Ollama ignores the key, but OpenAI clients want one.
     return RoleSettings(role, provider, model, key_name, base_url,

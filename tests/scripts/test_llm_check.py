@@ -27,6 +27,13 @@ class ProbeFilterTest(unittest.TestCase):
         self.assertEqual(len(notes), 1)
         self.assertIn("a:4b", notes[0])
 
+    def test_skills_are_judged_by_what_came_back(self):
+        call = {"content": None, "tool_calls": [{"function": {"arguments": '{"capital": "Hà Nội"}'}}]}
+        self.assertTrue(llm_check.has_skill({"content": '{"capital": "Hà Nội"}'}, "JSON schema"))
+        self.assertFalse(llm_check.has_skill({"content": "Hà Nội"}, "JSON schema"))
+        self.assertTrue(llm_check.has_skill(call, "tool call"))
+        self.assertFalse(llm_check.has_skill({"content": '{"capital": "Hà Nội"}'}, "tool call"))
+
 
 if __name__ == "__main__":
     unittest.main()

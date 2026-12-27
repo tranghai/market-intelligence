@@ -40,7 +40,24 @@ class LLMSettingsTest(unittest.TestCase):
         self.assertEqual([(r.provider, r.model) for r in all_settings(env)][1:],
                          [("ollama", "qwen3.5:9b"), ("nim", DEFAULT_MODELS["nim"]["judge"])])
 
+    def test_openai_needs_its_own_key(self):
+        s = settings_for("worker", {"MI_LLM_PROVIDER": "openai", "NVIDIA_API_KEY": "nim-key"})
+        self.assertEqual((s.model, s.base_url), (DEFAULT_MODELS["openai"]["worker"], "https://api.openai.com/v1"))
+        with self.assertRaisesRegex(LLMConfigError, "OPENAI_API_KEY"):
+            complete(s, "x")
+
+    def test_openai_gets_the_new_name_of_the_token_limit(self):
+        seen = self._ask({"MI_AGENT_PROVIDER": "openai", "OPENAI_API_KEY": "k"}, "OPENAI_BASE_URL")
+        self.assertIn("max_completion_tokens", seen["body"])
+        self.assertNotIn("max_tokens", seen["body"])
+
     def test_ollama_call(self):
+        seen = self._ask({"MI_AGENT_PROVIDER": "ollama", "OLLAMA_AGENT_MODEL": "m:1b"}, "OLLAMA_BASE_URL")
+        self.assertEqual((seen["path"], seen["body"]["model"]), ("/v1/chat/completions", "m:1b"))
+        self.assertIn("max_tokens", seen["body"])
+
+    def _ask(self, env, address):
+        """What a made-up server at the address gets when the agent model is asked."""
         seen = {}
 
         class Handler(BaseHTTPRequestHandler):
@@ -57,14 +74,13 @@ class LLMSettingsTest(unittest.TestCase):
 
         srv = HTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
-        env = {"MI_AGENT_PROVIDER": "ollama", "OLLAMA_AGENT_MODEL": "m:1b",
-               "OLLAMA_BASE_URL": f"http://127.0.0.1:{srv.server_port}/v1/"}
+        env = {**env, address: f"http://127.0.0.1:{srv.server_port}/v1/"}
         try:
             self.assertEqual(complete(settings_for("agent", env), "x"), "Hà Nội")
         finally:
             srv.shutdown()
             srv.server_close()
-        self.assertEqual((seen["path"], seen["body"]["model"]), ("/v1/chat/completions", "m:1b"))
+        return seen
 
     def test_missing_key_is_named(self):
         with self.assertRaisesRegex(LLMConfigError, "NVIDIA_API_KEY"):
@@ -73,7 +89,7 @@ class LLMSettingsTest(unittest.TestCase):
 
     def test_bad_values_refused(self):
         with self.assertRaises(LLMConfigError):
-            settings_for("agent", {"MI_LLM_PROVIDER": "openai"})
+            settings_for("agent", {"MI_LLM_PROVIDER": "gemini"})
         with self.assertRaises(LLMConfigError):
             settings_for("planner", {})
 
