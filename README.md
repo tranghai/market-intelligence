@@ -25,33 +25,50 @@ docker compose up -d                                           # Qdrant and MinI
 
 Every step, with checks and fixes: [docs/RUN.md](docs/RUN.md).
 
-## Everyday use (Windows)
+## Everyday use
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\windows\refresh_data.ps1   # load, check coverage, golden set
-python -m unittest discover -s tests                                         # tests
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\load_customs.ps1   # new Customs tables each month, then the golden set
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\refresh_data.ps1   # everything: load, coverage, golden sets
+python -m mi                                                                   # the single commands
 ```
+
+| Command | What it does |
+| --- | --- |
+| `python -m mi ingest --dataset <code>` | fetch and load a dataset |
+| `python -m mi customs-tables` | download and load the monthly Customs tables |
+| `python -m mi legal-register` | load the register of legal texts, show which are in force |
+| `python -m mi index` | embed new document chunks and put them in Qdrant |
+| `python -m mi search "..."` | search the documents the way an agent does |
+| `python -m mi golden-check` | check the golden sets against the database |
+| `python -m mi gateway`, `gateway-smoke` | run the Retrieval Gateway, or try it once |
 
 ## Layout
 
 ```
-src/mi/            the Python package
-  connectors/        one module per source; turns raw files into points or documents
-  ingest/            fetch, store, load, data quality checks, run log
-  docs/              text extraction, chunking, embedding, index, search, legal register
-  gateway/           MCP server: the only way agents read data
-  eval/              golden set checks
-  llm/               model and provider settings per role
-evals/golden/      golden questions (YAML): export_w1, fta_w1, pilot_draft (weeks 2 to 4)
-registry/          reviewed sources, FTA texts and legal register (YAML)
+src/mi/            the Python package, in four layers (docs/architecture.md)
+  domain/            business rules and data types, no I/O
+  application/       use cases, and the ports they need
+  infrastructure/    PostgreSQL, Qdrant, MinIO, HTTP, data sources, models
+  entrypoints/       commands, MCP server, settings, wiring
+tests/             one folder per layer; tests/integration needs a built database
+evals/golden/      golden questions (YAML): export_w1, import_w1, fta_w1, pilot_draft (weeks 2 to 4)
+registry/          reviewed sources, Customs table addresses, FTA texts and legal register
 db/                migrations (forward only), seeds, reference data, roles, checks, build scripts
 infra/             logins, Qdrant collection, tools image
-scripts/           command line helpers; scripts/windows/ holds the PowerShell entry points
-tests/             unit and database tests
-docs/              architecture, how to run, design notes
+scripts/           helpers for people; scripts/windows/ holds the PowerShell entry points
+docs/              architecture, how to run
 data/, logs/       local only, ignored by git
 ```
 
-Where new files go: code in `src/mi`, a repeatable command in `scripts`, a schema change in a new
-`db/migrations` file. One-time fix scripts and patches stay out of the repo root and are deleted
-once run.
+## Checks before a pull request
+
+```powershell
+python -m pip install -e .[dev]
+ruff check .                              # style and mistakes
+lint-imports                              # the layers
+python -m unittest discover -s tests      # set PGDATABASE to a scratch database for the integration tests
+```
+
+CI runs the same on a database built from nothing. Never point the integration tests at your real database: they
+write made-up numbers.

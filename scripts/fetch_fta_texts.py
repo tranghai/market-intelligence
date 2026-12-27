@@ -1,4 +1,4 @@
-"""Download the rules-of-origin circulars that have a text layer into data/docs/fta. Draft by Claude, 2026-12-22.
+"""Download the rules-of-origin circulars that have a text layer into data/docs/fta.
 
   python scripts/fetch_fta_texts.py                 # registry/fta_sources.yaml -> data/docs/fta
   python scripts/fetch_fta_texts.py --only RCEP     # names containing RCEP
@@ -29,8 +29,8 @@ from typing import Any
 
 import yaml
 
-from mi.connectors.documents import CONTENT_TYPES, doc_number_of
-from mi.docs.extract import extract
+from mi.domain.legal import doc_number_of
+from mi.infrastructure.parsing.text import CONTENT_TYPES, extract
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) market-intelligence/0.1 (one-off download of public legal texts)"
 MAX_BYTES = 60_000_000

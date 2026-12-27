@@ -1,4 +1,4 @@
--- Second part of the Viet Nam export baseline load. Draft by Claude, 2026-12-19.
+-- Second part of the Viet Nam export baseline load.
 -- Runs in the same psql session after load_1_stage.sql and the COPY of the CSV rows;
 -- see load_1_stage.sql for what it does. The transaction opened there commits here.
 \set ON_ERROR_STOP 1

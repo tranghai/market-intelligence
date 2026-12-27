@@ -9,13 +9,11 @@ if (-not $Repo) { $Repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent 
 if (-not (EnvValue "MI_INGEST_DSN")) { throw "Chưa có MI_INGEST_DSN trong .env: xem mục Logins trong docs\RUN.md." }
 
 Write-Host "== 1. Lấy code mới, cài package và thư viện embed (FlagEmbedding, torch) ==" -ForegroundColor Cyan
-Run git @("checkout", "main")
-Run git @("pull", "--ff-only")
 if ($Gpu) {
     Write-Host "Cài torch bản CUDA 12.4 (khoảng 2,5 GB)..."
     Run python @("-m", "pip", "install", "-q", "torch", "--index-url", "https://download.pytorch.org/whl/cu124")
 }
-Run python @("-m", "pip", "install", "-q", "-e", ".[embed]")
+UpdateCode ".[embed]"
 & python -c "import torch; print('torch', torch.__version__, '| GPU:', torch.cuda.is_available())"
 
 Write-Host "== 2. Thêm cấu hình embed vào .env nếu chưa có ==" -ForegroundColor Cyan
@@ -26,17 +24,10 @@ if ($missing) {
     Write-Host "Đã thêm: $($missing -join ', ')"
 } else { Write-Host ".env đã đủ." }
 
-Write-Host "== 3. Migration 0010 (nếu chưa chạy) ==" -ForegroundColor Cyan
-Push-Location (Join-Path $Repo "db")
-try {
-    if ([int](Q "SELECT count(*) FROM catalog.connector_configs c JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code = 'VN_LEGAL_FTA_TEXTS'") -eq 0) {
-        Run psql @("-X", "-v", "ON_ERROR_STOP=1", "-d", $db, "-f", "migrations/0010_documents.sql")
-    } else { Write-Host "0010 đã chạy." }
-    if ((Q "SELECT to_regclass('doc.legal_register') IS NULL") -eq "t") {
-        Run psql @("-X", "-v", "ON_ERROR_STOP=1", "-d", $db, "-f", "migrations/0012_legal_validity.sql")
-    } else { Write-Host "0012 đã chạy." }
-    Q "SELECT 'VN_LEGAL_FTA_TEXTS được phép tải: ' || catalog.can_fetch(dataset_id) FROM catalog.source_datasets WHERE dataset_code = 'VN_LEGAL_FTA_TEXTS'" | Write-Host
-} finally { Pop-Location }
+Write-Host "== 3. Migration 0010 và 0012 (nếu chưa chạy) ==" -ForegroundColor Cyan
+if ([int](Q "SELECT count(*) FROM catalog.connector_configs c JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code = 'VN_LEGAL_FTA_TEXTS'") -eq 0) { Migrate @("0010") } else { Write-Host "0010 đã chạy." }
+if ((Q "SELECT to_regclass('doc.legal_register') IS NULL") -eq "t") { Migrate @("0012") } else { Write-Host "0012 đã chạy." }
+Q "SELECT 'VN_LEGAL_FTA_TEXTS được phép tải: ' || catalog.can_fetch(dataset_id) FROM catalog.source_datasets WHERE dataset_code = 'VN_LEGAL_FTA_TEXTS'" | Write-Host
 
 Write-Host "== 4. Collection Qdrant ==" -ForegroundColor Cyan
 $hasAlias = $false
@@ -66,7 +57,7 @@ if (Test-Path $srcFile) {
         if ($parts.Count -eq 2 -and $parts[0].Trim()) { $urls[$parts[0].Trim()] = $parts[1].Trim() }
     }
 }
-$runArgs = @("-m", "mi.ingest.run", "--dataset", "VN_LEGAL_FTA_TEXTS")
+$runArgs = @("-m", "mi", "ingest", "--dataset", "VN_LEGAL_FTA_TEXTS")
 $withUrl = ($files | Where-Object { $urls.ContainsKey($_.Name) }).Count -eq $files.Count
 foreach ($f in $files) {
     $runArgs += @("--file", $f.FullName)
@@ -78,29 +69,27 @@ if (-not $withUrl) { Write-Host ("Chưa có link trong sources.txt, nguồn ghi 
 $loadExit = $LASTEXITCODE
 
 Write-Host "== 6. Embed và đưa lên Qdrant (lần đầu tải model BGE-M3 khoảng 2,3 GB) ==" -ForegroundColor Cyan
-& python -m mi.docs.index
+& python -m mi index
 $indexExit = $LASTEXITCODE
 
-Write-Host "== 7. Tìm thử ==" -ForegroundColor Cyan
-foreach ($question in @("quy tắc xuất xứ hàng dệt may trong EVFTA", "cộng gộp xuất xứ trong RCEP", "tiêu chí xuất xứ thuần túy đối với nông sản")) {
-    Write-Host "-- $question" -ForegroundColor Yellow
-    & python -m mi.docs.search $question --k 3
-}
+Write-Host "== 7. Danh mục văn bản: số hiệu, ngày hiệu lực, văn bản thay thế ==" -ForegroundColor Cyan
+& python -m mi legal-register
+& psql -X -d $db -c "SELECT d.title, d.doc_number, doc.legal_status(d.doc_number, current_date) AS tinh_trang FROM doc.documents d JOIN catalog.source_datasets s ON s.dataset_id = d.dataset_id WHERE s.dataset_code = 'VN_LEGAL_FTA_TEXTS' ORDER BY 2;"
 
 Write-Host "== 8. Kết quả trong database ==" -ForegroundColor Cyan
 & psql -X -d $db -c "SELECT d.title, v.version_no, v.page_count, v.injection_risk, count(c.chunk_id) AS chunks, count(c.indexed_at) AS da_index FROM doc.documents d JOIN doc.document_versions v ON v.document_id = d.document_id AND v.is_current LEFT JOIN doc.document_chunks c ON c.version_id = v.version_id JOIN catalog.source_datasets s ON s.dataset_id = d.dataset_id WHERE s.dataset_code = 'VN_LEGAL_FTA_TEXTS' GROUP BY 1, 2, 3, 4 ORDER BY 1;"
 & psql -X -d $db -c "SELECT op, count(*) FILTER (WHERE processed_at IS NULL) AS dang_cho, count(*) FILTER (WHERE processed_at IS NOT NULL) AS xong, max(last_error) AS loi FROM ops.index_outbox GROUP BY op;"
 & psql -X -d $db -c "SELECT DISTINCT q.reason_code, q.detail->>'file' AS file, q.detail->>'note' AS note FROM ingest.quarantine_records q JOIN ingest.ingestion_runs r USING (run_id) JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code = 'VN_LEGAL_FTA_TEXTS' AND r.started_at > now() - interval '1 hour';"
 
-if (Test-Path "src\mi\docs\legal_register.py") {
-    Write-Host "== 9. Danh mục văn bản: số hiệu, ngày hiệu lực, văn bản thay thế ==" -ForegroundColor Cyan
-    & python -m mi.docs.legal_register
-    & psql -X -d $db -c "SELECT d.title, d.doc_number, doc.legal_status(d.doc_number, current_date) AS tinh_trang FROM doc.documents d JOIN catalog.source_datasets s ON s.dataset_id = d.dataset_id WHERE s.dataset_code = 'VN_LEGAL_FTA_TEXTS' ORDER BY 2;"
-}
-if ((Test-Path "evals/golden/fta_w1.yaml") -and (EnvValue "MI_GATEWAY_DSN")) {
+if (EnvValue "MI_GATEWAY_DSN") {
+    Write-Host "== 9. Tìm thử, cùng đường với agent ==" -ForegroundColor Cyan
+    foreach ($question in @("quy tắc xuất xứ hàng dệt may trong EVFTA", "cộng gộp xuất xứ trong RCEP", "tiêu chí xuất xứ thuần túy đối với nông sản")) {
+        Write-Host "-- $question" -ForegroundColor Yellow
+        & python -m mi search $question --k 3
+    }
     Write-Host "== 10. Golden set FTA: tìm từng câu, kiểm văn bản tìm được ==" -ForegroundColor Cyan
-    & python -m mi.eval.golden_check --retrieval --file evals/golden/fta_w1.yaml
-}
+    & python -m mi golden-check --retrieval --file evals/golden/fta_w1.yaml
+} else { Write-Warning "Chưa có MI_GATEWAY_DSN trong .env nên chưa tìm thử. Chạy setup_gateway.ps1 trước." }
 
 if ($loadExit -ne 0 -or $indexExit -ne 0) { Write-Warning "Có bước không đạt, xem phần in ở trên." }
 else { Write-Host "Xong." -ForegroundColor Green }

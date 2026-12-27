@@ -2,24 +2,21 @@
 question to each. Run from the repo root:  python scripts/llm_check.py
 With --probe (NIM only): lists the models your NVIDIA key can see, sends each chat model one short
 question, and prints the ones that answer, fastest first, so you can pick NIM_*_MODEL values.
-NIM retires models often (HTTP 410 Gone); run --probe again when a role fails.
-Draft by Claude, 2026-12-20. Reads .env itself, so nothing else needs to be set first."""
+NIM retires models often (HTTP 410 Gone); run --probe again when a role fails."""
 from __future__ import annotations
 
+import json
+import re
 import sys
+import time
 import urllib.error
-from pathlib import Path
+import urllib.request
+from collections.abc import Mapping
+from dataclasses import replace
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-
-import json  # noqa: E402
-import os  # noqa: E402
-import re  # noqa: E402
-import time  # noqa: E402
-import urllib.request  # noqa: E402
-
-from mi.llm import LLMConfigError, all_settings, complete, settings_for  # noqa: E402
+from mi.entrypoints.settings import REPO_ROOT, Settings
+from mi.infrastructure.llm.chat import complete
+from mi.infrastructure.llm.roles import LLMConfigError, all_settings, settings_for
 
 # Model ids that are not chat models (embeddings, rerankers, safety, vision, speech, images).
 NOT_CHAT = re.compile(
@@ -32,8 +29,8 @@ def is_chat_model(model_id: str) -> bool:
     return not NOT_CHAT.search(model_id)
 
 
-def probe_nim() -> int:
-    s = settings_for("agent", {**os.environ, "MI_AGENT_PROVIDER": "nim"})
+def probe_nim(env: Mapping[str, str]) -> int:
+    s = settings_for("agent", {**env, "MI_AGENT_PROVIDER": "nim"})
     key = s.api_key
     if not key:
         print("CONFIG ERROR: NVIDIA_API_KEY is empty in .env")
@@ -42,17 +39,14 @@ def probe_nim() -> int:
     with urllib.request.urlopen(req, timeout=60) as resp:
         ids = sorted({m["id"] for m in json.load(resp).get("data", [])})
     chat = [i for i in ids if is_chat_model(i)]
-    print(f"{len(ids)} models listed for your key, {len(chat)} look like chat models; asking each one (about 2 s apart)...")
+    print(f"{len(ids)} models listed for your key, {len(chat)} look like chat models; "
+          "asking each one (about 2 s apart)...")
     ok: list[tuple[float, str]] = []
     for model_id in chat:
-        body = json.dumps({"model": model_id, "max_tokens": 16,
-                           "messages": [{"role": "user", "content": "Trả lời đúng một từ: Hà Nội là thủ đô nước nào?"}]}).encode()
-        r = urllib.request.Request(f"{s.base_url}/chat/completions", data=body, method="POST",
-                                   headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
         t0 = time.monotonic()
         try:
-            with urllib.request.urlopen(r, timeout=45) as resp:
-                json.load(resp)
+            complete(replace(s, model=model_id), "Trả lời đúng một từ: Hà Nội là thủ đô nước nào?", max_tokens=16,
+                     timeout_s=45)
             secs = time.monotonic() - t0
             ok.append((secs, model_id))
             print(f"  OK    {secs:5.1f}s  {model_id}")
@@ -78,24 +72,12 @@ def ollama_context_note(ps: dict, models: set[str]) -> list[str]:
             if m.get("name") in models and 0 < (m.get("context_length") or 0) < MIN_CONTEXT]
 
 
-def load_dotenv(path: Path) -> None:
-    """Plain KEY=VALUE lines; lines starting with # are skipped. Values already set win."""
-    if not path.exists():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
-
-
 def main() -> int:
-    load_dotenv(ROOT / ".env")
+    env = Settings.load(REPO_ROOT / ".env").env
     if "--probe" in sys.argv[1:]:
-        return probe_nim()
+        return probe_nim(env)
     try:
-        roles = all_settings()
+        roles = all_settings(env)
     except LLMConfigError as exc:
         print(f"CONFIG ERROR: {exc}")
         return 2
@@ -105,7 +87,7 @@ def main() -> int:
     print()
     for s in roles:
         try:
-            answer = complete(s.role, "Thủ đô của Việt Nam là gì? Trả lời một câu.", max_tokens=256)
+            answer = complete(s, "Thủ đô của Việt Nam là gì? Trả lời một câu.", max_tokens=256)
             print(f"OK    {s.role:7} {answer.strip()[:80]!r}")
         except urllib.error.HTTPError as exc:
             failed += 1

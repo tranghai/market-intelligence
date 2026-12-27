@@ -1,0 +1,99 @@
+"""Puts the parts together: the only module that opens connections and chooses adapters."""
+from __future__ import annotations
+
+import subprocess
+from collections.abc import Callable
+from typing import Any
+
+from psycopg import Connection
+
+from mi.application.ingestion.run_dataset import DatasetRunner
+from mi.application.ports.embedding import Embedder
+from mi.application.ports.storage import ObjectStore
+from mi.application.ports.vector_index import VectorIndex
+from mi.application.retrieval.tools import RetrievalTools
+from mi.domain.access import AccessPolicy
+from mi.entrypoints.settings import REPO_ROOT, RawStoreSettings, Settings
+from mi.infrastructure.embedding.bge_m3 import BgeM3Embedder
+from mi.infrastructure.embedding.hashing import HashEmbedder
+from mi.infrastructure.http.polite_fetcher import PoliteFetcher
+from mi.infrastructure.postgres.connection import connect_gateway
+from mi.infrastructure.postgres.evidence import PostgresEvidence
+from mi.infrastructure.postgres.metrics import PostgresMetrics
+from mi.infrastructure.postgres.passages import PostgresPassages
+from mi.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
+from mi.infrastructure.qdrant.vector_index import QdrantIndex
+from mi.infrastructure.sources import connector_for
+from mi.infrastructure.storage.local import LocalStore
+
+
+def raw_store(settings: RawStoreSettings) -> ObjectStore:
+    if settings.kind == "local":
+        return LocalStore(settings.local_dir, settings.bucket)
+    if settings.kind != "minio":
+        raise ValueError(f"MI_RAW_STORE={settings.kind!r}; use minio or local")
+    if not settings.access_key or not settings.secret_key:
+        raise ValueError("MINIO_ROOT_USER and MINIO_ROOT_PASSWORD must be set in .env")
+    from mi.infrastructure.storage.minio import MinioStore
+    return MinioStore(settings.endpoint, settings.access_key, settings.secret_key, settings.bucket,
+                      secure=settings.endpoint.startswith("https"))
+
+
+def embedder(settings: Settings) -> Embedder:
+    if settings.embedder == "hash":
+        return HashEmbedder()
+    if settings.embedder == "bge-m3":
+        return BgeM3Embedder(settings.embed_model_path, max_length=settings.embed_max_tokens)
+    raise SystemExit(f"MI_EMBEDDER must be bge-m3 or hash, not {settings.embedder!r}")
+
+
+def embedding_model(settings: Settings) -> str:
+    """The name recorded with each chunk, without loading the model."""
+    return HashEmbedder.name if settings.embedder == "hash" else BgeM3Embedder.name
+
+
+def vector_index(settings: Settings) -> VectorIndex:
+    return QdrantIndex.at(settings.qdrant_url, settings.qdrant_collection)
+
+
+def dataset_runner(conn: Connection, store: ObjectStore, settings: Settings,
+                   **http_options: Any) -> DatasetRunner:
+    """http_options go to PoliteFetcher; tests pass a transport that needs no network."""
+    def http_client(policy: AccessPolicy, used_today: int) -> PoliteFetcher:
+        return PoliteFetcher(policy, used_today=used_today, **http_options)
+    return DatasetRunner(uow=PostgresUnitOfWork(conn), store=store, connector_for=connector_for,
+                         http_client=http_client, secret_for=settings.secret,
+                         embedding_model=embedding_model(settings), code_version=code_version())
+
+
+def code_version() -> str | None:
+    """The commit a run was made with."""
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5,
+                              cwd=REPO_ROOT).stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def gateway_connection(settings: Settings) -> Connection:
+    if not settings.gateway_dsn:
+        raise RuntimeError("MI_GATEWAY_DSN is not set: the gateway connects as a login that acts as mi_app")
+    return connect_gateway(settings.gateway_dsn, settings.tenant_id)
+
+
+SearchParts = Callable[[], tuple[VectorIndex, Embedder]]
+
+
+def search_parts(settings: Settings) -> SearchParts:
+    """The index and the embedding model, made on the first call and kept."""
+    made: list[tuple[VectorIndex, Embedder]] = []
+
+    def get() -> tuple[VectorIndex, Embedder]:
+        if not made:
+            made.append((vector_index(settings), embedder(settings)))
+        return made[0]
+    return get
+
+
+def retrieval_tools(conn: Connection, search: SearchParts, tenant: str | None = None) -> RetrievalTools:
+    return RetrievalTools(PostgresMetrics(conn), PostgresPassages(conn), PostgresEvidence(conn), search, tenant or None)

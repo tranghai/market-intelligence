@@ -1,5 +1,5 @@
 # Legal texts for the export brief: rules of origin under Viet Nam's FTAs.
-# Draft by Claude, 2026-12-22. Load with: python -m mi.docs.legal_register
+# Load with: python -m mi legal-register
 # Each date was read on the page in `source_url` on 22/12/2026; a date left empty was not
 # confirmed there. Relations say which text amends, repeals or corrects which; a repealed
 # text stops being in force on the repealing text's effective date.

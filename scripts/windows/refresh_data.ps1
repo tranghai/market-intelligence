@@ -11,31 +11,7 @@ if (-not $Repo) { $Repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent 
 . (Join-Path $PSScriptRoot "_common.ps1")
 $here = $PSScriptRoot
 
-# Nhật ký: mọi dòng hiện trên màn hình cũng ghi vào file (UTF-8)
-$logDir = Join-Path $Repo "logs"
-New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-$log = Join-Path $logDir ("refresh_data_" + (Get-Date -Format "yyyyMMdd_HHmm") + ".txt")
-$utf8 = New-Object Text.UTF8Encoding $false
-function Say([string]$text, [string]$color = "Gray") {
-    Write-Host $text -ForegroundColor $color
-    [IO.File]::AppendAllText($log, $text + "`r`n", $utf8)
-}
-# Chạy một lệnh, in và ghi từng dòng output; trả về mã thoát. Dòng ghi ra stderr không làm dừng script.
-function Exec([string]$exe, [string[]]$argv) {
-    $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    try {
-        & $exe @argv 2>&1 | ForEach-Object { $t = "$_"; if ($t -ne "System.Management.Automation.RemoteException") { Say $t } }
-        return $LASTEXITCODE
-    } finally { $ErrorActionPreference = $old }
-}
-function Q([string]$sql) {   # như Q trong _common.ps1 nhưng trả về "" nếu lỗi, để các bước sau vẫn chạy
-    $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    # SQL qua file UTF-8: Windows PowerShell đổi tham số dòng lệnh sang bảng mã ANSI, nên chữ có dấu trong -c tới psql bị hỏng
-    $tmp = [IO.Path]::GetTempFileName()
-    [IO.File]::WriteAllText($tmp, $sql, $utf8)
-    try { $out = & psql -X -A -t -d $db -f $tmp 2>$null; return ("$out").Trim() }
-    finally { $ErrorActionPreference = $old; Remove-Item $tmp -ErrorAction SilentlyContinue }
-}
+StartLog "refresh_data"      # mọi dòng hiện trên màn hình cũng ghi vào file
 $ps = (Get-Process -Id $PID).Path
 $results = New-Object System.Collections.Generic.List[object]
 function Note([string]$step, [string]$state, [string]$detail) {
@@ -47,14 +23,14 @@ function Child([string]$file, [string[]]$extra) {
     return (Exec $ps $argv)
 }
 function LastRun([string]$dataset) {   # lần chạy mới nhất của một dataset trong 3 giờ qua
-    $r = Q "SELECT r.state || ' (lấy ' || coalesce(r.records_fetched, 0) || ', nạp ' || coalesce(r.records_loaded, 0) || ', cách ly ' || coalesce(r.records_quarantined, 0) || ')' FROM ingest.ingestion_runs r JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code = '$dataset' AND r.started_at > now() - interval '3 hours' ORDER BY r.started_at DESC LIMIT 1"
+    $r = Q -Quiet "SELECT r.state || ' (lấy ' || coalesce(r.records_fetched, 0) || ', nạp ' || coalesce(r.records_loaded, 0) || ', cách ly ' || coalesce(r.records_quarantined, 0) || ')' FROM ingest.ingestion_runs r JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code = '$dataset' AND r.started_at > now() - interval '3 hours' ORDER BY r.started_at DESC LIMIT 1"
     if ($r) { return $r } else { return "không có lần chạy mới" }
 }
 
 Say "== 0. Kiểm tra trước khi chạy ($(Get-Date -Format 'dd/MM/yyyy HH:mm')) ==" "Cyan"
 $dirty = (& git status --porcelain --untracked-files=no) -join "`n"
 if ($dirty) { Say "Repo có file đã sửa, git pull có thể dừng:`n$dirty" "Yellow" }
-if ((Q "SELECT 1") -ne "1") { throw "Không kết nối được database $db bằng $($env:PGUSER). Kiểm tra PostgreSQL đang chạy." }
+if ((Q -Quiet "SELECT 1") -ne "1") { throw "Không kết nối được database $db bằng $($env:PGUSER). Kiểm tra PostgreSQL đang chạy." }
 Say "Database ${db}: kết nối được bằng $($env:PGUSER)."
 $null = StartServices -Qdrant
 $qdrantUp = $false
@@ -80,7 +56,7 @@ Note "1. World Bank" $(if ($code -eq 0) { "OK" } else { "LỖI" }) (LastRun "WB_
 Say "`n== 2. Retrieval Gateway và golden set xuất khẩu (setup_gateway.ps1) ==" "Cyan"
 $code = Child "setup_gateway.ps1" @()
 $envText = [IO.File]::ReadAllText($envPath)          # bước 2 có thể vừa thêm MI_GATEWAY_DSN
-$calls = Q "SELECT count(*) FROM ops.audit_events WHERE actor = 'agent:gateway' AND created_at > now() - interval '1 hour'"
+$calls = Q -Quiet "SELECT count(*) FROM ops.audit_events WHERE actor = 'agent:gateway' AND created_at > now() - interval '1 hour'"
 Note "2. Gateway" $(if ($code -eq 0) { "OK" } else { "LỖI" }) "$calls lần gọi tool trong 1 giờ qua; MI_GATEWAY_DSN $(if (EnvValue 'MI_GATEWAY_DSN') { 'có' } else { 'CHƯA có' })"
 
 Say "`n== 3. Bảng Hải quan mới trong data\customs\new ==" "Cyan"
@@ -93,7 +69,7 @@ if ($cusFiles) {
             if ($parts.Count -eq 2 -and $parts[0].Trim()) { $urls[$parts[0].Trim()] = $parts[1].Trim() }
         }
     }
-    $argv = @("-m", "mi.ingest.run", "--dataset", "VN_CUSTOMS_TRADE_MONTHLY", "--dataset", "VN_CUSTOMS_TRADE_HALFMONTH")
+    $argv = @("-m", "mi", "ingest", "--dataset", "VN_CUSTOMS_TRADE_MONTHLY", "--dataset", "VN_CUSTOMS_TRADE_HALFMONTH")
     $withUrl = @($cusFiles | Where-Object { $urls.ContainsKey($_.Name) }).Count -eq $cusFiles.Count
     foreach ($f in $cusFiles) {
         $argv += @("--file", $f.FullName)
@@ -118,8 +94,8 @@ if (-not $docs) {
     Note "4. Văn bản FTA" "BỎ QUA" "Qdrant không chạy"
 } else {
     $code = if ($Gpu) { Child "load_fta_documents.ps1" @("-Gpu") } else { Child "load_fta_documents.ps1" @() }
-    $chunks = Q "SELECT count(DISTINCT d.document_id) || ' văn bản, ' || count(c.chunk_id) || ' đoạn, ' || count(c.indexed_at) || ' đã embed' FROM doc.documents d JOIN doc.document_versions v ON v.document_id = d.document_id AND v.is_current LEFT JOIN doc.document_chunks c ON c.version_id = v.version_id JOIN catalog.source_datasets s ON s.dataset_id = d.dataset_id WHERE s.dataset_code = 'VN_LEGAL_FTA_TEXTS'"
-    $noText = Q "SELECT count(DISTINCT q.detail->>'file') FROM ingest.quarantine_records q JOIN ingest.ingestion_runs r USING (run_id) JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code = 'VN_LEGAL_FTA_TEXTS' AND r.run_id = (SELECT r2.run_id FROM ingest.ingestion_runs r2 JOIN ingest.ingestion_jobs j2 USING (job_id) WHERE j2.dataset_id = d.dataset_id ORDER BY r2.started_at DESC LIMIT 1) AND q.reason_code = 'no_text'"
+    $chunks = Q -Quiet "SELECT count(DISTINCT d.document_id) || ' văn bản, ' || count(c.chunk_id) || ' đoạn, ' || count(c.indexed_at) || ' đã embed' FROM doc.documents d JOIN doc.document_versions v ON v.document_id = d.document_id AND v.is_current LEFT JOIN doc.document_chunks c ON c.version_id = v.version_id JOIN catalog.source_datasets s ON s.dataset_id = d.dataset_id WHERE s.dataset_code = 'VN_LEGAL_FTA_TEXTS'"
+    $noText = Q -Quiet "SELECT count(DISTINCT q.detail->>'file') FROM ingest.quarantine_records q JOIN ingest.ingestion_runs r USING (run_id) JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code = 'VN_LEGAL_FTA_TEXTS' AND r.run_id = (SELECT r2.run_id FROM ingest.ingestion_runs r2 JOIN ingest.ingestion_jobs j2 USING (job_id) WHERE j2.dataset_id = d.dataset_id ORDER BY r2.started_at DESC LIMIT 1) AND q.reason_code = 'no_text'"
     if (-not $noText) { $noText = "0" }
     $state = if ($code -ne 0) { "LỖI" } elseif ([int]$noText -gt 0) { "CHƯA ĐỦ" } else { "OK" }
     $ftaOk = ($code -eq 0) -and $chunks -and -not $chunks.StartsWith("0 ")
@@ -127,30 +103,26 @@ if (-not $docs) {
 }
 
 Say "`n== 5. Độ phủ dữ liệu xuất khẩu và nhập khẩu 2024-2026 ==" "Cyan"
-$m13 = Join-Path $Repo "db\migrations\0013_customs_group_hs.sql"
-if ((Test-Path $m13) -and (Q "SELECT to_regclass('ref.customs_group_hs') IS NULL") -eq "t") {
+if ((Q -Quiet "SELECT to_regclass('ref.customs_group_hs') IS NULL") -eq "t") {
     Say "Chạy migration 0013 (nhóm hàng Hải quan với mã HS)"
-    Push-Location (Join-Path $Repo "db")
-    try { $c13 = Exec "psql" @("-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", $db, "-f", "migrations/0013_customs_group_hs.sql") }
-    finally { Pop-Location }
-    if ($c13 -ne 0) { Say "Migration 0013 lỗi, xem phía trên." "Red" }
+    try { Migrate @("0013") } catch { Say "Migration 0013 lỗi, xem phía trên." "Red" }
 }
 $code = Exec "psql" @("-X", "-d", $db, "-f", (Join-Path $Repo "db\checks\trade_coverage.sql"))
 $gaps = @()
 foreach ($side in @(@("X", "xuất", "015.T", "020.T"), @("M", "nhập", "016.T", "021.T"))) {
     $cus = "FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id) JOIN ref.geographies g ON g.geo_id = t.partner_geo_id WHERE d.dataset_code = 'VN_CUSTOMS_TRADE_MONTHLY' AND t.is_latest AND t.flow_code = '$($side[0])'"
     foreach ($y in @(2024, 2025)) {
-        if ((Q "SELECT count(*) $cus AND t.frequency = 'Y' AND t.period_start = '$y-01-01' AND g.code <> 'WLD' AND NOT t.is_preliminary") -eq "0") { $gaps += "$($side[1]): $($side[3]) 12/$y chính thức" }
-        if ((Q "SELECT count(*) $cus AND t.frequency = 'Y' AND t.period_start = '$y-01-01' AND t.dimensions ? 'ownership'") -eq "0") { $gaps += "$($side[1]): $($side[2]) 12/$y (cả năm, khu vực FDI)" }
+        if ((Q -Quiet "SELECT count(*) $cus AND t.frequency = 'Y' AND t.period_start = '$y-01-01' AND g.code <> 'WLD' AND NOT t.is_preliminary") -eq "0") { $gaps += "$($side[1]): $($side[3]) 12/$y chính thức" }
+        if ((Q -Quiet "SELECT count(*) $cus AND t.frequency = 'Y' AND t.period_start = '$y-01-01' AND t.dimensions ? 'ownership'") -eq "0") { $gaps += "$($side[1]): $($side[2]) 12/$y (cả năm, khu vực FDI)" }
     }
-    if ((Q "SELECT count(*) $cus AND t.frequency = 'M' AND t.period_start >= '2026-05-01' AND g.code = 'WLD'") -eq "0") { $gaps += "$($side[1]): $($side[2]) mới nhất của 2026 (sau tháng 4)" }
+    if ((Q -Quiet "SELECT count(*) $cus AND t.frequency = 'M' AND t.period_start >= '2026-05-01' AND g.code = 'WLD'") -eq "0") { $gaps += "$($side[1]): $($side[2]) mới nhất của 2026 (sau tháng 4)" }
 }
 Note "5. Độ phủ 2024-2026" $(if ($code -ne 0) { "LỖI" } elseif ($gaps) { "CÒN THIẾU" } else { "OK" }) $(if ($gaps) { "thiếu " + ($gaps -join "; ") + ". Chạy load_customs.ps1 để tải" } else { "đủ các bảng Hải quan chính" })
 
 Say "`n== 6. UN Comtrade theo mã HS mới của nhóm hàng Hải quan ==" "Cyan"
-if ((Q "SELECT to_regclass('obs.v_comtrade_by_customs_group') IS NOT NULL") -ne "t") {
+if ((Q -Quiet "SELECT to_regclass('obs.v_comtrade_by_customs_group') IS NOT NULL") -ne "t") {
     Note "6. Comtrade mã HS mới" "BỎ QUA" "chưa chạy migration 0013"
-} elseif (-not $RefreshComtrade -and (Q "SELECT count(DISTINCT d.dataset_code) FROM ingest.ingestion_runs r JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code IN ('UNCOMTRADE_PARTNER_MIRROR', 'UNCOMTRADE_VN_REPORTED') AND r.state = 'SUCCEEDED' AND r.started_at > now() - interval '20 hours'") -eq "2") {
+} elseif (-not $RefreshComtrade -and (Q -Quiet "SELECT count(DISTINCT d.dataset_code) FROM ingest.ingestion_runs r JOIN ingest.ingestion_jobs j USING (job_id) JOIN catalog.source_datasets d USING (dataset_id) WHERE d.dataset_code IN ('UNCOMTRADE_PARTNER_MIRROR', 'UNCOMTRADE_VN_REPORTED') AND r.state = 'SUCCEEDED' AND r.started_at > now() - interval '20 hours'") -eq "2") {
     Note "6. Comtrade mã HS mới" "BỎ QUA" "đã tải thành công trong 20 giờ qua (thêm -RefreshComtrade để tải lại)"
 } elseif (-not (EnvValue "COMTRADE_API_KEY")) {
     Note "6. Comtrade mã HS mới" "BỎ QUA" "chưa có COMTRADE_API_KEY trong .env (bản xem trước chỉ trả 500 dòng)"
@@ -163,14 +135,14 @@ Say "`n== 7. Golden set: số xuất khẩu, nhập khẩu và văn bản FTA ==
 if (-not (EnvValue "MI_GATEWAY_DSN")) {
     Note "7. Golden set" "BỎ QUA" "chưa có MI_GATEWAY_DSN (bước 2 lỗi)"
 } else {
-    $argv = @("-m", "mi.eval.golden_check", "--file", "evals/golden/export_w1.yaml", "--file", "evals/golden/import_w1.yaml", "--file", "evals/golden/fta_w1.yaml")
+    $argv = @("-m", "mi", "golden-check", "--file", "evals/golden/export_w1.yaml", "--file", "evals/golden/import_w1.yaml", "--file", "evals/golden/fta_w1.yaml")
     if ($ftaOk) { $argv += "--retrieval" }
     else { Say "Văn bản FTA chưa nạp được ở bước 4, nên chưa kiểm phần tìm văn bản (các câu FTA hiện SKIPPED)." "Yellow" }
     $out = New-Object System.Collections.Generic.List[string]
     $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
     try { & python @argv 2>&1 | ForEach-Object { $s = "$_"; $out.Add($s); Say $s }; $code = $LASTEXITCODE }
     finally { $ErrorActionPreference = $old }
-    # dòng tổng kết của golden_check, dạng "DIFF 1, NOT_LOADED 12, PASS 30"
+    # dòng tổng kết của golden-check, dạng "DIFF 1, NOT_LOADED 12, PASS 30"
     $summary = $out | Where-Object { $_ -match '^[A-Z_]+ \d+(, [A-Z_]+ \d+)*$' } | Select-Object -Last 1
     if (-not $summary) { $summary = "không đọc được kết quả, xem nhật ký" }
     Note "7. Golden set" $(if ($code -eq 0) { "OK" } else { "CÓ CÂU CHƯA ĐẠT" }) $summary

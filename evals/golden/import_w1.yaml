@@ -1,7 +1,7 @@
 # Golden set nhập khẩu tuần 1, bản 0.2. Đề xuất của Claude ngày 26/12/2026; chủ dự án duyệt từng câu.
 # Cùng cách viết với export_w1.yaml. Đáp án lấy từ các biểu 016.T chính thức của Hải quan (tháng 2/2025 và tháng 12/2024),
 # đọc trên bản công bố, không lấy từ trí nhớ và không lấy từ database, nên câu nào DIFF là phải xem lại phần nạp.
-#   python -m mi.eval.golden_check --file evals/golden/import_w1.yaml
+#   python -m mi golden-check --file evals/golden/import_w1.yaml
 # Chạy sau load_customs.ps1; biểu chưa tải thì câu đó báo MISSING.
 version: 0.2
 status: approved         # chủ dự án duyệt ngày 24/12/2026; bản 0.2 thay số sơ bộ bằng số chính thức, duyệt khi merge

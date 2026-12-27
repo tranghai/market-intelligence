@@ -6,19 +6,15 @@ if (-not $Repo) { $Repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent 
 . (Join-Path $PSScriptRoot "_common.ps1")
 
 Write-Host "== 1. Lấy code mới ==" -ForegroundColor Cyan
-Run git @("checkout", "main")
-Run git @("pull", "--ff-only")
-Run python @("-m", "pip", "install", "-e", ".")
+UpdateCode
 
 Write-Host "== 2. Migration 0011 (nếu chưa chạy) ==" -ForegroundColor Cyan
 if ((Q "SELECT count(*) FROM ref.indicators WHERE indicator_code = 'GDP_VALUE_WDI'") -eq "0") {
-    Push-Location (Join-Path $Repo "db")
-    try { Run psql @("-X", "-v", "ON_ERROR_STOP=1", "-d", $db, "-f", "migrations/0011_wb_macro_indicators.sql") }
-    finally { Pop-Location }
+    Migrate @("0011")
 } else { Write-Host "0011 đã chạy." }
 
 Write-Host "== 3. Tải lại World Bank (7 chỉ số) ==" -ForegroundColor Cyan
-& python -m mi.ingest.run --dataset WB_WDI_TRADE_VN
+& python -m mi ingest --dataset WB_WDI_TRADE_VN
 $runExit = $LASTEXITCODE
 
 Write-Host "== 4. Số trong database, 2022-2026 ==" -ForegroundColor Cyan

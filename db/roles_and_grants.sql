@@ -1,5 +1,5 @@
 -- =====================================================================
--- Roles and grants. Draft by Claude, 2026-12-17, for the project owner to review.
+-- Roles and grants.
 -- Run last, as the user that owns the tables (the one that ran schema.sql).
 --
 -- Row-level security only works for roles that do not own the tables, so

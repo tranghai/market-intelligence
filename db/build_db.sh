@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the Market Intelligence database from scratch on PostgreSQL 16.
-# Draft by Claude, 2026-12-17. Usage:
+# Usage:
 #   db/build_db.sh [dbname]        (default dbname: mi)
 # Uses the usual libpq settings (PGHOST, PGPORT, PGUSER, PGPASSWORD).
 # The user that runs it owns the tables; the app must connect with another

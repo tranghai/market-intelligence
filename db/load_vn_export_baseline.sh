@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Load vn_export_long.csv (Viet Nam exports 2022-2025) into obs.trade_flows.
-# Draft by Claude, 2026-12-19. Usage:
+# Usage:
 #   db/load_vn_export_baseline.sh path/to/vn_export_long.csv [dbname]
 #   ALLOW_PENDING=1 db/load_vn_export_baseline.sh ...   # load before the sources are approved
 # Uses the usual libpq settings (PGHOST, PGPORT, PGUSER, PGPASSWORD).

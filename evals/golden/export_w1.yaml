@@ -6,7 +6,7 @@
 # expected_answer_type: number | table | ranked_list | narrative | insufficient_data | partial
 # must_say: điều câu trả lời phải nêu (người chấm và judge dùng).
 # must_not: lỗi làm câu trả lời bị chấm sai.
-# checks: số đối chiếu với database bằng `python -m mi.eval.golden_check`. Mỗi check là một dòng
+# checks: số đối chiếu với database bằng `python -m mi golden-check`. Mỗi check là một dòng
 #   obs.trade_flows: dataset, reporter (mặc định VNM), partner, flow (mặc định X), commodity, kỳ
 #   (start, end), frequency, dimensions (đúng y như vậy) và giá trị USD; tol là sai số tương đối.
 version: 0.9

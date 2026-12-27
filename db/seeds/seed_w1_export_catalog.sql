@@ -1,5 +1,5 @@
 -- =====================================================================
--- Week 1 (export) source registry. Draft by Claude, 2026-12-17.
+-- Week 1 (export) source registry.
 -- Runs after migration 0004.
 --
 -- Every dataset starts as PENDING_REVIEW with a proposed rights row. A person

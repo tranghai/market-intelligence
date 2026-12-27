@@ -1,10 +1,15 @@
 ﻿# Phần dùng chung của các script trong scripts\windows, nạp bằng dot-source sau khi đã có $Repo.
 # Đặt bảng mã UTF-8, đọc .env, kết nối PostgreSQL (PG_* trong .env), tìm psql, chọn đúng cổng Qdrant.
-# Cung cấp: $envPath, $envText, $db, $qUrl và các hàm EnvValue, Run, Q, StartServices.
+# Cung cấp: $envPath, $envText, $db, $qUrl và các hàm:
+#   EnvValue   một giá trị trong .env             StartServices   bật Docker, MinIO (và Qdrant) nếu chưa chạy
+#   Run        chạy lệnh, lỗi thì dừng script      Q               một giá trị từ database
+#   StartLog   mở file nhật ký                     Say, Exec       in và ghi nhật ký; Exec trả về mã thoát
+#   UpdateCode lấy code mới, cài package           Migrate         chạy các migration theo số
 $ErrorActionPreference = "Stop"
 chcp 65001 > $null
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $OutputEncoding = [Text.Encoding]::UTF8
+$utf8 = New-Object Text.UTF8Encoding $false
 $env:PYTHONIOENCODING = "utf-8"
 $env:PGCLIENTENCODING = "UTF8"
 Set-Location $Repo
@@ -48,13 +53,49 @@ function Run([string]$exe, [string[]]$argv) {   # chạy một lệnh, lỗi th�
     & $exe @argv
     if ($LASTEXITCODE -ne 0) { throw "$exe $($argv -join ' ') lỗi (mã $LASTEXITCODE)" }
 }
-function Q([string]$sql) {   # một giá trị từ database, lỗi thì dừng
+function Q([string]$sql, [switch]$Quiet) {   # một giá trị từ database; lỗi thì dừng, với -Quiet thì trả về ""
     # SQL qua file UTF-8: Windows PowerShell đổi tham số dòng lệnh sang bảng mã ANSI, nên chữ có dấu trong -c tới psql bị hỏng
+    $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
     $tmp = [IO.Path]::GetTempFileName()
-    [IO.File]::WriteAllText($tmp, $sql, (New-Object Text.UTF8Encoding $false))
-    try { $out = & psql -X -A -t -v ON_ERROR_STOP=1 -d $db -f $tmp } finally { Remove-Item $tmp -ErrorAction SilentlyContinue }
-    if ($LASTEXITCODE -ne 0) { throw "psql lỗi: $sql" }
+    [IO.File]::WriteAllText($tmp, $sql, $utf8)
+    try {
+        if ($Quiet) { $out = & psql -X -A -t -d $db -f $tmp 2>$null }
+        else { $out = & psql -X -A -t -v ON_ERROR_STOP=1 -d $db -f $tmp }
+    } finally { $ErrorActionPreference = $old; Remove-Item $tmp -ErrorAction SilentlyContinue }
+    if (-not $Quiet -and $LASTEXITCODE -ne 0) { throw "psql lỗi: $sql" }
     return ("$out").Trim()
+}
+
+$log = $null
+function StartLog([string]$name) {   # logs\<name>_<ngày giờ>.txt; từ đây Say và Exec ghi cả vào file
+    New-Item -ItemType Directory -Force (Join-Path $Repo "logs") | Out-Null
+    $script:log = Join-Path $Repo ("logs\{0}_{1:yyyyMMdd_HHmm}.txt" -f $name, (Get-Date))
+}
+function Say([string]$text, [string]$color = "Gray") {
+    Write-Host $text -ForegroundColor $color
+    if ($log) { [IO.File]::AppendAllText($log, $text + "`r`n", $utf8) }
+}
+function Exec([string]$exe, [string[]]$argv) {   # in từng dòng output, trả về mã thoát; stderr không làm dừng script
+    $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try {
+        # Windows PowerShell ghi dòng trống của stderr thành tên lớp RemoteException
+        & $exe @argv 2>&1 | ForEach-Object { $t = "$_"; if ($t -ne "System.Management.Automation.RemoteException") { Say $t } }
+        return $LASTEXITCODE
+    } finally { $ErrorActionPreference = $old }
+}
+function UpdateCode([string]$package = ".") {   # package: "." hoặc ".[embed]"
+    Run git @("checkout", "main")
+    Run git @("pull", "--ff-only")
+    Run python @("-m", "pip", "install", "-q", "-e", $package)
+}
+function Migrate([string[]]$numbers) {   # chạy lại nhiều lần được; lỗi thì dừng script
+    Push-Location (Join-Path $Repo "db")
+    try {
+        foreach ($n in $numbers) {
+            $file = Get-ChildItem "migrations" -Filter "${n}_*.sql" | Select-Object -First 1
+            if ((Exec "psql" @("-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", $db, "-f", "migrations/$($file.Name)")) -ne 0) { throw "migration $n lỗi" }
+        }
+    } finally { Pop-Location }
 }
 
 function IsUp([string]$url) {

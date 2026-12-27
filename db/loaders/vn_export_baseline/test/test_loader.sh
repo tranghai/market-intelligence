@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Test the Viet Nam export baseline loader on a built database (CI and local).
-# Draft by Claude, 2026-12-19. Usage: db/loaders/vn_export_baseline/test/test_loader.sh dbname
+# Usage: db/loaders/vn_export_baseline/test/test_loader.sh dbname
 # Uses a fixture with 8 synthetic rows, one per source and layer; the values are made up.
 set -euo pipefail
 DB="${1:?usage: test_loader.sh dbname}"

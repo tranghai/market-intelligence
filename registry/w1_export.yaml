@@ -1,4 +1,4 @@
-# Week 1 (export) source registry. Draft by Claude, 2026-12-17; updated 2026-12-19 for migration 0006.
+# Week 1 (export) source registry.
 #
 # One entry per dataset. This file is the reviewed record of what we intend to
 # collect; changes go through a pull request. It mirrors seed_w1_export_catalog.sql

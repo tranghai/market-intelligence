@@ -1,6 +1,6 @@
 <#
   Build the Market Intelligence database on PostgreSQL 16 for Windows.
-  Draft by Claude, 2026-12-17. Windows version of db/build_db.sh plus infra/db_init.sh.
+  Windows version of db/build_db.sh plus infra/db_init.sh.
   Not run on Windows yet: please report any error line back.
 
   Usage (from any folder):

@@ -1,4 +1,4 @@
--- Checks for a freshly built database. Draft by Claude, 2026-12-17.
+-- Checks for a freshly built database.
 -- Everything runs inside one transaction and is rolled back, so it leaves no data.
 -- Each check prints PASS or raises an error.
 \set ON_ERROR_STOP 1

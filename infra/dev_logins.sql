@@ -1,5 +1,5 @@
 -- Local login users for the group roles in roles_and_grants.sql.
--- Draft by Claude, 2026-12-17. Passwords come from .env through psql
+-- Passwords come from .env through psql
 -- variables; an empty password means that login is skipped.
 -- For a shared or production server, create logins through your secret
 -- manager instead of this file.
