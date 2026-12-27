@@ -45,7 +45,7 @@ def _rows_of_run(kind: str) -> str:
     return f"""FROM {_TABLE[kind]} x JOIN obs.dataset_releases r ON r.release_id = x.release_id
                WHERE x.dataset_id = %(ds)s AND x.is_latest AND x.raw_asset_id IN
                  (SELECT raw_asset_id FROM ingest.raw_fetch_events
-                  WHERE run_id = %(run)s AND raw_asset_id IS NOT NULL)"""
+                  WHERE run_id = %(run)s AND raw_asset_id IS NOT NULL)"""  # noqa: S608 - names from _TABLE
 
 
 class PostgresQuality:

@@ -139,7 +139,8 @@ def _sentence(text: str, pos: int) -> str:
     return s if len(s) <= 300 else s[:297] + "..."
 
 
-def parse_report(page_html: str, *, year: int, month: int) -> tuple[list[TradePoint], list[dict[str, Any]]]:
+def parse_report(page_html: str, *,  # noqa: C901 - to be split
+                 year: int, month: int) -> tuple[list[TradePoint], list[dict[str, Any]]]:
     """Trade points from one report page. Returns (points, skipped)."""
     skipped: list[dict[str, Any]] = []
     body = page_html

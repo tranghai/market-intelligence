@@ -39,11 +39,8 @@ jobs:
       - name: Install the package and the check tools
         run: pip install -e ".[dev]"
 
-      - name: Style and mistakes (ruff)
-        run: ruff check .
-
-      - name: Layers (import-linter)
-        run: lint-imports
+      - name: Style, layers and dead code
+        run: python scripts/check.py --no-tests
 
       - name: Install the PostgreSQL client
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client

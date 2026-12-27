@@ -1,0 +1,66 @@
+---
+name: architecture
+description: Where code goes in the mi package and what it may import (clean architecture, ports and adapters). Use before adding or moving a file, class, dependency, port, use case, data source, gateway tool, command or agent step, when planning a feature, and when lint-imports or tests/test_architecture.py fails.
+---
+
+# Architecture
+
+The point of the layers: business rules can be read, tested and explained without a database, a network or a model,
+and a technology can be swapped by writing one adapter. A shortcut across layers takes that away for everyone after
+you, so CI refuses it.
+
+`docs/architecture.md` has the full tables. Read its "Code layers" section when you plan a new use case.
+
+## Pick the layer
+
+Ask in this order and stop at the first yes.
+
+1. Would the rule still be true with other software, on paper? -> `domain`. Standard library only, no I/O, no clock
+   or random value taken inside: pass them in.
+2. Is it the order of steps of one thing the system does for someone? -> `application/<area>/<verb_noun>.py`. It gets
+   everything from outside through ports.
+3. Does it speak to one technology (SQL, Qdrant, HTTP, a file format, a model provider)? ->
+   `infrastructure/<technology>`. It translates; it does not decide.
+4. Does it read arguments, environment or a protocol message, or put objects together? -> `entrypoints`.
+
+If two answers fit, the function does two things: split it.
+
+## Rules
+
+- **Imports go down only:** `entrypoints -> infrastructure -> application -> domain`.
+- **A port belongs to the use case that needs it.** Put the `Protocol` in `application/ports`, name it after what the
+  use case wants (`EvidenceReader`), not after the technology (`PostgresClient`), and give it only the methods that
+  are called today.
+- **Adapters are chosen in `entrypoints/bootstrap.py` and nowhere else.** No use case builds its own adapter.
+- **Transactions belong to the use case**, through a unit of work or a port's `commit`. An adapter method commits by
+  itself only when its port says so in the docstring.
+- **Rows stop at the adapter.** Return a dataclass or plain values, never a cursor, a driver type or a framework object.
+- **Framework types stay in `infrastructure` and `entrypoints`.** LangChain, LangGraph, MCP and psycopg names never
+  appear in `domain` or `application`.
+- **Agents read data only through the gateway.** Their steps live in `application/research` and import neither
+  `application.retrieval` nor `application.ingestion`.
+- **What stays in the database, stays there:** tenant isolation, `catalog.can_fetch`, licence limits,
+  `doc.legal_status`. Ask the database; do not write a second version in Python.
+
+## Recipes
+
+| Adding | Files, in this order |
+| --- | --- |
+| a rule | function in `domain`, its test in `tests/domain` |
+| a use case | port, use case, test with a fake port, adapter, wiring in `bootstrap.py`, command or tool |
+| a data source | class in `infrastructure/sources`, its name in `CONNECTORS`, `registry/`, a migration |
+| a gateway tool | use case in `application/retrieval`, method on `RetrievalTools`, description in `mcp_server/server.py` |
+| a command | module in `entrypoints/cli` with `add_arguments` and `run`, listed in `COMMANDS` |
+
+Copy the shape of the nearest example: `application/retrieval/evidence.py` with `infrastructure/postgres/evidence.py`
+is the smallest complete one.
+
+## Before you add
+
+- **A new folder** needs two modules that belong together. One module goes beside its neighbours.
+- **A new dependency** needs a reason the standard library or an installed package cannot meet, an exact version in
+  `pyproject.toml`, and one adapter that hides it. Name it in the pull request.
+- **A new port** needs something outside the process behind it. Code that only calls other code does not need one.
+
+If the right place is still unclear, say so and propose one place with its reason. Do not create `utils`, `helpers`,
+`common` or `manager`: those names mean the question was skipped.

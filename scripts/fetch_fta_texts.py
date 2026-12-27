@@ -39,7 +39,7 @@ MAX_BYTES = 60_000_000
 def text_of(path: Path) -> str:
     try:
         return "\n".join(extract(path.read_bytes(), path.name).pages)
-    except Exception:
+    except Exception:  # noqa: BLE001 - an unreadable file has no text
         return ""
 
 
@@ -140,7 +140,7 @@ def read_sources(path: Path) -> dict[str, str]:
     return urls
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # noqa: C901 - to be split
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", type=Path, default=Path("data/docs/fta"))
     ap.add_argument("--list", type=Path, default=Path("registry/fta_sources.yaml"))
@@ -178,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
                     why = problem(got, w)
                     if why:
                         raise RuntimeError(why)
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - try the next address
                     print(f"  bỏ qua {url[:95]}: {str(exc)[:160]}")
                     continue
                 target = folder / got.name

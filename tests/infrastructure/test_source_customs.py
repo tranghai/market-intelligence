@@ -4,7 +4,34 @@ import unittest
 from pathlib import Path
 
 from made_up_sources import T013_2026, T021, customs_page, t013, t016, t020, t021
-from mi.infrastructure.sources.customs import COUNTRIES, GROUPS, check_sums, parse_tables, pdf_words, to_points
+from mi.infrastructure.sources.customs import (
+    COUNTRIES,
+    COUNTRY_FORMS,
+    GROUPS,
+    parse_tables,
+    pdf_words,
+    to_points,
+    vn_int,
+)
+
+
+def check_sums(table):
+    """Groups that do not add up to their total (sub-items excluded), per block and column."""
+    blocks = {}
+    for r in table.rows:
+        blocks.setdefault(r.country if table.form in COUNTRY_FORMS else None, []).append(r)
+    out = []
+    for name, rows in blocks.items():
+        total = next((r for r in rows if r.kind in ("total", "country")), None)
+        if total is None:
+            continue
+        for col in ("m_val", "ytd_val"):
+            if col not in total.cells:
+                continue
+            s = sum(vn_int(r.cells[col]) for r in rows if r.kind == "group" and col in r.cells)
+            if s != vn_int(total.cells[col]):
+                out.append({"block": name, "column": col, "total": str(vn_int(total.cells[col])), "sum": str(s)})
+    return out
 
 
 class CustomsParseTest(unittest.TestCase):

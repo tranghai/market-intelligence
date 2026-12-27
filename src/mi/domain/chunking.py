@@ -54,7 +54,7 @@ def heading_level(line: str) -> int | None:
     return None
 
 
-def _paragraphs(pages: list[str], has_pages: bool) -> list[tuple[str, int | None, int, int]]:
+def _paragraphs(pages: list[str], has_pages: bool) -> list[tuple[str, int | None, int, int]]:  # noqa: C901 - to be split
     """(paragraph, page, start, end) with start and end in the page-joined text. Lines are joined back into paragraphs
     unless a line is a heading, ends a sentence, or the next one starts a list item."""
     out: list[tuple[str, int | None, int, int]] = []
@@ -96,7 +96,8 @@ def _paragraphs(pages: list[str], has_pages: bool) -> list[tuple[str, int | None
     return out
 
 
-def chunk_text(pages: list[str], *, max_chars: int = 1800, overlap: int = 200, min_chars: int = 300,
+def chunk_text(pages: list[str], *,  # noqa: C901 - to be split
+               max_chars: int = 1800, overlap: int = 200, min_chars: int = 300,
                has_pages: bool = True) -> list[ChunkPiece]:
     chunks: list[ChunkPiece] = []
     path: list[str | None] = [None] * len(HEADINGS)

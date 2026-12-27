@@ -65,10 +65,11 @@ data/, logs/       local only, ignored by git
 
 ```powershell
 python -m pip install -e .[dev]
-ruff check .                              # style and mistakes
-lint-imports                              # the layers
-python -m unittest discover -s tests      # set PGDATABASE to a scratch database for the integration tests
+python scripts/check.py      # style, security, layers, dead code, tests
 ```
+
+Set `PGDATABASE` to a scratch database to include the integration tests. `CLAUDE.md` and `.claude/skills/` hold the
+rules that Claude follows when it writes code here; they are worth reading for people too.
 
 CI runs the same on a database built from nothing. Never point the integration tests at your real database: they
 write made-up numbers.

@@ -21,7 +21,7 @@ class PostgresLegalRegister:
                 ON CONFLICT (doc_number) DO UPDATE SET {', '.join(f'{f} = EXCLUDED.{f}' for f in FIELDS)},
                   updated_at = now()
                 WHERE ({', '.join(f'doc.legal_register.{f}' for f in FIELDS)})
-                      IS DISTINCT FROM ({', '.join(f'EXCLUDED.{f}' for f in FIELDS)})""",
+                      IS DISTINCT FROM ({', '.join(f'EXCLUDED.{f}' for f in FIELDS)})""",  # noqa: S608 - names from FIELDS
             [text["doc_number"], *(text.get(f) for f in FIELDS)])
 
     def replace_relations(self, doc_number: str, relations: list[dict[str, Any]]) -> None:

@@ -48,7 +48,7 @@ def wait_for_qdrant(client: QdrantClient, tries: int = 30) -> None:
         try:
             client.get_collections()
             return
-        except Exception as exc:  # connection refused while Qdrant starts
+        except Exception as exc:  # noqa: BLE001 - any error means it is still starting
             print(f"waiting for Qdrant ({i + 1}/{tries}): {exc.__class__.__name__}")
             time.sleep(2)
     sys.exit("Qdrant did not answer on " + URL)

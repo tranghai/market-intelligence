@@ -23,7 +23,7 @@ def load_documents(store: DocumentStore, dataset: DatasetConfig, items: list[tup
     """items: (document, raw asset id, release date). Runs inside the caller's transaction."""
     result = DocumentLoadResult()
     for doc, asset_id, release_date in items:
-        document_id = _find_or_add(store, dataset, doc, asset_id, result)
+        document_id = _find_or_add(store, dataset, doc, asset_id)
         current = store.current_version(document_id)
         version_no = 1
         if current:
@@ -44,12 +44,10 @@ def load_documents(store: DocumentStore, dataset: DatasetConfig, items: list[tup
     return result
 
 
-def _find_or_add(store: DocumentStore, dataset: DatasetConfig, doc: DocumentItem, asset_id: Any,
-                 result: DocumentLoadResult) -> Any:
+def _find_or_add(store: DocumentStore, dataset: DatasetConfig, doc: DocumentItem, asset_id: Any) -> Any:
     document_id = (store.find(dataset.dataset_id, doc.canonical_url)
                    or store.find_same_file(dataset.dataset_id, asset_id, doc.canonical_url))
     if document_id is None:
-        result.new_documents += 1
         return store.add(dataset.dataset_id, doc)
     if not is_file_address(doc.canonical_url):
         store.set_address(document_id, doc.canonical_url)
