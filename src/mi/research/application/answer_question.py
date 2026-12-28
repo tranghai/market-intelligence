@@ -6,7 +6,7 @@ from datetime import date
 
 from mi.research.application.compare_trade import Answer, compare_trade
 from mi.research.application.ports import GatewayTools, QuestionModel
-from mi.research.domain.claims import Claim, Sentence, unbacked
+from mi.research.domain.claims import Claim, Sentence, causes, unbacked
 from mi.research.domain.trade_question import ALL_GOODS, WORLD, PlanRejected, TradeQuestion, trade_questions
 
 
@@ -47,4 +47,6 @@ def problems(draft: list[Sentence], claims: list[Claim]) -> list[str]:
         names = tuple(n for c in used for n in c.names)
         if wrong := unbacked(Claim(sentence.text, facts, names)):
             found.append(f"Câu “{sentence.text}” có số không khớp với ý nó trỏ tới: {', '.join(wrong)}.")
+        if why := causes(sentence.text):
+            found.append(f"Câu “{sentence.text}” nêu nguyên nhân mà các ý không có: {', '.join(why)}.")
     return found

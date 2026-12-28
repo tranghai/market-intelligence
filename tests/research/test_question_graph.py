@@ -68,7 +68,8 @@ class QuestionGraphTest(unittest.TestCase):
         self.assertIn("tăng 20,0%", model.told[1][1][0])
 
     def test_after_two_wrong_drafts_the_claims_of_the_code_are_shown(self):
-        for bad in (WRONG, [], [Sentence("Giảm 20,0%.", (7,))], [Sentence("Giảm 20,0%.", ())]):
+        reason = [Sentence("Trị giá giảm 20,0% do giá giảm.", (1,))]
+        for bad in (WRONG, reason, [], [Sentence("Giảm 20,0%.", (7,))], [Sentence("Giảm 20,0%.", ())]):
             reply = self.ask(FakeModel(bad, bad))
             self.assertEqual(len(reply.lines), 1)
             self.assertIn("1.200,0 triệu USD, giảm 20,0% so với 1.500,0 triệu USD", reply.lines[0])
