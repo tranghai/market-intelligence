@@ -12,6 +12,7 @@ from mi.research.application.reply import Reply
 from mi.research.domain.claims import Sentence
 from mi.research.domain.passages import (
     Passage,
+    agreements_not_in,
     agreements_without_text,
     describe_status,
     documents_named,
@@ -92,7 +93,8 @@ def _checked_draft(specialist: DocumentSpecialist, question: str, reading: Readi
 def _problem(sentence: Sentence, question: str, passages: list[Passage]) -> str | None:
     if not sentence.claims or not all(1 <= n <= len(passages) for n in sentence.claims):
         return "không trỏ tới đúng số thứ tự của đoạn văn bản."
-    absent = not_written(sentence.text, [passages[n - 1] for n in sentence.claims], question)
+    cited = [passages[n - 1] for n in sentence.claims]
+    absent = not_written(sentence.text, cited, question) + agreements_not_in(sentence.text, cited)
     return f"có chi tiết không nằm trong đoạn nó trỏ tới: {', '.join(absent)}." if absent else None
 
 

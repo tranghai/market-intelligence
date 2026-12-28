@@ -69,7 +69,7 @@ ignore_decorators = ["@mcp.tool"]
 ignore_names = [
   "list_datasets",                                         # called by name in the gateway
   "may_transform", "cite_only",                            # columns of catalog.dataset_rights
-  "to_read", "about_texts", "drafts", "from_figures", "from_texts",       # keys of the LangGraph state
+  "to_read", "about_figures", "about_texts", "drafts", "from_figures", "from_texts",       # keys of the LangGraph state
   "search_documents",                                      # called by name in the gateway, and by the model
   "handle_*", "attrs",                                     # html.parser calls them
   "Visible", "DisplayAlerts", "AutomationSecurity",        # settings of Word

@@ -63,6 +63,12 @@ class AnswerFromDocumentsTest(unittest.TestCase):
             self.assertEqual(reply.lines, [GOOD.text], text)      # only the wrong sentence is left out
             self.assertIn(text, model.told[1][1][0])
 
+    def test_sentence_about_an_agreement_must_name_a_passage_about_it(self):
+        draft = [Sentence("CPTPP cũng quy định 12 tháng.", (1,))]
+        reply = self.answer(FakeSpecialist(draft, draft), [NEW])
+        self.assertEqual(reply.lines, [])
+        self.assertIn("CPTPP", reply.rejected[0])
+
     def test_the_same_detail_in_another_form_is_accepted(self):
         hit = legal_hit("p1", "14/2026/TT-BCT", "Có hiệu lực từ ngày 10 tháng 5 năm 2026. Điều 19, khoản 2: trị giá 6.000 EUR.")
         for text in ("Có hiệu lực từ 10/5/2026.", "Hạn mức 6000 EUR theo khoản 2 Điều 19.", "Xem Thông tư 14/2026."):

@@ -22,6 +22,7 @@ MAX_TOKENS = 4096                     # reasoning counts too
 
 class RouteReply(BaseModel):
     route: Route
+    about_figures: str
     about_texts: str
 
 
@@ -65,7 +66,7 @@ class LangChainQuestionModel:
 
     def route(self, question: str, today: date) -> Routing:
         reply = ask(self._quick, RouteReply, ROUTE, f"Hôm nay: {today}\n{tag('question', question)}")
-        return Routing(reply.route, reply.about_texts)
+        return Routing(reply.route, reply.about_figures, reply.about_texts)
 
     def plan_trade(self, question: str, commodities: Mapping[str, str], partners: Mapping[str, str],
                    today: date) -> TradePlan | None:

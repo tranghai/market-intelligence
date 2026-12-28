@@ -1,7 +1,9 @@
 """The steps between a model and an answer in figures: what a model may ask for, and what of its text may be shown."""
 from __future__ import annotations
 
+import re
 from datetime import date
+from typing import Any
 
 from mi.research.application.compare_trade import Answer, compare_trade
 from mi.research.application.ports import GatewayTools, QuestionModel
@@ -9,9 +11,14 @@ from mi.research.domain.claims import Claim, Sentence, causes, unbacked
 from mi.research.domain.trade_question import ALL_GOODS, WORLD, PlanRejected, TradeQuestion, trade_questions
 
 
-def plan_trade(gateway: GatewayTools, model: QuestionModel, question: str, today: date) -> list[TradeQuestion]:
-    """What to read for the question. Raises PlanRejected when the data cannot answer it."""
+def plan_trade(gateway: GatewayTools, model: QuestionModel, question: str, today: date,
+               about_figures: str = "") -> list[TradeQuestion]:
+    """What to read for the question. Raises PlanRejected when the data cannot answer it.
+    about_figures: the part of the question a model picked out; used if it has the same goods, markets and numbers."""
     codes = gateway.call("find_codes", text=question)
+    if about_figures.strip() and _numbers(about_figures) == _numbers(question) and (
+            _codes(gateway.call("find_codes", text=about_figures)) == _codes(codes)):
+        question = about_figures
     goods = {c["code"]: c["name"] for c in codes["commodities"]} or dict([ALL_GOODS])
     markets = dict([WORLD]) | {c["code"]: c["name"] for c in codes["partners"]}
     plan = model.plan_trade(question, goods, markets, today)
@@ -19,6 +26,14 @@ def plan_trade(gateway: GatewayTools, model: QuestionModel, question: str, today
         raise PlanRejected("Câu này cần loại số liệu hoặc phép tính mà hệ thống chưa có. Hiện trả lời được trị giá, "
                            "lượng và giá bình quân theo mặt hàng, thị trường, cộng dồn từ đầu năm, và so cùng kỳ.")
     return trade_questions(plan, goods, markets, today.year)
+
+
+def _numbers(question: str) -> set[str]:
+    return set(re.findall(r"\d+", question))
+
+
+def _codes(found: dict[str, list[dict[str, Any]]]) -> dict[str, set[str]]:
+    return {kind: {c["code"] for c in codes} for kind, codes in found.items()}
 
 
 def read_trade(gateway: GatewayTools, questions: list[TradeQuestion]) -> Answer:

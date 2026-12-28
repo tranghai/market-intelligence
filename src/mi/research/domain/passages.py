@@ -51,6 +51,11 @@ def agreements_without_text(question: str, passages: list[Passage]) -> list[str]
             if name not in known and not any(name in p.text or name in p.title for p in passages)]
 
 
+def agreements_not_in(sentence: str, passages: list[Passage]) -> list[str]:
+    """Agreements the sentence speaks about although none of the passages is about them."""
+    return [name for name in agreements_in(sentence) if not any(name in p.title or name in p.text for p in passages)]
+
+
 def describe_status(p: Passage) -> str | None:
     """What the register says about the text, in one line."""
     if p.doc_number is None or p.status is None:

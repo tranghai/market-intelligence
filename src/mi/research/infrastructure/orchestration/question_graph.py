@@ -30,6 +30,7 @@ class State(TypedDict, total=False):
     question: str
     today: date
     route: Route
+    about_figures: str
     about_texts: str
     to_read: list[TradeQuestion]
     answer: Answer
@@ -73,11 +74,13 @@ class QuestionGraph:
 
     def route(self, state: State) -> dict[str, Any]:
         routing = self._model.route(state["question"], state["today"])
-        return {"route": routing.route, "about_texts": question_about_texts(state["question"], routing.about_texts)}
+        return {"route": routing.route, "about_figures": routing.about_figures,
+                "about_texts": question_about_texts(state["question"], routing.about_texts)}
 
     def plan(self, state: State) -> dict[str, Any]:
         try:
-            return {"to_read": plan_trade(self._gateway, self._model, state["question"], state["today"])}
+            return {"to_read": plan_trade(self._gateway, self._model, state["question"], state["today"],
+                                          state["about_figures"])}
         except PlanRejected as exc:
             return {"from_figures": Reply([], [str(exc)], [])}
 

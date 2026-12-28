@@ -15,7 +15,8 @@ Route = Literal["numbers", "documents", "both", "out_of_scope"]
 @dataclass(frozen=True)
 class Routing:
     route: Route
-    about_texts: str                  # for "both": the part of the question about rules, to be read alone
+    about_figures: str                # for "both": each part of the question, to be read alone
+    about_texts: str
 
 
 class GatewayTools(Protocol):
