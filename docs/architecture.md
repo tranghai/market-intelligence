@@ -149,15 +149,19 @@ flowchart LR
   compare -->|first draft has an error| say
 ```
 
+- **route**: a question that needs both is split in two. Code uses a part only when it keeps the names and numbers of the
+  question; otherwise that specialist reads the whole question.
 - **plan**: the model fills in a `TradePlan`; `trade_questions` refuses codes, markets and years that the question does
   not name.
 - **read**: growth and average price are calculated here.
 - **check**: every number, unit and direction in the draft must match a figure of the claims it names, and no sentence
   may give a reason. After two drafts with an error, the statements written by code are shown instead.
-- **documents**: an agent that has one tool, `search_documents`, and may use it for two more turns. Every document
+- **documents**: an agent that has one tool, `search_documents`, and may use it for two more turns.
+  When the passages do not answer, the
+  agent has to search once more. Every document
   number, article, date and amount in a sentence must be written in a passage it names; after two drafts, sentences that
   still fail are left out. Whether a text is in force comes from the register, not from the model.
-- One question may make 25 tool calls through the gateway.
+- One question may make 26 tool calls through the gateway.
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day

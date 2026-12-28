@@ -32,11 +32,11 @@ class FakeGateway:
 
 
 class FakeSpecialist:
-    def __init__(self, *drafts, more=()):
-        self.drafts, self.more, self.told = list(drafts), more, []
+    def __init__(self, *drafts, more=(), after_no_answer=()):
+        self.drafts, self.more, self.after_no_answer, self.told = list(drafts), more, after_no_answer, []
 
-    def search_more(self, question, today, found, search):
-        for query in self.more:
+    def search_more(self, question, today, found, search, *, not_enough=False):
+        for query in self.after_no_answer if not_enough else self.more:
             search(*query)
 
     def write(self, question, passages, problems):
@@ -62,6 +62,12 @@ class AnswerFromDocumentsTest(unittest.TestCase):
             reply = self.answer(model, [NEW])
             self.assertEqual(reply.lines, [GOOD.text], text)      # only the wrong sentence is left out
             self.assertIn(text, model.told[1][1][0])
+
+    def test_sentence_about_an_agreement_must_name_a_passage_about_it(self):
+        draft = [Sentence("CPTPP cũng quy định 12 tháng.", (1,))]
+        reply = self.answer(FakeSpecialist(draft, draft), [NEW])
+        self.assertEqual(reply.lines, [])
+        self.assertIn("CPTPP", reply.rejected[0])
 
     def test_the_same_detail_in_another_form_is_accepted(self):
         hit = legal_hit("p1", "14/2026/TT-BCT", "Có hiệu lực từ ngày 10 tháng 5 năm 2026. Điều 19, khoản 2: trị giá 6.000 EUR.")
@@ -97,6 +103,14 @@ class AnswerFromDocumentsTest(unittest.TestCase):
     def test_agreement_without_a_text_is_refused_before_a_model_is_asked(self):
         reply = self.answer(FakeSpecialist(), [NEW], question="Quy tắc xuất xứ VIFTA thế nào?")
         self.assertEqual((reply.lines, reply.notes), ([], ["Hệ thống chưa có văn bản về VIFTA."]))
+
+    def test_passages_that_do_not_answer_lead_to_one_more_search(self):
+        model = FakeSpecialist([], [Sentence("Điều 5 là quy định cũ.", (2,))], after_no_answer=[("quy định khác",)])
+        self.assertEqual(self.answer(model, [NEW], [NEW, OLD]).lines, ["Điều 5 là quy định cũ."])
+
+    def test_a_question_about_four_agreements_gets_two_passages_for_each(self):
+        self.answer(FakeSpecialist([GOOD]), [NEW], question="So sánh C/O của EVFTA, CPTPP, RCEP và UKVFTA?")
+        self.assertEqual(self.gateway.asked[0]["k"], 8)
 
     def test_no_answer_in_the_passages_is_said_with_the_texts_found(self):
         reply = self.answer(FakeSpecialist([]), [NEW])

@@ -2,6 +2,7 @@
 import unittest
 from datetime import date
 
+from mi.research.application.ports import Routing
 from mi.research.domain.claims import Sentence
 from mi.research.domain.trade_question import WORLD, PlanRejected, TradePlan, trade_questions
 from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
@@ -17,13 +18,14 @@ class FakeGateway:
     def __init__(self, goods=GOODS, markets=MARKETS):
         self.codes = {"commodities": [{"code": c, "name": n} for c, n in goods.items()],
                       "partners": [{"code": c, "name": n} for c, n in markets.items()]}
-        self.tools = []
+        self.tools, self.searched = [], []
 
     def call(self, tool, **args):
         self.tools.append(tool)
         if tool == "find_codes":
             return self.codes
         if tool == "search_documents":
+            self.searched.append(args["query"])
             return [legal_hit("p14", "14/2026/TT-BCT", "Điều 5. Hàng hóa có xuất xứ")]
         if tool == "get_evidence":
             return {"citation": f"Hải quan {args['evidence_id']}"}
@@ -38,13 +40,15 @@ PLAN = TradePlan("X", ("COFFEE",), ("DEU",), 2026, 2025, 11)
 
 
 class FakeModel:
-    def __init__(self, *drafts, route="numbers", plan=PLAN):
+    def __init__(self, *drafts, route="numbers", plan=PLAN, about_texts="", about_figures=""):
+        self.about_texts, self.about_figures, self.planned = about_texts, about_figures, []
         self.drafts, self.route_reply, self.plan, self.told = list(drafts), route, plan, []
 
     def route(self, question, today):
-        return self.route_reply
+        return Routing(self.route_reply, self.about_figures, self.about_texts)
 
     def plan_trade(self, question, commodities, partners, today):
+        self.planned.append(question)
         return self.plan
 
     def write(self, question, claims, problems):
@@ -101,6 +105,22 @@ class QuestionGraphTest(unittest.TestCase):
         reply = self.ask(FakeModel(GOOD, route="both"), FakeGateway(), specialist)
         self.assertEqual(reply.lines, [GOOD[0].text, "Tra Điều 5 của Thông tư 14/2026/TT-BCT."])
         self.assertEqual(reply.sources, ["Hải quan 2026", "Hải quan 2025", "Hải quan p14"])
+
+    def test_only_the_part_about_rules_is_searched_when_it_keeps_every_name(self):
+        question = "Dệt may sang Nhật tăng không, và CPTPP có quy định riêng nào?"
+        for proposed, searched in (("Hàng dệt may có quy định riêng nào trong CPTPP?", "Hàng dệt may có quy định riêng nào trong CPTPP?"),
+                                   ("Hàng dệt may có quy định riêng nào?", question), ("Quy định dệt may trong RCEP?", question)):
+            gateway = FakeGateway()
+            self.ask(FakeModel(GOOD, route="both", about_texts=proposed), gateway,
+                     FakeSpecialist([Sentence("Tra Điều 5.", (1,))]), question)
+            self.assertEqual(gateway.searched, [searched])
+
+    def test_only_the_part_about_figures_is_planned_when_it_keeps_every_number(self):
+        question = "Cà phê sang Đức 11 tháng 2026 tăng không, và EVFTA quy định gì?"
+        for proposed, planned in (("Cà phê sang Đức 11 tháng 2026 tăng không?",) * 2, ("Cà phê sang Đức tăng không?", question)):
+            model = FakeModel(GOOD, route="both", about_figures=proposed)
+            self.ask(model, None, FakeSpecialist([Sentence("Tra Điều 5.", (1,))]), question)
+            self.assertEqual(model.planned, [planned])
 
     def test_one_part_that_cannot_be_answered_does_not_stop_the_other(self):
         specialist = FakeSpecialist([Sentence("Tra Điều 5.", (1,))])

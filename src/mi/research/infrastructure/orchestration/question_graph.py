@@ -12,7 +12,7 @@ from typing import Any, TypedDict
 from langchain_core.callbacks import BaseCallbackHandler, UsageMetadataCallbackHandler
 from langgraph.graph import END, START, StateGraph
 
-from mi.research.application.answer_from_documents import answer_from_documents
+from mi.research.application.answer_from_documents import answer_from_documents, question_about_texts
 from mi.research.application.answer_question import plan_trade, problems, read_trade
 from mi.research.application.compare_trade import Answer
 from mi.research.application.ports import DocumentSpecialist, GatewayTools, QuestionModel, Route
@@ -30,6 +30,8 @@ class State(TypedDict, total=False):
     question: str
     today: date
     route: Route
+    about_figures: str
+    about_texts: str
     to_read: list[TradeQuestion]
     answer: Answer
     draft: list[Sentence]
@@ -71,11 +73,14 @@ class QuestionGraph:
         return {model: (u["input_tokens"], u["output_tokens"]) for model, u in self._usage.usage_metadata.items()}
 
     def route(self, state: State) -> dict[str, Any]:
-        return {"route": self._model.route(state["question"], state["today"])}
+        routing = self._model.route(state["question"], state["today"])
+        return {"route": routing.route, "about_figures": routing.about_figures,
+                "about_texts": question_about_texts(state["question"], routing.about_texts)}
 
     def plan(self, state: State) -> dict[str, Any]:
         try:
-            return {"to_read": plan_trade(self._gateway, self._model, state["question"], state["today"])}
+            return {"to_read": plan_trade(self._gateway, self._model, state["question"], state["today"],
+                                          state["about_figures"])}
         except PlanRejected as exc:
             return {"from_figures": Reply([], [str(exc)], [])}
 
@@ -99,7 +104,8 @@ class QuestionGraph:
         return {"from_figures": Reply(lines, answer.notes, answer.sources, rejected)}
 
     def documents(self, state: State) -> dict[str, Any]:
-        return {"from_texts": answer_from_documents(self._gateway, self._specialist, state["question"], state["today"])}
+        return {"from_texts": answer_from_documents(self._gateway, self._specialist, state["about_texts"],
+                                                    state["today"])}
 
     def join(self, state: State) -> dict[str, Any]:
         found = [state[part] for part in ("from_figures", "from_texts") if part in state]

@@ -18,7 +18,7 @@ from mi.research.infrastructure.llm.prompts import READ_DOCUMENTS, SEARCH_MORE
 from mi.research.infrastructure.llm.question_model import ask, tag
 
 MAX_TURNS = 2                         # the first search is already made
-MAX_SEARCHES = 4                      # one for each agreement, in one turn
+MAX_SEARCHES = 3
 
 
 class StatementReply(BaseModel):
@@ -35,7 +35,8 @@ class LangChainDocumentSpecialist:
     def __init__(self, chat: ChatOpenAI):
         self._chat = chat
 
-    def search_more(self, question: str, today: date, found: str, search: Callable[..., str]) -> None:
+    def search_more(self, question: str, today: date, found: str, search: Callable[..., str], *,
+                    not_enough: bool = False) -> None:
         @tool
         def search_documents(query: str, agreement: Literal["EVFTA", "CPTPP", "RCEP", "UKVFTA"] | None = None,
                              as_of: date | None = None) -> str:
@@ -47,6 +48,8 @@ class LangChainDocumentSpecialist:
                              middleware=[ModelCallLimitMiddleware(run_limit=MAX_TURNS),
                                          ToolCallLimitMiddleware(run_limit=MAX_SEARCHES)])
         content = f"Hôm nay: {today}\n{tag('question', question)}\n{tag('passages', found)}"
+        if not_enough:
+            content += "\nCác đoạn trên không trả lời được câu hỏi. Hãy tìm thêm bằng câu tìm khác."
         try:
             agent.invoke({"messages": [("user", content)]})
         except OpenAIError as exc:

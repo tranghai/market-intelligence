@@ -39,11 +39,21 @@ def documents_named(question: str) -> list[str]:
     return doc_numbers_in(with_full_numbers(question))
 
 
+def names_in(question: str) -> set[str]:
+    """The agreements and documents a question names."""
+    return {*documents_named(question), *agreements_in(question), *_AGREEMENT.findall(question)}
+
+
 def agreements_without_text(question: str, passages: list[Passage]) -> list[str]:
     """Agreements the question names that neither the register nor any passage knows."""
     known = agreements_in(question)
     return [name for name in dict.fromkeys(_AGREEMENT.findall(question))
             if name not in known and not any(name in p.text or name in p.title for p in passages)]
+
+
+def agreements_not_in(sentence: str, passages: list[Passage]) -> list[str]:
+    """Agreements the sentence speaks about although none of the passages is about them."""
+    return [name for name in agreements_in(sentence) if not any(name in p.title or name in p.text for p in passages)]
 
 
 def describe_status(p: Passage) -> str | None:

@@ -10,7 +10,7 @@ from langchain_openai import ChatOpenAI
 from openai import OpenAIError
 from pydantic import BaseModel, ValidationError, create_model
 
-from mi.research.application.ports import ModelUnavailable, Route
+from mi.research.application.ports import ModelUnavailable, Route, Routing
 from mi.research.domain.claims import Sentence
 from mi.research.domain.trade_question import TradePlan
 from mi.research.infrastructure.llm.prompts import PLAN, ROUTE, WRITE
@@ -22,6 +22,8 @@ MAX_TOKENS = 4096                     # reasoning counts too
 
 class RouteReply(BaseModel):
     route: Route
+    about_figures: str
+    about_texts: str
 
 
 class PlanReply(BaseModel):
@@ -62,8 +64,9 @@ class LangChainQuestionModel:
     def __init__(self, careful: ChatOpenAI, quick: ChatOpenAI):
         self._careful, self._quick = careful, quick
 
-    def route(self, question: str, today: date) -> Route:
-        return ask(self._quick, RouteReply, ROUTE, f"Hôm nay: {today}\n{tag('question', question)}").route
+    def route(self, question: str, today: date) -> Routing:
+        reply = ask(self._quick, RouteReply, ROUTE, f"Hôm nay: {today}\n{tag('question', question)}")
+        return Routing(reply.route, reply.about_figures, reply.about_texts)
 
     def plan_trade(self, question: str, commodities: Mapping[str, str], partners: Mapping[str, str],
                    today: date) -> TradePlan | None:

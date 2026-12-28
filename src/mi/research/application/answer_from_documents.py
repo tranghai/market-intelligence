@@ -12,12 +12,15 @@ from mi.research.application.reply import Reply
 from mi.research.domain.claims import Sentence
 from mi.research.domain.passages import (
     Passage,
+    agreements_not_in,
     agreements_without_text,
     describe_status,
     documents_named,
+    names_in,
     not_written,
     with_full_numbers,
 )
+from mi.shared.domain.legal import agreements_in
 
 MAX_DRAFTS = 2
 MAX_SOURCES = 5
@@ -35,7 +38,8 @@ class Reading:
     def search(self, query: str, agreement: str | None = None, as_of: date | None = None) -> str:
         """The passages for the query, as text for a model."""
         hits = self._gateway.call("search_documents", query=with_full_numbers(query), agreement=agreement,
-                                  as_of=as_of and as_of.isoformat(), include_expired=self._with_expired)
+                                  k=max(5, 2 * len(agreements_in(query))), as_of=as_of and as_of.isoformat(),
+                                  include_expired=self._with_expired)
         found = [_passage(h) for h in hits if h["text"]]
         known = {p.evidence_id for p in self.passages}
         self.passages += [p for p in found if p.evidence_id not in known]
@@ -46,6 +50,11 @@ class Reading:
                            f"{describe_status(p) or 'không rõ hiệu lực'}\n{p.text}" for p in passages)
 
 
+def question_about_texts(question: str, proposed: str) -> str:
+    """The part of the question that a model picked out for the search, if it names what the question names."""
+    return proposed if proposed.strip() and names_in(proposed) == names_in(question) else question
+
+
 def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist, question: str, today: date) -> Reply:
     reading = Reading(gateway, question)
     first = reading.search(question)
@@ -53,6 +62,11 @@ def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist,
         return Reply([], [f"Hệ thống chưa có văn bản về {', '.join(missing)}."], [])
     specialist.search_more(question, today, first, reading.search)
     draft, rejected = _checked_draft(specialist, question, reading)
+    if not draft and not rejected:                     # the model says the passages do not answer the question
+        read = len(reading.passages)
+        specialist.search_more(question, today, reading.as_text(reading.passages), reading.search, not_enough=True)
+        if len(reading.passages) > read:
+            draft, rejected = _checked_draft(specialist, question, reading)
     used = [reading.passages[n] for n in dict.fromkeys(n - 1 for s in draft for n in s.claims)]
     asked_about = [p for p in reading.passages if p.doc_number in documents_named(question)]
     notes = [line for p in [*asked_about, *(used or reading.passages)] if (line := describe_status(p))]
@@ -79,7 +93,8 @@ def _checked_draft(specialist: DocumentSpecialist, question: str, reading: Readi
 def _problem(sentence: Sentence, question: str, passages: list[Passage]) -> str | None:
     if not sentence.claims or not all(1 <= n <= len(passages) for n in sentence.claims):
         return "không trỏ tới đúng số thứ tự của đoạn văn bản."
-    absent = not_written(sentence.text, [passages[n - 1] for n in sentence.claims], question)
+    cited = [passages[n - 1] for n in sentence.claims]
+    absent = not_written(sentence.text, cited, question) + agreements_not_in(sentence.text, cited)
     return f"có chi tiết không nằm trong đoạn nó trỏ tới: {', '.join(absent)}." if absent else None
 
 
