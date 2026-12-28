@@ -5,6 +5,7 @@ from datetime import date
 from mi.research.domain.claims import Sentence
 from mi.research.domain.trade_question import WORLD, PlanRejected, TradePlan, trade_questions
 from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
+from research.test_answer_from_documents import FakeSpecialist, legal_hit
 
 GOODS, MARKETS = {"COFFEE": "Cà phê"}, {"DEU": "Đức"}
 OFFERED = dict([WORLD]) | MARKETS
@@ -22,6 +23,8 @@ class FakeGateway:
         self.tools.append(tool)
         if tool == "find_codes":
             return self.codes
+        if tool == "search_documents":
+            return [legal_hit("p14", "14/2026/TT-BCT", "Điều 5. Hàng hóa có xuất xứ")]
         if tool == "get_evidence":
             return {"citation": f"Hải quan {args['evidence_id']}"}
         year = args["period_from"][:4]
@@ -54,8 +57,8 @@ WRONG = [Sentence("Xuất khẩu cà phê sang Đức tăng 20,0%.", (1,))]
 
 
 class QuestionGraphTest(unittest.TestCase):
-    def ask(self, model, gateway=None):
-        return QuestionGraph(gateway or FakeGateway(), model, []).answer("câu hỏi", date(2026, 12, 28))
+    def ask(self, model, gateway=None, specialist=None, question="câu hỏi"):
+        return QuestionGraph(gateway or FakeGateway(), model, specialist, []).answer(question, date(2026, 12, 28))
 
     def test_a_backed_draft_is_the_answer(self):
         reply = self.ask(FakeModel(GOOD))
@@ -90,8 +93,25 @@ class QuestionGraphTest(unittest.TestCase):
         self.ask(model, FakeGateway({}, {}))
         self.assertIn("Trị giá xuất khẩu tất cả hàng hóa 11 tháng đầu năm 2026", model.told[0][0][0])
 
-    def test_question_for_both_says_what_is_missing(self):
-        self.assertIn("văn bản chưa được nối", self.ask(FakeModel(GOOD, route="both")).notes[-1])
+    def test_refused_sentences_are_kept_with_the_reason(self):
+        self.assertIn("tăng 20,0%", self.ask(FakeModel(WRONG, GOOD)).rejected[0])
+
+    def test_question_for_both_gets_the_figures_then_the_rules(self):
+        specialist = FakeSpecialist([Sentence("Tra Điều 5 của Thông tư 14/2026/TT-BCT.", (1,))])
+        reply = self.ask(FakeModel(GOOD, route="both"), FakeGateway(), specialist)
+        self.assertEqual(reply.lines, [GOOD[0].text, "Tra Điều 5 của Thông tư 14/2026/TT-BCT."])
+        self.assertEqual(reply.sources, ["Hải quan 2026", "Hải quan 2025", "Hải quan p14"])
+
+    def test_one_part_that_cannot_be_answered_does_not_stop_the_other(self):
+        specialist = FakeSpecialist([Sentence("Tra Điều 5.", (1,))])
+        reply = self.ask(FakeModel(route="both", plan=None), FakeGateway(), specialist)
+        self.assertEqual(reply.lines, ["Tra Điều 5."])
+        self.assertIn("chưa có", reply.notes[0])
+
+    def test_question_about_texts_reads_no_figures(self):
+        gateway = FakeGateway()
+        self.ask(FakeModel(route="documents"), gateway, FakeSpecialist([Sentence("Tra Điều 5.", (1,))]))
+        self.assertNotIn("query_metric", gateway.tools)
 
 
 class TradeQuestionsTest(unittest.TestCase):

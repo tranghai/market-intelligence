@@ -1,20 +1,12 @@
-"""The steps between a model and an answer: what a model may ask for, and what of its text may be shown."""
+"""The steps between a model and an answer in figures: what a model may ask for, and what of its text may be shown."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import date
 
 from mi.research.application.compare_trade import Answer, compare_trade
 from mi.research.application.ports import GatewayTools, QuestionModel
 from mi.research.domain.claims import Claim, Sentence, causes, unbacked
 from mi.research.domain.trade_question import ALL_GOODS, WORLD, PlanRejected, TradeQuestion, trade_questions
-
-
-@dataclass(frozen=True)
-class Reply:
-    lines: list[str]
-    notes: list[str]
-    sources: list[str]
 
 
 def plan_trade(gateway: GatewayTools, model: QuestionModel, question: str, today: date) -> list[TradeQuestion]:

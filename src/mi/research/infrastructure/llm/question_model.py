@@ -1,11 +1,9 @@
-"""QuestionModel on any server with the OpenAI chat API (NVIDIA NIM, OpenAI, Ollama), through LangChain.
-
-Every reply must follow a schema. A reply that does not is asked for once more, with the error."""
+"""QuestionModel on any server with the OpenAI chat API (NVIDIA NIM, OpenAI, Ollama), through LangChain."""
 from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, Literal, TypeVar
+from typing import Any, Literal
 
 from langchain_core.exceptions import OutputParserException
 from langchain_openai import ChatOpenAI
@@ -43,9 +41,6 @@ class AnswerReply(BaseModel):
     sentences: list[SentenceReply]
 
 
-Reply = TypeVar("Reply", bound=BaseModel)
-
-
 def chat_model(s: RoleSettings, *, think: bool) -> ChatOpenAI:
     """think: whether a NIM model reasons before it answers; other providers keep their own default."""
     if not s.base_url:
@@ -56,6 +51,8 @@ def chat_model(s: RoleSettings, *, think: bool) -> ChatOpenAI:
     # Its reasoning models also refuse a temperature; the others get 0, so that a question is read the same way twice.
     own: dict[str, Any] = ({"max_completion_tokens": MAX_TOKENS} if s.provider == "openai"
                            else {"temperature": 0, "extra_body": {"max_tokens": MAX_TOKENS}})
+    if (s.provider, s.role) == ("openai", "worker"):
+        own["reasoning_effort"] = "none"                     # gpt-6-luna calls tools only without reasoning
     if s.provider == "nim":
         own["extra_body"]["chat_template_kwargs"] = {"enable_thinking": think}
     return ChatOpenAI(model=s.model, api_key=s.api_key, base_url=s.base_url, timeout=TIMEOUT_S, max_retries=1, **own)
@@ -68,43 +65,44 @@ class LangChainQuestionModel:
         self._careful, self._quick = careful, quick
 
     def route(self, question: str, today: date) -> Route:
-        return self._ask(self._quick, RouteReply, ROUTE, f"Hôm nay: {today}\n{_tag('question', question)}").route
+        return ask(self._quick, RouteReply, ROUTE, f"Hôm nay: {today}\n{tag('question', question)}").route
 
     def plan_trade(self, question: str, commodities: Mapping[str, str], partners: Mapping[str, str],
                    today: date) -> TradePlan | None:
-        offered = "\n".join(_tag(name, "\n".join(f"{code}: {text}" for code, text in codes.items()))
+        offered = "\n".join(tag(name, "\n".join(f"{code}: {text}" for code, text in codes.items()))
                             for name, codes in (("commodities", commodities), ("partners", partners)))
         # The schema itself lists the codes, so the server cannot return another one.
         schema = create_model("PlanReply", __base__=PlanReply, commodities=(list[Literal[tuple(commodities)]], ...),
                               partners=(list[Literal[tuple(partners)]], ...))
-        plan = self._ask(self._careful, schema, PLAN, f"Hôm nay: {today}\n{offered}\n{_tag('question', question)}")
+        plan = ask(self._careful, schema, PLAN, f"Hôm nay: {today}\n{offered}\n{tag('question', question)}")
         if not plan.supported:
             return None
         return TradePlan(plan.flow, tuple(plan.commodities), tuple(plan.partners), plan.year, plan.against, plan.months)
 
     def write(self, question: str, claims: list[str], problems: list[str]) -> list[Sentence]:
         numbered = "\n".join(f"{n}. {claim}" for n, claim in enumerate(claims, 1))
-        parts = [_tag("question", question), _tag("claims", numbered)]
+        parts = [tag("question", question), tag("claims", numbered)]
         if problems:
-            parts.append(_tag("problems", "\n".join(problems)))
-        reply = self._ask(self._quick, AnswerReply, WRITE, "\n".join(parts))
+            parts.append(tag("problems", "\n".join(problems)))
+        reply = ask(self._quick, AnswerReply, WRITE, "\n".join(parts))
         return [Sentence(s.text, tuple(s.claims)) for s in reply.sentences]
 
-    @staticmethod
-    def _ask(chat: ChatOpenAI, schema: type[Reply], instructions: str, content: str) -> Reply:
-        messages = [("system", instructions), ("user", content)]
-        structured = chat.with_structured_output(schema, method="json_schema", strict=True)
-        for _ in range(2):
-            try:
-                if (reply := structured.invoke(messages)) is not None:
-                    return reply
-            except (ValidationError, OutputParserException) as exc:
-                messages = [*messages, ("user", f"Câu trả lời trước sai mẫu JSON: {str(exc)[:500]}")]
-            except OpenAIError as exc:
-                raise ModelUnavailable(f"model {chat.model_name} không trả lời ({type(exc).__name__})") from exc
-        raise ModelUnavailable(f"model {chat.model_name} trả lời sai mẫu hai lần")
+
+def ask[Reply: BaseModel](chat: ChatOpenAI, schema: type[Reply], instructions: str, content: str) -> Reply:
+    """A reply in the form of schema. A reply in another form is asked for once more, with the error."""
+    messages = [("system", instructions), ("user", content)]
+    structured = chat.with_structured_output(schema, method="json_schema", strict=True)
+    for _ in range(2):
+        try:
+            if (reply := structured.invoke(messages)) is not None:
+                return reply
+        except (ValidationError, OutputParserException) as exc:
+            messages = [*messages, ("user", f"Câu trả lời trước sai mẫu JSON: {str(exc)[:500]}")]
+        except OpenAIError as exc:
+            raise ModelUnavailable(f"model {chat.model_name} không trả lời ({type(exc).__name__})") from exc
+    raise ModelUnavailable(f"model {chat.model_name} trả lời sai mẫu hai lần")
 
 
-def _tag(name: str, text: str) -> str:
+def tag(name: str, text: str) -> str:
     """The text between tags it cannot close itself."""
     return f"<{name}>\n{text.replace('<', '‹').replace('>', '›')}\n</{name}>"

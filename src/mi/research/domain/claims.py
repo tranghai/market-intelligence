@@ -30,7 +30,7 @@ class Claim:
 
 @dataclass(frozen=True)
 class Sentence:
-    """A sentence a model wrote, and the claims it says it rests on, counted from 1."""
+    """A sentence a model wrote, and the claims or passages it says it rests on, counted from 1."""
     text: str
     claims: tuple[int, ...]
 

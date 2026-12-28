@@ -1,0 +1,87 @@
+"""Passages of legal texts, and the check that a sentence says only what is written in the ones it names."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import date
+
+from mi.shared.domain.legal import agreements_in, doc_numbers_in
+
+_SHORT_NUMBER = re.compile(r"thông tư\s+(?:số\s+)?(\d{1,3})/(\d{4})(?![/\d])", re.I)
+_AGREEMENT = re.compile(r"\b(?:[A-Z]{1,6}FTA|ATIGA|CEPA)\b")
+_PART = re.compile(r"\b(điều|khoản|chương|phụ lục|điểm|mẫu)\s+(\d+[a-zđ]?|[IVX]+[a-z]?|[a-zđ])(?!\w)", re.I)
+_DATE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})|ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})", re.I)
+# A number counts with its unit: "10 tháng" is not backed by "10%" or by a date.
+_NUMBER = re.compile(r"(\d+(?:\.\d{3})*(?:,\d+)?)(?:\s*(%|tháng|ngày|năm|giờ|EUR|USD|kg)(?!\w))?", re.I)
+
+
+@dataclass(frozen=True)
+class Passage:
+    evidence_id: str
+    doc_number: str | None
+    title: str
+    section: str
+    text: str
+    status: str | None                # in_force, not_yet or expired on the day asked about; None: not a legal text
+    effective_from: date | None
+    in_force_until: date | None       # the day another text took its place
+    repealed_by: tuple[str, ...]
+    amended_by: tuple[str, ...]
+
+
+def with_full_numbers(question: str) -> str:
+    """The question, with "Thông tư 11/2020" also given as 11/2020/TT-BCT, the way the register writes it."""
+    full = [f"{int(n):02d}/{year}/TT-BCT" for n, year in _SHORT_NUMBER.findall(question)]
+    return " ".join([question, *(f"({n})" for n in full if n not in question)])
+
+
+def names_a_document(question: str) -> bool:
+    return bool(doc_numbers_in(with_full_numbers(question)))
+
+
+def agreements_without_text(question: str, passages: list[Passage]) -> list[str]:
+    """Agreements the question names that neither the register nor any passage knows."""
+    known = agreements_in(question)
+    return [name for name in dict.fromkeys(_AGREEMENT.findall(question))
+            if name not in known and not any(name in p.text or name in p.title for p in passages)]
+
+
+def describe_status(p: Passage) -> str | None:
+    """What the register says about the text, in one line."""
+    if p.doc_number is None or p.status is None:
+        return None
+    begins, ends = (f" {word} {d:%d/%m/%Y}" if d else "" for word, d in
+                    (("từ", p.effective_from), ("từ" if p.status == "expired" else "đến trước", p.in_force_until)))
+    status = {"expired": f"đã hết hiệu lực{ends}", "not_yet": f"chưa có hiệu lực, áp dụng{begins}",
+              "in_force": f"có hiệu lực{begins}{ends}"}.get(p.status, "chưa rõ hiệu lực")
+    amended = f"; được sửa đổi bởi {', '.join(p.amended_by)}" if p.amended_by else ""
+    return f"{p.doc_number} {status}" + amended + (f"; thay bằng {', '.join(p.repealed_by)}" if p.repealed_by else "")
+
+
+def not_written(sentence: str, passages: list[Passage], question: str) -> list[str]:
+    """Document numbers, articles and figures in the sentence that no passage has, nor the question itself."""
+    source = " ".join([with_full_numbers(question), *(_all_text(p) for p in passages)])
+    documents = [n for n in doc_numbers_in(with_full_numbers(sentence)) if n not in doc_numbers_in(source)]
+    known_parts, known_dates, known_figures = _parts(source), _dates(source), _figures(source)
+    parts = [name for name in _parts(sentence) if name not in known_parts]
+    dates = [f"{d}/{m}/{y}" for d, m, y in _dates(sentence) if (d, m, y) not in known_dates]
+    return documents + parts + dates + [f for f in _figures(_DATE.sub(" ", sentence)) if f not in known_figures]
+
+
+def _all_text(p: Passage) -> str:
+    return " ".join([p.title, p.section, p.text, p.doc_number or "", describe_status(p) or ""])
+
+
+def _parts(text: str) -> list[str]:
+    return [f"{kind} {number}".lower() for kind, number in _PART.findall(text)]
+
+
+def _dates(text: str) -> list[tuple[int, ...]]:
+    return [tuple(int(part) for part in found if part) for found in _DATE.findall(text)]
+
+
+def _figures(text: str) -> list[str]:
+    """Every number, and every number with a unit also together with it."""
+    found = [(n.replace(".", "").lstrip("0"), unit.lower()) for n, unit in _NUMBER.findall(text)]
+    return [n for n, _ in found] + [f"{n} {unit}" for n, unit in found if unit]
+

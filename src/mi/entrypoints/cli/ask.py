@@ -1,6 +1,7 @@
 """Ask one question in Vietnamese. A model reads it and writes the answer; code fetches, calculates and checks.
 
   python -m mi ask "Xuất khẩu cà phê 11 tháng năm 2026 tăng hay giảm so với cùng kỳ, xét cả lượng và giá trị?"
+  python -m mi ask "Quy tắc xuất xứ EVFTA hiện nay có thể chỉ dựa vào Thông tư 11/2020 không?"
 
 Needs MI_GATEWAY_DSN and the key of the model provider (docs/RUN.md). With LANGSMITH_API_KEY every step is traced in
 the LangSmith project LANGSMITH_PROJECT. Exit code 1 when there is no answer."""
@@ -18,6 +19,7 @@ from mi.shared.infrastructure.llm.roles import LLMConfigError
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("question")
+    parser.add_argument("--why", action="store_true", help="also print the sentences of the model that were refused")
 
 
 def run(args: argparse.Namespace, settings: Settings) -> int:
@@ -31,7 +33,8 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
         return 1
     if reply.lines:
         print(" ".join(reply.lines))
-    for title, lines in (("Lưu ý", reply.notes), ("Nguồn", reply.sources)):
+    refused = reply.rejected if args.why else []
+    for title, lines in (("Lưu ý", reply.notes), ("Nguồn", reply.sources), ("Câu bị từ chối", refused)):
         if lines:
             print("\n".join([f"\n{title}:", *(f"- {line}" for line in lines)]))
     used = "; ".join(f"{model}: {n[0]} token vào, {n[1]} token ra" for model, n in graph.tokens().items())

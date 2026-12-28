@@ -1,0 +1,104 @@
+"""Statements about legal texts, with a made-up model. The passages are invented."""
+import unittest
+from datetime import date
+
+from mi.research.application.answer_from_documents import answer_from_documents
+from mi.research.domain.claims import Sentence
+
+TODAY = date(2026, 12, 28)
+
+
+def legal_hit(evidence_id, number, text, status="in_force", **changes):
+    return {"evidence_id": evidence_id, "doc_number": number, "title": "Quy tắc xuất xứ EVFTA", "section": "Chương II",
+            "text": text, "legal_status": status, "effective_from": "2026-05-10", "in_force_until": None,
+            "repealed_by": None, "amended_by": None} | changes
+
+
+NEW = legal_hit("p14", "14/2026/TT-BCT", "Điều 26. C/O có hiệu lực 12 tháng. Lô hàng không quá 6.000 EUR được tự khai báo.")
+OLD = legal_hit("p11", "11/2020/TT-BCT", "Điều 5. Quy định cũ.", "expired", effective_from="2020-08-01",
+                in_force_until="2026-05-10", repealed_by=["14/2026/TT-BCT"])
+GOOD = Sentence("C/O có hiệu lực 12 tháng theo Điều 26 của Thông tư 14/2026/TT-BCT.", (1,))
+
+
+class FakeGateway:
+    def __init__(self, *searches):
+        self.searches, self.asked = list(searches), []
+
+    def call(self, tool, **args):
+        if tool == "get_evidence":
+            return {"citation": f"Bộ Công Thương {args['evidence_id']}"}
+        self.asked.append(args)
+        return self.searches.pop(0)
+
+
+class FakeSpecialist:
+    def __init__(self, *drafts, more=()):
+        self.drafts, self.more, self.told = list(drafts), more, []
+
+    def search_more(self, question, today, found, search):
+        for query in self.more:
+            search(*query)
+
+    def write(self, question, passages, problems):
+        self.told.append((passages, list(problems)))
+        return self.drafts.pop(0)
+
+
+class AnswerFromDocumentsTest(unittest.TestCase):
+    def answer(self, specialist, *searches, question="C/O EVFTA có hiệu lực bao lâu?"):
+        self.gateway = FakeGateway(*searches)
+        return answer_from_documents(self.gateway, specialist, question, TODAY)
+
+    def test_statement_found_in_its_passage_is_shown_with_status_and_source(self):
+        reply = self.answer(FakeSpecialist([GOOD]), [NEW])
+        self.assertEqual((reply.lines, reply.sources), ([GOOD.text], ["Bộ Công Thương p14"]))
+        self.assertEqual(reply.notes, ["14/2026/TT-BCT có hiệu lực từ 10/05/2026"])
+
+    def test_details_that_are_not_in_the_passage_are_refused(self):
+        for text in ("C/O có hiệu lực 10 tháng.", "Theo Điều 27, C/O có hiệu lực 12 tháng.",
+                     "Theo Thông tư 41/2022/TT-BCT, C/O có hiệu lực 12 tháng.", "Xem Phụ lục II.", "Hạn mức là 60.000 EUR.",
+                     "C/O có hiệu lực từ 11/05/2026.", "Tối đa 12%."):
+            model = FakeSpecialist([Sentence(text, (1,)), GOOD], [Sentence(text, (1,)), GOOD])
+            reply = self.answer(model, [NEW])
+            self.assertEqual(reply.lines, [GOOD.text], text)      # only the wrong sentence is left out
+            self.assertIn(text, model.told[1][1][0])
+
+    def test_the_same_detail_in_another_form_is_accepted(self):
+        hit = legal_hit("p1", "14/2026/TT-BCT", "Có hiệu lực từ ngày 10 tháng 5 năm 2026. Điều 19, khoản 2: trị giá 6.000 EUR.")
+        for text in ("Có hiệu lực từ 10/5/2026.", "Hạn mức 6000 EUR theo khoản 2 Điều 19.", "Xem Thông tư 14/2026."):
+            draft = [Sentence(text, (1,))]
+            self.assertEqual(self.answer(FakeSpecialist(draft), [hit]).lines, [text])
+
+    def test_sentence_must_name_a_passage_that_was_found(self):
+        for passages in ((), (2,), (0,)):
+            bad = [Sentence("C/O có hiệu lực 12 tháng.", passages)]
+            self.assertEqual(self.answer(FakeSpecialist(bad, bad), [NEW]).lines, [])
+
+    def test_expired_text_in_the_question_is_looked_up_and_its_successor_named(self):
+        text = "Không. Thông tư 11/2020/TT-BCT hết hiệu lực từ 10/05/2026 và được thay bằng 14/2026/TT-BCT."
+        reply = self.answer(FakeSpecialist([Sentence(text, (2,))]), [NEW, OLD],
+                            question="Có thể chỉ dựa vào Thông tư 11/2020 không?")
+        self.assertEqual(reply.lines, [text])
+        self.assertEqual(reply.notes, ["11/2020/TT-BCT đã hết hiệu lực từ 10/05/2026; thay bằng 14/2026/TT-BCT"])
+        self.assertIn("11/2020/TT-BCT", self.gateway.asked[0]["query"])
+        self.assertTrue(self.gateway.asked[0]["include_expired"])
+
+    def test_passages_of_a_second_search_go_on_counting(self):
+        model = FakeSpecialist([Sentence("Điều 5 là quy định cũ.", (2,))], more=[("quy định cũ", "EVFTA", date(2026, 3, 1))])
+        reply = self.answer(model, [NEW], [NEW, OLD])
+        self.assertEqual(reply.sources, ["Bộ Công Thương p11"])
+        self.assertEqual(self.gateway.asked[1]["as_of"], "2026-03-01")
+
+    def test_agreement_without_a_text_is_refused_before_a_model_is_asked(self):
+        reply = self.answer(FakeSpecialist(), [NEW], question="Quy tắc xuất xứ VIFTA thế nào?")
+        self.assertEqual((reply.lines, reply.notes), ([], ["Hệ thống chưa có văn bản về VIFTA."]))
+
+    def test_no_answer_in_the_passages_is_said_with_the_texts_found(self):
+        reply = self.answer(FakeSpecialist([]), [NEW])
+        self.assertEqual(reply.lines, [])
+        self.assertIn("không đủ để trả lời", reply.notes[0])
+        self.assertIn("14/2026/TT-BCT", reply.notes[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

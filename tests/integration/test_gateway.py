@@ -19,7 +19,9 @@ from mi.entrypoints.mcp_server.gateway import Gateway
 from mi.entrypoints.mcp_server.server import build_server
 from mi.entrypoints.settings import REGISTRY_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
+from mi.research.application.answer_from_documents import answer_from_documents
 from mi.research.application.compare_trade import compare_trade
+from mi.research.domain.claims import Sentence
 from mi.research.domain.trade_question import TradeQuestion
 from mi.shared.infrastructure.embedding.hashing import HashEmbedder
 
@@ -208,6 +210,23 @@ class GatewayToolsTest(unittest.TestCase):
         answer = compare_trade(gateway, question)
         self.assertEqual(answer.claims[0].text, "Trị giá xuất khẩu tất cả hàng hóa sang Hoa Kỳ năm 2025: 2,0 triệu USD.")
         self.assertEqual(len(answer.sources), 1)
+
+    def test_question_about_a_repealed_text_is_answered_with_its_status(self):
+        self.index_new_chunks()
+        gateway = Gateway(Settings.from_env({}), connect=lambda: self.conn, search=lambda: (self.index, HashEmbedder()))
+
+        class Specialist:
+            def search_more(self, question, today, found, search):
+                search("quế xuất xứ thuần túy")
+
+            def write(self, question, passages, problems):
+                number = next(n for n in range(1, 20) if "Quế" in passages.split(f"[{n}] ")[1].split("\n\n")[0])
+                return [Sentence("Không, Thông tư 99/2020/TT-BCT hết hiệu lực từ 10/05/2026.", (number,))]
+        reply = answer_from_documents(gateway, Specialist(), "Quế: dùng Thông tư 99/2020/TT-BCT được không?",
+                                      date(2026, 12, 28))
+        self.assertEqual(len(reply.lines), 1, reply.rejected)
+        self.assertEqual(reply.notes, ["99/2020/TT-BCT đã hết hiệu lực từ 10/05/2026; thay bằng 98/2026/TT-BCT"])
+        self.assertIn("https://vbpl.vn/test/old", reply.sources[0])
 
     def test_mcp_round_trip(self):
         gateway = Gateway(Settings.from_env({"MI_GATEWAY_MAX_CALLS": "1"}), connect=lambda: self.conn)
