@@ -12,7 +12,7 @@ from mi.research.domain.facts import Fact, Unit
 # How numbers are written in an answer: (unit of the fact, how many of it one written unit is).
 _WRITTEN: dict[str, tuple[Unit, int]] = {
     "tỷ USD": ("USD", 10**9), "triệu USD": ("USD", 10**6), "USD/tấn": ("USD/tonne", 1), "USD": ("USD", 1),
-    "nghìn tấn": ("kg", 10**6), "tấn": ("kg", 10**3), "%": ("%", 1),
+    "triệu tấn": ("kg", 10**9), "nghìn tấn": ("kg", 10**6), "tấn": ("kg", 10**3), "%": ("%", 1),
 }
 _NUMBER = re.compile(r"(?:(?P<way>tăng|giảm)\s+)?(?P<number>\d+(?:[.,]\d+)*)(?:\s*(?P<unit>"
                      + "|".join(re.escape(u) for u in _WRITTEN) + r")(?!\w))?")
@@ -23,6 +23,13 @@ class Claim:
     text: str
     facts: tuple[Fact, ...]
     names: tuple[str, ...] = ()       # names from the data that the text repeats; numbers in them are no figures
+
+
+@dataclass(frozen=True)
+class Sentence:
+    """A sentence a model wrote, and the claims it says it rests on, counted from 1."""
+    text: str
+    claims: tuple[int, ...]
 
 
 def write(fact: Fact) -> str:

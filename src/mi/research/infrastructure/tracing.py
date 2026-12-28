@@ -1,0 +1,33 @@
+"""Traces in LangSmith: every step, model call and token count of a question, with private text covered."""
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.tracers import LangChainTracer
+from langsmith import Client
+from langsmith.anonymizer import create_anonymizer
+
+FLUSH_S = 15                          # without a connection the answer must not wait for its trace
+
+cover_private_text = create_anonymizer([
+    {"pattern": r"\b(?:nvapi-|sk-|tvly-|lsv2_)[\w-]{8,}", "replace": "[khóa]"},
+    {"pattern": r"(?i)\bpassword\s*=\s*\S+", "replace": "password=[ẩn]"},
+    {"pattern": r"(?i)\buser(?:=| \")[\w.-]+\"?", "replace": "user=[ẩn]"},
+    {"pattern": r"[\w.+-]+@[\w-]+\.[\w.]+", "replace": "[email]"},
+    {"pattern": r"(?<!\d)(?:\+84|0)\d{9}(?!\d)", "replace": "[số điện thoại]"},
+])
+
+
+@contextmanager
+def langsmith_trace(api_key: str | None, project: str) -> Iterator[list[BaseCallbackHandler]]:
+    """Callbacks that send the trace; none without a key. Waits at the end for the trace to be sent."""
+    if not api_key:
+        yield []
+        return
+    client = Client(api_key=api_key, anonymizer=cover_private_text)
+    try:
+        yield [LangChainTracer(project_name=project, client=client)]
+    finally:
+        client.flush(FLUSH_S)

@@ -127,14 +127,35 @@ the table above.
 | `data_pipeline.application.legal_register` | the register of legal texts | `LegalRegister` |
 | `retrieval.application.tools` | the tools agents read with | `NameReader`, `MetricReader`, `PassageReader`, `EvidenceReader`, `VectorIndex`, `Embedder` |
 | `retrieval.application.golden_check` | expected answers against what an agent can read | the gateway's tools |
-| `research.application.compare_trade` | one commodity or market, a year against another, in checked statements | `GatewayTools` |
+| `research.application.compare_trade` | one commodity or market in a year, alone or against another year, in checked statements | `GatewayTools` |
+| `research.application.answer_question` | from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `QuestionModel` |
+
+### A question, step by step
+
+`research.infrastructure.orchestration.question_graph` runs the steps with LangGraph. A model does the three steps with
+a rounded box; code does the others.
+
+```mermaid
+flowchart LR
+  route([route]) -->|numbers, both| plan([plan]) --> read[read] --> write([write]) --> check[check]
+  route -->|documents, out of scope| refusal[say what is missing]
+  plan -->|not in the data| refusal
+  check -->|first draft has a wrong number| write
+  check --> answer[answer, notes, sources]
+```
+
+- **plan**: the model fills in a `TradePlan`; `trade_questions` refuses codes, markets and years that the question does
+  not name.
+- **read**: at most 15 tool calls through the gateway; growth and average price are calculated here.
+- **check**: every number, unit and direction in the draft must match a figure of the claims it names. After two drafts
+  with an error, the statements written by code are shown instead.
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day
 (`doc.legal_status`). Every program that connects gets the same answer.
 
 Not built yet: OCR (scanned PDFs are reported as `no_text`), a reranker, web search in the gateway, a scheduler,
-the research agents, and answer quality scores (RAGAS).
+the specialist for FTA texts, and answer quality scores (RAGAS).
 
 ### Where new code goes
 

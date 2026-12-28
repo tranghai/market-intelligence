@@ -474,6 +474,20 @@ npx @modelcontextprotocol/inspector python -m mi gateway     # try the tools by 
 Each call is written to `ops.audit_events` (tool, arguments, rows, milliseconds); a server
 process allows `MI_GATEWAY_MAX_CALLS` calls (default 200).
 
+## Ask a question
+
+```powershell
+python -m mi ask "Xuất khẩu cà phê 11 tháng năm 2026 tăng hay giảm so với cùng kỳ, xét cả lượng và giá trị?"
+```
+
+It needs `MI_GATEWAY_DSN` and the key of the provider in `MI_LLM_PROVIDER`. It answers questions about value, weight and
+average price by commodity and market, for the first months of a year or a whole year, alone or against the same
+months of another year. For anything else it says what is missing.
+
+With `LANGSMITH_API_KEY` set, every step, model call and token count goes to the LangSmith project
+`LANGSMITH_PROJECT`. Keys, passwords, email addresses and phone numbers in a question are covered before they are sent.
+Leave the key empty to send nothing.
+
 ## Compare trade between two years
 
 ```powershell

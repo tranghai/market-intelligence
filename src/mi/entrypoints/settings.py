@@ -54,6 +54,8 @@ class Settings:
     embed_model_path: str | None
     embed_max_tokens: int
     raw_store: RawStoreSettings
+    langsmith_key: str | None = field(repr=False)
+    langsmith_project: str
     env: Mapping[str, str] = field(repr=False)
 
     @classmethod
@@ -66,7 +68,9 @@ class Settings:
             qdrant_collection=env.get("MI_QDRANT_COLLECTION", "mi_chunks"),
             embedder=env.get("MI_EMBEDDER", "bge-m3"), embed_model_path=env.get("MI_EMBED_MODEL_PATH") or None,
             embed_max_tokens=int(env.get("MI_EMBED_MAX_TOKENS", "1024")),
-            raw_store=RawStoreSettings.from_env(env), env=env)
+            raw_store=RawStoreSettings.from_env(env),
+            langsmith_key=(env.get("LANGSMITH_API_KEY") or "").strip() or None,
+            langsmith_project=env.get("LANGSMITH_PROJECT") or "market-intelligence", env=env)
 
     @classmethod
     def load(cls, dotenv: str | Path = ".env") -> Settings:

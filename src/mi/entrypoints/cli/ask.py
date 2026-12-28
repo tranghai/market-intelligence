@@ -1,0 +1,39 @@
+"""Ask one question in Vietnamese. A model reads it and writes the answer; code fetches, calculates and checks.
+
+  python -m mi ask "Xuất khẩu cà phê 11 tháng năm 2026 tăng hay giảm so với cùng kỳ, xét cả lượng và giá trị?"
+
+Needs MI_GATEWAY_DSN and the key of the model provider (docs/RUN.md). With LANGSMITH_API_KEY every step is traced in
+the LangSmith project LANGSMITH_PROJECT. Exit code 1 when there is no answer."""
+from __future__ import annotations
+
+import argparse
+import time
+from datetime import date
+
+from mi.entrypoints import bootstrap
+from mi.entrypoints.settings import Settings
+from mi.research.application.ports import ModelUnavailable
+from mi.shared.infrastructure.llm.roles import LLMConfigError
+
+
+def add_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("question")
+
+
+def run(args: argparse.Namespace, settings: Settings) -> int:
+    started = time.monotonic()
+    try:
+        with bootstrap.question_graph(settings) as graph:
+            reply = graph.answer(args.question, date.today())
+            seconds = time.monotonic() - started
+    except (ModelUnavailable, LLMConfigError) as exc:
+        print(f"DỪNG: {exc}. Kiểm tra bằng: python scripts/llm_check.py")
+        return 1
+    if reply.lines:
+        print(" ".join(reply.lines))
+    for title, lines in (("Lưu ý", reply.notes), ("Nguồn", reply.sources)):
+        if lines:
+            print("\n".join([f"\n{title}:", *(f"- {line}" for line in lines)]))
+    used = "; ".join(f"{model}: {n[0]} token vào, {n[1]} token ra" for model, n in graph.tokens().items())
+    print(f"\n{seconds:.1f} giây | {used} | trace LangSmith: {'có' if settings.langsmith_key else 'tắt'}")
+    return 0 if reply.lines else 1

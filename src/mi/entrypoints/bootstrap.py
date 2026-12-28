@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any
 
 from psycopg import Connection
 
@@ -25,7 +27,13 @@ from mi.shared.application.ports.embedding import Embedder
 from mi.shared.application.ports.vector_index import VectorIndex
 from mi.shared.infrastructure.embedding.bge_m3 import BgeM3Embedder
 from mi.shared.infrastructure.embedding.hashing import HashEmbedder
+from mi.shared.infrastructure.llm.roles import settings_for
 from mi.shared.infrastructure.qdrant.vector_index import QdrantIndex
+
+if TYPE_CHECKING:
+    from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
+
+QUESTION_MAX_CALLS = 15        # find_codes, four calls for each of three commodity and market pairs, two to spare
 
 
 def raw_store(settings: RawStoreSettings) -> ObjectStore:
@@ -99,3 +107,17 @@ def search_parts(settings: Settings) -> SearchParts:
 def retrieval_tools(conn: Connection, search: SearchParts, tenant: str | None = None) -> RetrievalTools:
     return RetrievalTools(PostgresNames(conn), PostgresMetrics(conn), PostgresPassages(conn), PostgresEvidence(conn),
                           search, tenant or None)
+
+
+@contextmanager
+def question_graph(settings: Settings) -> Iterator[QuestionGraph]:
+    """The agent for one question, with its own budget of tool calls. Its trace is sent when the block ends."""
+    # Imported here: LangChain takes seconds to load, and the other commands do not need it.
+    from mi.entrypoints.mcp_server.gateway import Gateway
+    from mi.research.infrastructure.llm.question_model import LangChainQuestionModel, chat_model
+    from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
+    from mi.research.infrastructure.tracing import langsmith_trace
+    model = LangChainQuestionModel(chat_model(settings_for("agent", settings.env)))
+    gateway = Gateway(replace(settings, gateway_max_calls=QUESTION_MAX_CALLS))
+    with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
+        yield QuestionGraph(gateway, model, callbacks)
