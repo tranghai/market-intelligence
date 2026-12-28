@@ -13,8 +13,9 @@ _PART = re.compile(r"\b(điều|khoản|chương|phụ lục|điểm|mẫu)\s+(\
 # "Không có cơ chế tự chứng nhận" needs a text that says so: a passage that does not mention it is no proof.
 _DENIAL = re.compile(r"không có (?:cơ chế|quy định|hình thức|yêu cầu|điều khoản)", re.I)
 _DATE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})|ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})", re.I)
-# A number counts with its unit: "10 tháng" is not backed by "10%" or by a date.
-_NUMBER = re.compile(r"(\d+(?:\.\d{3})*(?:,\d+)?)(?:\s*(%|tháng|ngày|năm|giờ|EUR|USD|kg)(?!\w))?", re.I)
+# A number counts with its unit: "10 tháng" is not backed by "10%", nor "23,5 triệu" by "23,5 tỷ".
+_NUMBER = re.compile(r"(\d+(?:\.\d{3})*(?:,\d+)?)"
+                     r"(?:\s*(%|tháng|ngày|năm|giờ|EUR|USD|kg|nghìn|triệu|tỷ|tỉ|tấn)(?!\w))?", re.I)
 
 
 @dataclass(frozen=True)
@@ -24,11 +25,11 @@ class Passage:
     title: str
     section: str
     text: str
-    status: str | None                # in_force, not_yet or expired on the day asked about; None: not a legal text
-    effective_from: date | None
-    in_force_until: date | None       # the day another text took its place
-    repealed_by: tuple[str, ...]
-    amended_by: tuple[str, ...]
+    status: str | None = None         # in_force, not_yet or expired on the day asked about; None: not a legal text
+    effective_from: date | None = None
+    in_force_until: date | None = None      # the day another text took its place
+    repealed_by: tuple[str, ...] = ()
+    amended_by: tuple[str, ...] = ()
 
 
 def with_full_numbers(question: str) -> str:
@@ -76,9 +77,9 @@ def describe_status(p: Passage) -> str | None:
     return f"{p.doc_number} {status}" + amended + (f"; thay bằng {', '.join(p.repealed_by)}" if p.repealed_by else "")
 
 
-def not_written(sentence: str, passages: list[Passage], question: str) -> list[str]:
-    """Document numbers, articles and figures in the sentence that no passage has, nor the question itself."""
-    source = " ".join([with_full_numbers(question), *(_all_text(p) for p in passages)])
+def not_written(sentence: str, passages: list[Passage], given: str) -> list[str]:
+    """Document numbers, articles and figures in the sentence that no passage has, nor the text that was given."""
+    source = " ".join([with_full_numbers(given), *(_all_text(p) for p in passages)])
     documents = [n for n in documents_named(sentence) if n not in doc_numbers_in(source)]
     known_parts, known_dates, known_figures = _parts(source), _dates(source), _figures(source)
     parts = [name for name in _parts(sentence) if name not in known_parts]
@@ -100,6 +101,6 @@ def _dates(text: str) -> list[tuple[int, ...]]:
 
 def _figures(text: str) -> list[str]:
     """Every number, and every number with a unit also together with it."""
-    found = [(n.replace(".", "").lstrip("0"), unit.lower()) for n, unit in _NUMBER.findall(text)]
+    found = [(n.replace(".", "").lstrip("0"), unit.lower().replace("tỉ", "tỷ")) for n, unit in _NUMBER.findall(text)]
     return [n for n, _ in found] + [f"{n} {unit}" for n, unit in found if unit]
 

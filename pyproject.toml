@@ -57,6 +57,7 @@ mccabe.max-complexity = 10
 "src/mi/entrypoints/cli/**" = ["ARG001", "T20"]           # run(args, settings) is the same for every command
 "src/mi/data_pipeline/infrastructure/http/polite_fetcher.py" = ["S310"]  # this is where the scheme and domain are checked
 "src/mi/shared/infrastructure/llm/chat.py" = ["S310"]  # the address comes from .env
+"src/mi/retrieval/infrastructure/web_search/tavily.py" = ["S310"]  # one fixed https address
 "src/mi/data_pipeline/infrastructure/parsing/text.py" = ["S314"]  # Python's expat (2.4.1+) limits entity expansion
 "src/mi/data_pipeline/infrastructure/sources/rss.py" = ["S314"]
 "{scripts,infra}/**" = ["S310", "S603", "S607", "T20"]     # run by a person, with fixed commands and addresses

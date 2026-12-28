@@ -22,6 +22,9 @@ def get_evidence(reader: EvidenceReader, evidence_id: str) -> dict[str, Any] | N
 
 
 def _citation(evidence: dict[str, Any]) -> str:
+    if evidence["kind"] == "raw_asset":                # a page from the web
+        return f"{evidence['origin_publisher']}, {evidence['origin_title']}, {evidence['source_url']}, " \
+               f"xem ngày {str(evidence['retrieved_at'])[:10]}"
     target, locator = evidence["target"], evidence["locator"] or {}
     title = target.get("title") or evidence["dataset_name"]
     if target.get("doc_number"):

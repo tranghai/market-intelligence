@@ -1,4 +1,5 @@
-"""DocumentSpecialist as a LangChain agent: it may search again, a few times, and has no other tool."""
+"""DocumentSpecialist as a LangChain agent: it may search again, a few times, and has no other tool. It cannot search
+the web; it only writes about pages that code found there (WebWriter)."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -14,7 +15,7 @@ from pydantic import BaseModel
 
 from mi.research.application.ports import ModelUnavailable
 from mi.research.domain.claims import Sentence
-from mi.research.infrastructure.llm.prompts import READ_DOCUMENTS, SEARCH_MORE
+from mi.research.infrastructure.llm.prompts import READ_DOCUMENTS, READ_WEB, SEARCH_MORE
 from mi.research.infrastructure.llm.question_model import ask, tag
 
 MAX_TURNS = 2                         # the first search is already made
@@ -56,8 +57,14 @@ class LangChainDocumentSpecialist:
             raise ModelUnavailable(f"model {self._chat.model_name} không trả lời ({type(exc).__name__})") from exc
 
     def write(self, question: str, passages: str, problems: list[str]) -> list[Sentence]:
-        parts = [tag("question", question), tag("passages", passages)]
+        return self._statements(READ_DOCUMENTS, question, tag("passages", passages), problems)
+
+    def write_from_web(self, question: str, pages: str, problems: list[str]) -> list[Sentence]:
+        return self._statements(READ_WEB, question, tag("web_pages", pages), problems)
+
+    def _statements(self, instructions: str, question: str, passages: str, problems: list[str]) -> list[Sentence]:
+        parts = [tag("question", question), passages]
         if problems:
             parts.append(tag("problems", "\n".join(problems)))
-        reply = ask(self._chat, DocumentReply, READ_DOCUMENTS, "\n".join(parts))
+        reply = ask(self._chat, DocumentReply, instructions, "\n".join(parts))
         return [Sentence(s.text, tuple(s.passages)) for s in reply.statements] if reply.answered else []

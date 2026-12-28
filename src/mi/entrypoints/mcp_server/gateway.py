@@ -10,6 +10,7 @@ from psycopg import Connection
 
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import Settings
+from mi.retrieval.application.ports import WebSearcher
 from mi.retrieval.application.tools import RetrievalTools
 from mi.retrieval.infrastructure.postgres.audit import record_tool_call
 
@@ -26,12 +27,13 @@ class Budget:
 
 class Gateway:
     def __init__(self, settings: Settings, connect: Callable[[], Connection] | None = None,
-                 search: bootstrap.SearchParts | None = None):
-        """connect and search replace the database and the index in tests."""
+                 search: bootstrap.SearchParts | None = None, web: WebSearcher | None = None):
+        """connect, search and web replace the database, the index and the search engine in tests."""
         self.budget = Budget(settings.gateway_max_calls)
         self._tenant = settings.tenant_id
         self._connect = connect or (lambda: bootstrap.gateway_connection(settings))
         self._search = search or bootstrap.search_parts(settings)
+        self._web = web or bootstrap.web_searcher(settings)
         self._open: Connection | None = None
 
     def _connection(self) -> Connection:
@@ -44,7 +46,7 @@ class Gateway:
         self.budget.take()
         started = time.monotonic()
         conn = self._connection()
-        tools: RetrievalTools = bootstrap.retrieval_tools(conn, self._search, self._tenant)
+        tools: RetrievalTools = bootstrap.retrieval_tools(conn, self._search, self._tenant, self._web)
         result = getattr(tools, tool)(**args)
         with suppress(Exception):      # the audit row must never hide the answer
             record_tool_call(conn, tool, args, _row_count(result), round((time.monotonic() - started) * 1000))

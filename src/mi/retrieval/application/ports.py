@@ -3,6 +3,7 @@ as plain values ready for JSON."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, Protocol
 
 Row = dict[str, Any]
@@ -74,4 +75,37 @@ class EvidenceReader(Protocol):
 
     def target(self, kind: str, target_id: str) -> Row:
         """The number or passage the evidence supports."""
+        ...
+
+
+@dataclass(frozen=True)
+class WebPage:
+    url: str
+    title: str
+    text: str                         # passages of the page, as the search engine returned them
+
+
+@dataclass(frozen=True)
+class WebPolicy:
+    domains: tuple[str, ...]
+    daily_quota: int
+    used_today: int
+    max_chars: int                    # of a page that may be read
+
+
+class WebSearcher(Protocol):
+    def search(self, query: str, domains: list[str], limit: int) -> list[WebPage]:
+        """Raises WebSearchRefused when the search engine does not answer."""
+        ...
+
+
+class WebEvidence(Protocol):
+    def policy(self) -> WebPolicy | None:
+        """None: the catalog does not allow web search now."""
+        ...
+
+    def record_search(self) -> None: ...
+
+    def keep(self, page: WebPage, digest: str, retrieved_at: datetime) -> str:
+        """Store address, title, time and digest, not the text. The same digest keeps the evidence id it has."""
         ...

@@ -1,4 +1,5 @@
-"""Traces in LangSmith: every step, model call and token count of a question, with private text covered."""
+"""Traces in LangSmith: every step, model call and token count of a question. Private text is covered, and the text of
+web pages is left out, because it may not be stored."""
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -16,6 +17,7 @@ from mi.research.application.ports import GatewayTools
 FLUSH_S = 15                          # without a connection the answer must not wait for its trace
 
 cover_private_text = create_anonymizer([
+    {"pattern": r"(?s)<web_pages>.*?</web_pages>", "replace": "[trích đoạn web, không lưu]"},
     {"pattern": r"\b(?:nvapi-|sk-|tvly-|lsv2_)[\w-]{8,}", "replace": "[khóa]"},
     {"pattern": r"(?i)\bpassword\s*=\s*\S+", "replace": "password=[ẩn]"},
     {"pattern": r"(?i)\buser(?:=| \")[\w.-]+\"?", "replace": "user=[ẩn]"},
@@ -44,8 +46,12 @@ class TracedTools:
         self._gateway = gateway
 
     def call(self, tool: str, **args: Any) -> Any:
+        found: list[Any] = []
+
         def run(**given: Any) -> Any:
-            return self._gateway.call(tool, **given)
+            found.append(self._gateway.call(tool, **given))
+            return [{"title": p["title"], "url": p["url"]} for p in found[0]] if tool == "search_web" else found[0]
         traced = StructuredTool.from_function(run, name=tool, description="Retrieval Gateway", infer_schema=False,
                                               args_schema={"type": "object", "properties": {}})
-        return traced.invoke(args)
+        traced.invoke(args)
+        return found[0]

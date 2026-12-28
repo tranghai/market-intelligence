@@ -7,23 +7,19 @@ import re
 from datetime import date
 from typing import Any
 
+from mi.research.application.checked_draft import checked_draft, numbered
 from mi.research.application.ports import DocumentSpecialist, GatewayTools
 from mi.research.application.reply import Reply
-from mi.research.domain.claims import Sentence
 from mi.research.domain.passages import (
     Passage,
-    agreements_not_in,
     agreements_without_text,
-    denials_not_in,
     describe_status,
     documents_named,
     names_in,
-    not_written,
     with_full_numbers,
 )
 from mi.shared.domain.legal import agreements_in
 
-MAX_DRAFTS = 2
 MAX_SOURCES = 5
 
 
@@ -44,11 +40,8 @@ class Reading:
         found = [_passage(h) for h in hits if h["text"]]
         known = {p.evidence_id for p in self.passages}
         self.passages += [p for p in found if p.evidence_id not in known]
-        return self.as_text([p for p in self.passages if p.evidence_id in {f.evidence_id for f in found}])
-
-    def as_text(self, passages: list[Passage]) -> str:
-        return "\n\n".join(f"[{self.passages.index(p) + 1}] {p.title} | {p.section} | "
-                           f"{describe_status(p) or 'không rõ hiệu lực'}\n{p.text}" for p in passages)
+        shown = {p.evidence_id for p in found}
+        return numbered(self.passages, [p for p in self.passages if p.evidence_id in shown])
 
 
 def question_about_texts(question: str, proposed: str) -> str:
@@ -64,44 +57,22 @@ def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist,
     reading = Reading(gateway, question, markets)
     first = reading.search(question)
     if missing := agreements_without_text(question, reading.passages):
-        return Reply([], [f"Hệ thống chưa có văn bản về {', '.join(missing)}."], [])
+        return Reply([], [f"Hệ thống chưa có văn bản về {', '.join(missing)}."], [], not_loaded=True)
     specialist.search_more(question, today, first, reading.search)
-    draft, rejected = _checked_draft(specialist, question, reading)
+    draft, rejected = checked_draft(specialist.write, question, reading.passages, given=question)
     if not draft and not rejected:                     # the model says the passages do not answer the question
         read = len(reading.passages)
-        specialist.search_more(question, today, reading.as_text(reading.passages), reading.search, not_enough=True)
+        specialist.search_more(question, today, numbered(reading.passages), reading.search, not_enough=True)
         if len(reading.passages) > read:
-            draft, rejected = _checked_draft(specialist, question, reading)
+            draft, rejected = checked_draft(specialist.write, question, reading.passages, given=question)
     used = [reading.passages[n] for n in dict.fromkeys(n - 1 for s in draft for n in s.claims)]
     asked_about = [p for p in reading.passages if p.doc_number in documents_named(question)]
     notes = [line for p in [*asked_about, *(used or reading.passages)] if (line := describe_status(p))]
     if not draft:
         notes.insert(0, "Các đoạn văn bản tìm được không đủ để trả lời câu hỏi này. Văn bản liên quan:")
     sources = [gateway.call("get_evidence", evidence_id=p.evidence_id)["citation"] for p in used[:MAX_SOURCES]]
-    return Reply([s.text for s in draft], list(dict.fromkeys(notes)), list(dict.fromkeys(sources)), rejected)
-
-
-def _checked_draft(specialist: DocumentSpecialist, question: str, reading: Reading) -> tuple[list[Sentence], list[str]]:
-    """The sentences that may be shown, and why others may not. In the last draft only the wrong ones are left out."""
-    rejected: list[str] = []
-    good: list[Sentence] = []
-    for _ in range(MAX_DRAFTS):
-        draft = specialist.write(question, reading.as_text(reading.passages), rejected)
-        wrong = [(s, why) for s in draft if (why := _problem(s, question, reading.passages))]
-        good = [s for s in draft if s not in [w for w, _ in wrong]]
-        if not wrong:
-            break
-        rejected += [f"Câu “{s.text}” {why}" for s, why in wrong]
-    return good, rejected
-
-
-def _problem(sentence: Sentence, question: str, passages: list[Passage]) -> str | None:
-    if not sentence.claims or not all(1 <= n <= len(passages) for n in sentence.claims):
-        return "không trỏ tới đúng số thứ tự của đoạn văn bản."
-    cited = [passages[n - 1] for n in sentence.claims]
-    absent = [*not_written(sentence.text, cited, question), *agreements_not_in(sentence.text, cited),
-              *denials_not_in(sentence.text, cited)]
-    return f"có chi tiết không nằm trong đoạn nó trỏ tới: {', '.join(absent)}." if absent else None
+    return Reply([s.text for s in draft], list(dict.fromkeys(notes)), list(dict.fromkeys(sources)), rejected,
+                 not_loaded=not draft and not rejected)
 
 
 def _passage(hit: dict[str, Any]) -> Passage:

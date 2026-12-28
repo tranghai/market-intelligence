@@ -130,6 +130,8 @@ the table above.
 | `research.application.compare_trade` | one commodity or market in a year, alone or against another year, in checked statements | `GatewayTools` |
 | `research.application.answer_question` | from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `QuestionModel` |
 | `research.application.answer_from_documents` | from a question to statements found in the legal texts, with their status | `GatewayTools`, `DocumentSpecialist` |
+| `research.application.answer_from_web` | for a part without an answer: statements found on reviewed official sites, shown apart | `GatewayTools`, `WebWriter` |
+| `retrieval.application.web` | one web search, as the catalog allows it; the address and fingerprint of each page become evidence | `WebSearcher`, `WebEvidence` |
 
 ### A question, step by step
 
@@ -145,6 +147,7 @@ flowchart LR
   end
   documents --> join
   route -->|out of scope| join
+  join -->|a part has no answer in the loaded data| web[web]
   check -->|first draft has an error| write
   compare -->|first draft has an error| say
 ```
@@ -157,18 +160,22 @@ flowchart LR
 - **check**: every number, unit and direction in the draft must match a figure of the claims it names, and no sentence
   may give a reason. After two drafts with an error, the statements written by code are shown instead.
 - **documents**: an agent that has one tool, `search_documents`, and may use it for two more turns.
-  When the passages do not answer, the
-  agent has to search once more. Every document
-  number, article, date and amount in a sentence must be written in a passage it names; after two drafts, sentences that
-  still fail are left out. Whether a text is in force comes from the register, not from the model.
-- One question may make 27 tool calls through the gateway.
+  When the passages do not answer, the agent has to search once more. Every document number, article,
+  date and amount in a sentence must be written in a passage it names; after two drafts, sentences that still fail are
+  left out. Whether a text is in force comes from the register, not from the model.
+- **web**: code decides, not a model: only when the figures or the texts are not loaded, or the passages do not answer;
+  never for a question out of scope. One search for each such part. A sentence goes through the same check as one about
+  legal texts, except that details from the question do not count as proof. The answer says first that the loaded data
+  has none, and shows the web part apart. The text of the pages is not stored, nor sent to the trace. The FTA specialist
+  cannot search the web.
+- One question may make 33 tool calls through the gateway.
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day
 (`doc.legal_status`). Every program that connects gets the same answer.
 
-Not built yet: OCR (scanned PDFs are reported as `no_text`), a reranker, web search in the gateway, a scheduler,
-and answer quality scores (RAGAS).
+Not built yet: OCR (scanned PDFs are reported as `no_text`), a reranker, a scheduler, and
+answer quality scores (RAGAS).
 
 ### Where new code goes
 

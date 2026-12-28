@@ -12,18 +12,25 @@ GOODS, MARKETS = {"COFFEE": "Cà phê"}, {"DEU": "Đức"}
 OFFERED = dict([WORLD]) | MARKETS
 
 
+WEB_PAGE = {"evidence_id": "w1", "title": "Tin xuất khẩu", "url": "https://moit.gov.vn/a", "domain": "moit.gov.vn",
+            "text": "Đồng Nai xuất khẩu 23,5 tỷ USD năm 2024."}
+
+
 class FakeGateway:
     """Coffee: 1.200 million USD in 11 months of 2026, 1.500 million in the same months of 2025."""
 
     def __init__(self, goods=GOODS, markets=MARKETS):
         self.codes = {"commodities": [{"code": c, "name": n} for c, n in goods.items()],
                       "partners": [{"code": c, "name": n} for c, n in markets.items()]}
-        self.tools, self.searched = [], []
+        self.tools, self.searched, self.pages = [], [], [WEB_PAGE]
 
     def call(self, tool, **args):
         self.tools.append(tool)
         if tool == "find_codes":
             return self.codes
+        if tool == "search_web":
+            self.searched.append(args["query"])
+            return self.pages
         if tool == "search_documents":
             self.searched.append(args["query"])
             return [legal_hit("p14", "14/2026/TT-BCT", "Điều 5. Hàng hóa có xuất xứ")]
@@ -60,10 +67,12 @@ GOOD = [Sentence("Xuất khẩu cà phê sang Đức giảm 20,0%, còn 1.200,0 
 WRONG = [Sentence("Xuất khẩu cà phê sang Đức tăng 20,0%.", (1,))]
 
 
-class QuestionGraphTest(unittest.TestCase):
-    def ask(self, model, gateway=None, specialist=None, question="câu hỏi"):
-        return QuestionGraph(gateway or FakeGateway(), model, specialist, []).answer(question, date(2026, 12, 28))
+class GraphTest(unittest.TestCase):
+    def ask(self, model, gateway=None, specialist=None, question="câu hỏi", web=False):
+        return QuestionGraph(gateway or FakeGateway(), model, specialist, specialist if web else None, []).answer(question, date(2026, 12, 28))
 
+
+class QuestionGraphTest(GraphTest):
     def test_a_backed_draft_is_the_answer(self):
         reply = self.ask(FakeModel(GOOD))
         self.assertEqual(reply.lines, [GOOD[0].text])
@@ -132,6 +141,50 @@ class QuestionGraphTest(unittest.TestCase):
         gateway = FakeGateway()
         self.ask(FakeModel(route="documents"), gateway, FakeSpecialist([Sentence("Tra Điều 5.", (1,))]))
         self.assertNotIn("query_metric", gateway.tools)
+
+
+class WebTest(GraphTest):
+    FROM_WEB = Sentence("Đồng Nai xuất khẩu 23,5 tỷ USD năm 2024.", (1,))
+
+    def ask_web(self, model, *drafts, gateway=None, question="Xuất khẩu của Đồng Nai năm 2024?"):
+        self.gateway = gateway or FakeGateway()
+        return self.ask(model, self.gateway, FakeSpecialist(web=drafts), question, web=True)
+
+    def test_figures_that_are_not_loaded_are_looked_for_on_the_web_and_kept_apart(self):
+        reply = self.ask_web(FakeModel(plan=None), [self.FROM_WEB])
+        self.assertEqual((reply.lines, reply.from_web), ([], [self.FROM_WEB.text]))
+        self.assertIn("chưa có", reply.notes[0])                       # says first that the data has no answer
+        self.assertEqual(reply.sources, ["Hải quan w1"])
+
+    def test_loaded_figures_keep_the_web_out(self):
+        reply = self.ask_web(FakeModel(GOOD))
+        self.assertEqual((reply.lines, self.gateway.searched), ([GOOD[0].text], []))
+
+    def test_unclear_or_foreign_questions_keep_the_web_out(self):
+        for model in (FakeModel(route="out_of_scope"), FakeModel(plan=TradePlan("X", ("RICE",), ("DEU",), 2026, None, None))):
+            self.ask_web(model)
+            self.assertEqual(self.gateway.searched, [])
+
+    def test_number_that_is_not_in_the_excerpt_is_refused(self):
+        for text in ("Đồng Nai xuất khẩu 25,3 tỷ USD.", "Đồng Nai xuất khẩu 23,5 triệu USD năm 2024."):
+            wrong = [Sentence(text, (1,))]
+            reply = self.ask_web(FakeModel(plan=None), wrong, wrong)
+            self.assertEqual((reply.from_web, reply.sources), ([], []))
+        self.assertIn("không thấy câu trả lời", reply.notes[-1])
+
+    def test_year_of_the_question_is_not_proof_of_the_year_of_the_page(self):
+        reply = self.ask_web(FakeModel(plan=None), *[[Sentence("Năm 2025 Đồng Nai xuất khẩu 23,5 tỷ USD.", (1,))]] * 2,
+                             question="Xuất khẩu của Đồng Nai năm 2025?")
+        self.assertEqual(reply.from_web, [])
+
+    def test_search_that_is_refused_is_said(self):
+        class Refused(FakeGateway):
+            def call(self, tool, **args):
+                if tool == "search_web":
+                    raise RuntimeError("đã dùng hết 40 lượt tìm web hôm nay")
+                return super().call(tool, **args)
+        reply = self.ask_web(FakeModel(plan=None), gateway=Refused())
+        self.assertIn("đã dùng hết 40 lượt", reply.notes[-1])
 
 
 class TradeQuestionsTest(unittest.TestCase):

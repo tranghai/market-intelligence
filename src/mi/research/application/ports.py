@@ -58,3 +58,9 @@ class DocumentSpecialist(Protocol):
     def write(self, question: str, passages: str, problems: list[str]) -> list[Sentence]:
         """The answer from the passages only; empty when they do not answer the question."""
         ...
+
+
+class WebWriter(Protocol):
+    def write_from_web(self, question: str, pages: str, problems: list[str]) -> list[Sentence]:
+        """The answer from the excerpts only; empty when they do not answer the question. Raises ModelUnavailable."""
+        ...

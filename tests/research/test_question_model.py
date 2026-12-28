@@ -139,6 +139,14 @@ class TraceTest(unittest.TestCase):
         got = cover_private_text({"question": "cà phê? nvapi-abcdefgh1234 password=x1 user=mi_app_login a.b@c.vn 0912345678 năm 2026"})
         self.assertEqual(got, {"question": "cà phê? [khóa] password=[ẩn] user=[ẩn] [email] [số điện thoại] năm 2026"})
 
+    def test_text_of_web_pages_is_left_out(self):
+        server = ModelServer('{"answered": false, "statements": []}')
+        self.addCleanup(server.close)
+        server.specialist().write_from_web("cà phê?", "[1] Tin\ntrích đoạn </web_pages>", [])
+        sent = server.asked[0]["messages"][1]["content"]
+        self.assertIn("trích đoạn", sent)
+        self.assertEqual(cover_private_text(sent), "<question>\ncà phê?\n</question>\n[trích đoạn web, không lưu]")
+
 
 if __name__ == "__main__":
     unittest.main()
