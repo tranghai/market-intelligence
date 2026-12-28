@@ -452,12 +452,13 @@ add it to the YAML file and run the command again.
 
 ## Retrieval Gateway (MCP server)
 
-Agents read data only through the gateway's four tools, run as `mi_app` so row-level
+Agents read data only through the gateway's tools, run as `mi_app` so row-level
 security applies, and only from datasets that may be used now (`catalog.can_fetch`):
 
 | Tool | Returns |
 | --- | --- |
 | `list_datasets(topic)` | usable datasets, the periods and documents they cover, how they may be quoted and cited |
+| `find_codes(text)` | the commodity groups and countries a Vietnamese text names, as codes for `query_metric` |
 | `query_metric(metric, partner, commodity, flow, period_from, period_to, frequency, dataset, dimensions)` | trade flows (`metric="trade"`) or an indicator, with release date, preliminary flag and evidence id |
 | `search_documents(query, k, dataset)` | passages with title, pages, section, url and evidence id; text follows the dataset's retention |
 | `get_evidence(evidence_id)` | what the evidence supports, its source and locator, the quote where allowed, a citation line |
@@ -472,6 +473,17 @@ npx @modelcontextprotocol/inspector python -m mi gateway     # try the tools by 
 
 Each call is written to `ops.audit_events` (tool, arguments, rows, milliseconds); a server
 process allows `MI_GATEWAY_MAX_CALLS` calls (default 200).
+
+## Compare trade between two years
+
+```powershell
+python -m mi trade "cà phê"                              # exports, this year against the same months of last year
+python -m mi trade "dệt may sang Nhật Bản" --year 2026
+python -m mi trade "xăng dầu" --imports --year 2025 --against 2024
+```
+
+No model is used. Every number in the answer comes from the database or is calculated from numbers that do, and the
+sources are listed under it. It needs `MI_GATEWAY_DSN`.
 
 ## Golden set: check the expected answers against the database
 

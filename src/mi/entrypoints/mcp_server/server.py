@@ -1,4 +1,4 @@
-"""The four tools over MCP. Agents read data only through them (docs/architecture.md).
+"""The gateway's tools over MCP. Agents read data only through them (docs/architecture.md).
 
   python -m mi gateway                                         # stdio, for an agent or a desktop client
   npx @modelcontextprotocol/inspector python -m mi gateway     # try the tools by hand
@@ -21,6 +21,12 @@ def build_server(gateway: Gateway) -> FastMCP:
         """Datasets you may use now: what each covers (periods, documents), its publisher, and how it may be
         quoted and cited. topic filters by words in the code, name or description (e.g. "customs", "FTA")."""
         return gateway.call("list_datasets", topic=topic)
+
+    @mcp.tool()
+    def find_codes(text: str) -> dict[str, list[dict[str, Any]]]:
+        """Codes for query_metric from Vietnamese words: Customs commodity groups and partner countries that the text
+        names. Pass the whole question. An empty list means the text names none that the data has."""
+        return gateway.call("find_codes", text=text)
 
     @mcp.tool()
     def query_metric(metric: str = "trade", partner: list[str] | None = None, commodity: list[str] | None = None,

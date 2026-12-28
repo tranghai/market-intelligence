@@ -72,15 +72,15 @@ root_package = "mi"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Blocks: loading and reading data do not know each other; both may use shared"
+name = "Blocks: loading data, reading it and research do not know each other; all may use shared"
 type = "layers"
-layers = ["mi.entrypoints", "mi.data_pipeline | mi.retrieval", "mi.shared"]
+layers = ["mi.entrypoints", "mi.data_pipeline | mi.retrieval | mi.research", "mi.shared"]
 
 [[tool.importlinter.contracts]]
 name = "Layers in each block: infrastructure -> application -> domain"
 type = "layers"
-containers = ["mi.data_pipeline", "mi.retrieval", "mi.shared"]
-layers = ["infrastructure", "application", "(domain)"]
+containers = ["mi.data_pipeline", "mi.retrieval", "mi.research", "mi.shared"]
+layers = ["(infrastructure)", "application", "(domain)"]
 
 [[tool.importlinter.contracts]]
 name = "Layers across blocks: application uses no infrastructure"

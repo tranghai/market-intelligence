@@ -48,7 +48,8 @@ python -m mi                                                                   #
 ```
 src/mi/            the Python package (docs/architecture.md); each block has the layers domain, application, infrastructure
   data_pipeline/     prepares the data: fetch, parse, check, load, index
-  retrieval/         reads it: the four tools of the gateway, golden check
+  retrieval/         reads it: the tools of the gateway, golden check
+  research/          answers questions through the gateway's tools, every number checked
   shared/            what both need: document and legal rules, embedding, vector index, chat models
   entrypoints/       commands, MCP server, settings, wiring
 tests/             one folder per block; tests/integration needs a built database

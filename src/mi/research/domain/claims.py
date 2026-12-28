@@ -1,0 +1,52 @@
+"""One statement of an answer, and the check that every number in it is backed.
+
+The check reads the finished sentence, so it holds whoever wrote it, code or a model."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+
+from mi.research.domain.facts import Fact, Unit
+
+# How numbers are written in an answer: (unit of the fact, how many of it one written unit is).
+_WRITTEN: dict[str, tuple[Unit, int]] = {
+    "tỷ USD": ("USD", 10**9), "triệu USD": ("USD", 10**6), "USD/tấn": ("USD/tonne", 1), "USD": ("USD", 1),
+    "nghìn tấn": ("kg", 10**6), "tấn": ("kg", 10**3), "%": ("%", 1),
+}
+_NUMBER = re.compile(r"(?:(?P<way>tăng|giảm)\s+)?(?P<number>\d+(?:[.,]\d+)*)(?:\s*(?P<unit>"
+                     + "|".join(re.escape(u) for u in _WRITTEN) + r")(?!\w))?")
+
+
+@dataclass(frozen=True)
+class Claim:
+    text: str
+    facts: tuple[Fact, ...]
+    names: tuple[str, ...] = ()       # names from the data that the text repeats; numbers in them are no figures
+
+
+def write(fact: Fact) -> str:
+    """The number the way answers print it. The sign is left to the words "tăng" and "giảm"."""
+    unit, digits = {"USD": ("tỷ USD", 2) if abs(fact.value) >= 10**10 else ("triệu USD", 1),
+                    "kg": ("nghìn tấn", 1), "USD/tonne": ("USD/tấn", 0), "%": ("%", 1)}[fact.unit]
+    text = f"{abs(fact.value) / _WRITTEN[unit][1]:,.{digits}f}".translate(str.maketrans(",.", ".,"))
+    return text + ("%" if unit == "%" else f" {unit}")
+
+
+def unbacked(claim: Claim) -> list[str]:
+    """The numbers in the text that no fact of the claim supports, as written."""
+    text = claim.text
+    for name in claim.names:
+        text = text.replace(name, "")
+    return [m[0].strip() for m in _NUMBER.finditer(text) if not _is_backed(m, claim.facts)]
+
+
+def _is_backed(m: re.Match[str], facts: tuple[Fact, ...]) -> bool:
+    if m["unit"] is None:
+        return m["number"] in {str(n) for f in facts for p in f.periods for n in (p.start.year, p.end.month, p.months)}
+    unit, size = _WRITTEN[m["unit"]]
+    number = Decimal(m["number"].replace(".", "").replace(",", "."))
+    rounding = Decimal(size) / 2 * Decimal(10) ** min(number.as_tuple().exponent, 0)
+    sign = {"tăng": 1, "giảm": -1}.get(m["way"]) if unit == "%" else None
+    return any(f.unit == unit and abs(abs(f.value) - number * size) <= rounding
+               and (sign is None or f.value * sign >= 0) for f in facts)

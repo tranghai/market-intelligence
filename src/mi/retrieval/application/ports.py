@@ -44,6 +44,12 @@ class MetricReader(Protocol):
     def indicator(self, query: IndicatorQuery) -> list[Row]: ...
 
 
+class NameReader(Protocol):
+    def names(self) -> dict[str, list[Row]]:
+        """kind, code and Vietnamese name of every commodity group ("commodity") and country ("partner")."""
+        ...
+
+
 class PassageReader(Protocol):
     def chunks(self, chunk_ids: list[str], as_of: str) -> dict[str, Row]:
         """Current, not risky chunks by id, with rights, evidence id and legal status on as_of."""
