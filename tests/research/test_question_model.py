@@ -53,8 +53,8 @@ class ModelServer:
         role = settings_for("agent", self.env(provider))
         return LangChainQuestionModel(chat_model(role, think=True), chat_model(role, think=False))
 
-    def specialist(self, provider="nim"):
-        return LangChainDocumentSpecialist(chat_model(settings_for("worker", self.env(provider)), think=False))
+    def specialist(self):
+        return LangChainDocumentSpecialist(chat_model(settings_for("worker", self.env()), think=False))
 
     def close(self):
         self.http.shutdown()
@@ -124,11 +124,6 @@ class DocumentSpecialistTest(ServerTest):
         server.specialist().search_more("?", TODAY, "[1] a", lambda *args: searched.append(args) or "[2] b")
         self.assertEqual((len(server.asked), len(searched)), (2, 2))
         self.assertEqual([t["function"]["name"] for t in server.asked[0]["tools"]], ["search_documents"])
-
-    def test_openai_worker_calls_tools_without_reasoning(self):
-        server = self.server("đủ")
-        server.specialist("openai").search_more("?", TODAY, "[1] a", lambda *args: "")
-        self.assertEqual(server.asked[0]["reasoning_effort"], "none")
 
     def test_passages_that_do_not_answer_give_no_sentences(self):
         server = self.server('{"answered":false,"statements":[{"text":"A.","passages":[1]}]}')

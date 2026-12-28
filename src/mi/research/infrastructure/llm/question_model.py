@@ -51,8 +51,6 @@ def chat_model(s: RoleSettings, *, think: bool) -> ChatOpenAI:
     # Its reasoning models also refuse a temperature; the others get 0, so that a question is read the same way twice.
     own: dict[str, Any] = ({"max_completion_tokens": MAX_TOKENS} if s.provider == "openai"
                            else {"temperature": 0, "extra_body": {"max_tokens": MAX_TOKENS}})
-    if (s.provider, s.role) == ("openai", "worker"):
-        own["reasoning_effort"] = "none"                     # gpt-6-luna calls tools only without reasoning
     if s.provider == "nim":
         own["extra_body"]["chat_template_kwargs"] = {"enable_thinking": think}
     return ChatOpenAI(model=s.model, api_key=s.api_key, base_url=s.base_url, timeout=TIMEOUT_S, max_retries=1, **own)
