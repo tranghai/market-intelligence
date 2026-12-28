@@ -16,6 +16,7 @@ from mi.research.application.compare_trade import Answer
 from mi.research.application.ports import GatewayTools, QuestionModel, Route
 from mi.research.domain.claims import Sentence
 from mi.research.domain.trade_question import PlanRejected, TradeQuestion
+from mi.research.infrastructure.tracing import TracedTools
 
 MAX_DRAFTS = 2
 NO_DOCUMENTS = "Phần quy tắc xuất xứ và văn bản chưa được nối vào agent."
@@ -36,7 +37,7 @@ class State(TypedDict, total=False):
 
 class QuestionGraph:
     def __init__(self, gateway: GatewayTools, model: QuestionModel, callbacks: list[BaseCallbackHandler]):
-        self._gateway, self._model = gateway, model
+        self._gateway, self._model = TracedTools(gateway), model
         self._usage = UsageMetadataCallbackHandler()
         self._callbacks = [*callbacks, self._usage]
         graph = StateGraph(State)
@@ -59,7 +60,7 @@ class QuestionGraph:
         return {model: (u["input_tokens"], u["output_tokens"]) for model, u in self._usage.usage_metadata.items()}
 
     def route(self, state: State) -> dict[str, Any]:
-        route = self._model.route(state["question"])
+        route = self._model.route(state["question"], state["today"])
         refusal = {"documents": NO_DOCUMENTS, "out_of_scope": OUT_OF_SCOPE}.get(route)
         return {"route": route} | ({"reply": Reply([], [refusal], [])} if refusal else {})
 

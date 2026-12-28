@@ -3,10 +3,11 @@ import unittest
 from datetime import date
 
 from mi.research.domain.claims import Sentence
-from mi.research.domain.trade_question import PlanRejected, TradePlan, trade_questions
+from mi.research.domain.trade_question import WORLD, PlanRejected, TradePlan, trade_questions
 from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
 
 GOODS, MARKETS = {"COFFEE": "Cà phê"}, {"DEU": "Đức"}
+OFFERED = dict([WORLD]) | MARKETS
 
 
 class FakeGateway:
@@ -37,7 +38,7 @@ class FakeModel:
     def __init__(self, *drafts, route="numbers", plan=PLAN):
         self.drafts, self.route_reply, self.plan, self.told = list(drafts), route, plan, []
 
-    def route(self, question):
+    def route(self, question, today):
         return self.route_reply
 
     def plan_trade(self, question, commodities, partners, today):
@@ -83,12 +84,17 @@ class QuestionGraphTest(unittest.TestCase):
         self.assertEqual(reply.lines, [])
         self.assertIn("chưa có", reply.notes[0])
 
+    def test_no_names_means_all_goods_to_the_world(self):
+        model = FakeModel(GOOD, plan=TradePlan("X", ("TOTAL",), ("WLD",), 2026, 2025, None))
+        self.ask(model, FakeGateway({}, {}))
+        self.assertIn("Trị giá xuất khẩu tất cả hàng hóa 11 tháng đầu năm 2026", model.told[0][0][0])
+
     def test_question_for_both_says_what_is_missing(self):
         self.assertIn("văn bản chưa được nối", self.ask(FakeModel(GOOD, route="both")).notes[-1])
 
 
 class TradeQuestionsTest(unittest.TestCase):
-    def questions(self, goods=GOODS, markets=MARKETS, **changes):
+    def questions(self, goods=GOODS, markets=OFFERED, **changes):
         plan = {"flow": "X", "commodities": ("COFFEE",), "partners": ("DEU",), "year": 2026, "against": None,
                 "months": None} | changes
         return trade_questions(TradePlan(**plan), goods, markets, 2026)
@@ -96,9 +102,9 @@ class TradeQuestionsTest(unittest.TestCase):
     def test_whole_country_and_one_market_in_it(self):
         self.assertEqual([q.partner for q in self.questions(partners=("WLD", "DEU"))], ["WLD", "DEU"])
 
-    def test_no_names_means_all_goods_to_the_world(self):
-        got = self.questions({}, {}, commodities=("TOTAL",), partners=("WLD",))
-        self.assertEqual((got[0].commodity_name, got[0].partner_name), ("Tất cả hàng hóa", "Thế giới"))
+    def test_whole_year_is_the_latest_months_until_the_year_is_over(self):
+        self.assertIsNone(self.questions(months=12)[0].months)
+        self.assertEqual(self.questions(months=11)[0].months, 11)
 
     def test_plan_that_does_not_follow_from_the_question_is_refused(self):
         for changes in ({"commodities": ("RICE",)}, {"commodities": ("TOTAL",)}, {"commodities": ()},
@@ -110,7 +116,7 @@ class TradeQuestionsTest(unittest.TestCase):
     def test_too_many_pairs_are_refused(self):
         goods = {c: c for c in "ABCD"}
         with self.assertRaisesRegex(PlanRejected, "tối đa 3"):
-            self.questions(goods, {}, commodities=tuple(goods), partners=("WLD",))
+            self.questions(goods, dict([WORLD]), commodities=tuple(goods), partners=("WLD",))
 
 
 if __name__ == "__main__":
