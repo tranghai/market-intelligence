@@ -147,9 +147,8 @@ flowchart LR
 - **plan**: the model fills in a `TradePlan`; `trade_questions` refuses codes, markets and years that the question does
   not name.
 - **read**: at most 15 tool calls through the gateway; growth and average price are calculated here.
-- **check**: every number, unit and direction in the draft must match a figure of the claims it names, and no sentence may
-  give a reason. After two drafts
-  with an error, the statements written by code are shown instead.
+- **check**: every number, unit and direction in the draft must match a figure of the claims it names, and no
+  sentence may give a reason. After two drafts with an error, the statements written by code are shown instead.
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day
