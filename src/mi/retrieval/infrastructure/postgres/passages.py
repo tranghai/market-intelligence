@@ -10,7 +10,7 @@ _CHUNKS = """
 SELECT c.chunk_id, c.text, c.page_from, c.page_to, c.section_path, x.title, x.canonical_url, x.doc_type,
        x.published_at, d.dataset_code, v.content_retention::text AS retention,
        x.doc_number, doc.legal_status(x.doc_number, %s::date) AS legal_status,
-       ls.effective_from, ls.in_force_until, ls.repealed_by, ls.amended_by,
+       ls.title AS legal_title, ls.effective_from, ls.in_force_until, ls.repealed_by, ls.amended_by,
        COALESCE(r.may_quote, false) AS may_quote, r.excerpt_max_chars,
        (SELECT e.evidence_id FROM evidence.evidence_items e WHERE e.kind = 'chunk' AND e.target_id = c.chunk_id
          ORDER BY e.created_at LIMIT 1) AS evidence_id

@@ -6,6 +6,9 @@ dataset no longer approved drops out even if the index still holds its points.
 Legal texts are checked against the register for the day as_of: a text already repealed or not yet in force
 drops out unless include_expired.
 
+Markets: a text whose title in the register names other countries only ("... dệt may sang Mê-hi-cô") says nothing
+about the markets asked for, and drops out.
+
 Agreements: when one is given, or the question names some, only their texts are searched, each agreement on its
 own, and the hits take turns, so a comparison sees all of them. An agreement with no loaded text falls back to
 the whole set. After the k hits come up to MAX_RELATED more: one passage from each text that amends, corrects
@@ -17,7 +20,8 @@ from datetime import date
 from itertools import zip_longest
 from typing import Any
 
-from mi.retrieval.application.ports import PassageReader
+from mi.retrieval.application.codes import find_codes
+from mi.retrieval.application.ports import NameReader, PassageReader
 from mi.shared.application.ports.embedding import Embedder, Vectors
 from mi.shared.application.ports.vector_index import VectorIndex
 from mi.shared.domain.legal import NOT_IN_FORCE, agreements_in, doc_numbers_in, relation_seen_from
@@ -25,6 +29,7 @@ from mi.shared.domain.legal import NOT_IN_FORCE, agreements_in, doc_numbers_in, 
 MAX_HITS = 20
 MAX_TEXT = 2000
 MAX_RELATED = 2
+MAX_PROPOSED = 60
 
 Hit = dict[str, Any]
 
@@ -38,10 +43,13 @@ class _Search:
     tenant: str | None
     day: str
     include_expired: bool
+    markets: list[str]
+    names: NameReader
 
     def best(self, limit: int, document_ids: list[str] | None = None) -> list[Hit]:
         """The best usable hits. Asks for more than needed, because some drop out here."""
-        found = self.index.search(self.vectors, min(limit * 3, 60), dataset=self.dataset, tenant=self.tenant,
+        proposed = MAX_PROPOSED if self.markets else min(limit * 3, MAX_PROPOSED)
+        found = self.index.search(self.vectors, proposed, dataset=self.dataset, tenant=self.tenant,
                                   document_ids=document_ids)
         rows = self.reader.chunks([f.chunk_id for f in found], self.day)
         hits: list[Hit] = []
@@ -51,16 +59,27 @@ class _Search:
                 continue
             if len(hits) == limit:
                 break
+            if self._is_about_elsewhere(row["legal_title"]):
+                continue
             hits.append(_hit(row, f.score, self.day))
         return hits
 
+    def _is_about_elsewhere(self, legal_title: str | None) -> bool:
+        if not self.markets or not legal_title:
+            return False
+        named = {p["code"] for p in find_codes(self.names, legal_title)["partners"]}
+        return bool(named) and named.isdisjoint(self.markets)
 
-def search_documents(reader: PassageReader, index: VectorIndex, embedder: Embedder, query: str, k: int = 5, *,
+
+def search_documents(reader: PassageReader, names: NameReader, index: VectorIndex, embedder: Embedder, query: str,
+                     k: int = 5, *,
                      dataset: str | None = None, tenant: str | None = None, as_of: str | None = None,
-                     include_expired: bool = False, agreement: str | None = None) -> list[Hit]:
+                     include_expired: bool = False, agreement: str | None = None,
+                     markets: list[str] | None = None) -> list[Hit]:
     k = max(1, min(int(k), MAX_HITS))
     day = (date.fromisoformat(as_of) if as_of else date.today()).isoformat()
-    search = _Search(reader, index, embedder.embed([query])[0], dataset, tenant, day, include_expired)
+    search = _Search(reader, index, embedder.embed([query])[0], dataset, tenant, day, include_expired,
+                     markets or [], names)
 
     agreements = [agreement.strip().upper()] if agreement else agreements_in(query)
     per_agreement = [search.best(k, ids) for a in agreements if (ids := reader.documents_of_agreement(a))]
@@ -90,7 +109,8 @@ def _hit(row: dict[str, Any], score: float, day: str) -> Hit:
     if row["retention"] == "excerpt_only":
         text = text[: row["excerpt_max_chars"] or 300]
     return {"chunk_id": row["chunk_id"], "evidence_id": row["evidence_id"], "score": round(score, 4),
-            "title": row["title"], "dataset_code": row["dataset_code"], "doc_type": row["doc_type"],
+            "title": row["title"], "legal_title": row["legal_title"], "dataset_code": row["dataset_code"],
+            "doc_type": row["doc_type"],
             "pages": [row["page_from"], row["page_to"]], "section": " > ".join(row["section_path"] or []),
             "url": row["canonical_url"], "published_at": row["published_at"], "may_quote": row["may_quote"],
             "doc_number": row["doc_number"], "legal_status": row["legal_status"] if row["doc_number"] else None,

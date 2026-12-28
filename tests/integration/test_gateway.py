@@ -211,6 +211,19 @@ class GatewayToolsTest(unittest.TestCase):
         self.assertEqual(answer.claims[0].text, "Trị giá xuất khẩu tất cả hàng hóa sang Hoa Kỳ năm 2025: 2,0 triệu USD.")
         self.assertEqual(len(answer.sources), 1)
 
+    def test_text_about_another_country_is_left_out(self):
+        self.index_new_chunks()
+        mexico = [REGISTER[0] | {"title": "Quy định về xuất khẩu hàng dệt may sang Mê-hi-cô"}, *REGISTER[1:]]
+        load_register(PostgresLegalRegister(self.ingest), mexico)
+        self.addCleanup(load_register, PostgresLegalRegister(self.ingest), REGISTER)
+
+        def numbers(markets):
+            hits = self.tools.search_documents("quế xuất xứ thuần túy", as_of="2025-12-22", markets=markets)
+            return [h["doc_number"] for h in hits]
+        self.assertNotIn("99/2020/TT-BCT", numbers(["JPN"]))
+        self.assertIn("99/2020/TT-BCT", numbers(["JPN", "MEX"]))
+        self.assertIn("99/2020/TT-BCT", numbers(None))
+
     def test_question_about_a_repealed_text_is_answered_with_its_status(self):
         self.index_new_chunks()
         gateway = Gateway(Settings.from_env({}), connect=lambda: self.conn, search=lambda: (self.index, HashEmbedder()))

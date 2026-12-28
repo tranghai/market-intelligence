@@ -161,7 +161,7 @@ flowchart LR
   agent has to search once more. Every document
   number, article, date and amount in a sentence must be written in a passage it names; after two drafts, sentences that
   still fail are left out. Whether a text is in force comes from the register, not from the model.
-- One question may make 26 tool calls through the gateway.
+- One question may make 27 tool calls through the gateway.
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day

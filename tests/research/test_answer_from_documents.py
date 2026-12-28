@@ -9,7 +9,8 @@ TODAY = date(2026, 12, 28)
 
 
 def legal_hit(evidence_id, number, text, status="in_force", **changes):
-    return {"evidence_id": evidence_id, "doc_number": number, "title": "Quy tắc xuất xứ EVFTA", "section": "Chương II",
+    return {"evidence_id": evidence_id, "doc_number": number, "title": "van_ban.pdf",
+            "legal_title": "Quy tắc xuất xứ EVFTA", "section": "Chương II",
             "text": text, "legal_status": status, "effective_from": "2026-05-10", "in_force_until": None,
             "repealed_by": None, "amended_by": None} | changes
 
@@ -27,6 +28,8 @@ class FakeGateway:
     def call(self, tool, **args):
         if tool == "get_evidence":
             return {"citation": f"Bộ Công Thương {args['evidence_id']}"}
+        if tool == "find_codes":
+            return {"commodities": [], "partners": [{"code": "JPN"}] if "Nhật Bản" in args["text"] else []}
         self.asked.append(args)
         return self.searches.pop(0)
 
@@ -68,6 +71,18 @@ class AnswerFromDocumentsTest(unittest.TestCase):
         reply = self.answer(FakeSpecialist(draft, draft), [NEW])
         self.assertEqual(reply.lines, [])
         self.assertIn("CPTPP", reply.rejected[0])
+
+    def test_a_denial_needs_a_passage_that_makes_it(self):
+        draft = [Sentence("EVFTA không có cơ chế tự chứng nhận.", (1,))]
+        self.assertEqual(self.answer(FakeSpecialist(draft, draft), [NEW]).lines, [])
+        says_so = legal_hit("p2", "14/2026/TT-BCT", "Không có cơ chế tự chứng nhận cho lô hàng này.")
+        self.assertEqual(self.answer(FakeSpecialist(draft), [says_so]).lines, [draft[0].text])
+
+    def test_markets_come_from_the_whole_question_even_when_the_part_leaves_them_out(self):
+        gateway = FakeGateway([NEW])
+        answer_from_documents(gateway, FakeSpecialist([GOOD]), "Dệt may sang Nhật Bản tăng không, EVFTA quy định gì?",
+                              TODAY, "EVFTA quy định gì?")
+        self.assertEqual((gateway.asked[0]["query"], gateway.asked[0]["markets"]), ("EVFTA quy định gì?", ["JPN"]))
 
     def test_the_same_detail_in_another_form_is_accepted(self):
         hit = legal_hit("p1", "14/2026/TT-BCT", "Có hiệu lực từ ngày 10 tháng 5 năm 2026. Điều 19, khoản 2: trị giá 6.000 EUR.")
