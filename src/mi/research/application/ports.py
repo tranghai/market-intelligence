@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal, Protocol
 
@@ -9,6 +10,12 @@ from mi.research.domain.claims import Sentence
 from mi.research.domain.trade_question import TradePlan
 
 Route = Literal["numbers", "documents", "both", "out_of_scope"]
+
+
+@dataclass(frozen=True)
+class Routing:
+    route: Route
+    about_texts: str                  # for "both": the part of the question about rules, to be read alone
 
 
 class GatewayTools(Protocol):
@@ -24,7 +31,7 @@ class ModelUnavailable(RuntimeError):
 class QuestionModel(Protocol):
     """Every method raises ModelUnavailable."""
 
-    def route(self, question: str, today: date) -> Route:
+    def route(self, question: str, today: date) -> Routing:
         """Which specialists the question needs."""
         ...
 
@@ -41,8 +48,10 @@ class QuestionModel(Protocol):
 class DocumentSpecialist(Protocol):
     """Every method raises ModelUnavailable."""
 
-    def search_more(self, question: str, today: date, found: str, search: Callable[..., str]) -> None:
-        """Call search(query, agreement, as_of) until the passages are enough, or not at all when found is."""
+    def search_more(self, question: str, today: date, found: str, search: Callable[..., str], *,
+                    not_enough: bool = False) -> None:
+        """Call search(query, agreement, as_of) until the passages are enough, or not at all when found is.
+        not_enough: the passages found did not answer the question."""
         ...
 
     def write(self, question: str, passages: str, problems: list[str]) -> list[Sentence]:

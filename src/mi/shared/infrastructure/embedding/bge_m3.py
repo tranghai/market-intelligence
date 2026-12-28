@@ -15,12 +15,16 @@ class BgeM3Embedder:
         try:
             import torch
             from FlagEmbedding import BGEM3FlagModel
+            from transformers.utils import logging
         except ImportError as exc:
             raise SystemExit("BGE-M3 needs the embed extra: python -m pip install -e .[embed]  "
                              f"({exc.__class__.__name__}: {exc})") from exc
         self.max_length = max_length
         self.batch_size = batch_size
-        self.model = BGEM3FlagModel(model_path or self.name, use_fp16=torch.cuda.is_available())
+        folder = model_path or _downloaded(self.name)
+        if folder:
+            logging.disable_progress_bar()             # seconds, not minutes, once the model is here
+        self.model = BGEM3FlagModel(folder or self.name, use_fp16=torch.cuda.is_available())
 
     def embed(self, texts: list[str]) -> list[Vectors]:
         res = self.model.encode(texts, batch_size=self.batch_size, max_length=self.max_length,
@@ -31,3 +35,12 @@ class BgeM3Embedder:
             indices = sorted(by_index)
             out.append(Vectors([float(x) for x in dense], indices, [by_index[i] for i in indices]))
         return out
+
+
+def _downloaded(name: str) -> str | None:
+    """The folder of a model that is complete in the local cache. Loading it from there needs no internet."""
+    from huggingface_hub import snapshot_download, try_to_load_from_cache
+    needed = ("pytorch_model.bin", "sparse_linear.pt", "tokenizer.json")
+    if not all(isinstance(try_to_load_from_cache(name, file), str) for file in needed):
+        return None
+    return snapshot_download(name, local_files_only=True)

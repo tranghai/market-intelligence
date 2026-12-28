@@ -39,6 +39,11 @@ def documents_named(question: str) -> list[str]:
     return doc_numbers_in(with_full_numbers(question))
 
 
+def names_in(question: str) -> set[str]:
+    """The agreements and documents a question names."""
+    return {*documents_named(question), *agreements_in(question), *_AGREEMENT.findall(question)}
+
+
 def agreements_without_text(question: str, passages: list[Passage]) -> list[str]:
     """Agreements the question names that neither the register nor any passage knows."""
     known = agreements_in(question)

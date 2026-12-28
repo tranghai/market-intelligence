@@ -216,7 +216,7 @@ class GatewayToolsTest(unittest.TestCase):
         gateway = Gateway(Settings.from_env({}), connect=lambda: self.conn, search=lambda: (self.index, HashEmbedder()))
 
         class Specialist:
-            def search_more(self, question, today, found, search):
+            def search_more(self, question, today, found, search, *, not_enough=False):
                 search("quế xuất xứ thuần túy")
 
             def write(self, question, passages, problems):
