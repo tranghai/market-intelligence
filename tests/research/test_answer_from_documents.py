@@ -83,6 +83,11 @@ class AnswerFromDocumentsTest(unittest.TestCase):
         self.assertIn("11/2020/TT-BCT", self.gateway.asked[0]["query"])
         self.assertTrue(self.gateway.asked[0]["include_expired"])
 
+    def test_status_of_the_text_asked_about_is_shown_even_when_the_model_leaves_it_out(self):
+        reply = self.answer(FakeSpecialist([GOOD]), [NEW, OLD], question="Có thể chỉ dựa vào Thông tư 11/2020 không?")
+        self.assertIn("11/2020/TT-BCT đã hết hiệu lực", reply.notes[0])
+        self.assertIn("14/2026/TT-BCT có hiệu lực", reply.notes[1])
+
     def test_passages_of_a_second_search_go_on_counting(self):
         model = FakeSpecialist([Sentence("Điều 5 là quy định cũ.", (2,))], more=[("quy định cũ", "EVFTA", date(2026, 3, 1))])
         reply = self.answer(model, [NEW], [NEW, OLD])

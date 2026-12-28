@@ -14,7 +14,7 @@ from mi.research.domain.passages import (
     Passage,
     agreements_without_text,
     describe_status,
-    names_a_document,
+    documents_named,
     not_written,
     with_full_numbers,
 )
@@ -28,7 +28,8 @@ class Reading:
 
     def __init__(self, gateway: GatewayTools, question: str):
         self._gateway = gateway
-        self._with_expired = names_a_document(question)      # to say that the text asked about is no longer in force
+        # A text the question names is found even when it is no longer in force, to say so.
+        self._with_expired = bool(documents_named(question))
         self.passages: list[Passage] = []
 
     def search(self, query: str, agreement: str | None = None, as_of: date | None = None) -> str:
@@ -53,7 +54,8 @@ def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist,
     specialist.search_more(question, today, first, reading.search)
     draft, rejected = _checked_draft(specialist, question, reading)
     used = [reading.passages[n] for n in dict.fromkeys(n - 1 for s in draft for n in s.claims)]
-    notes = [line for p in used or reading.passages if (line := describe_status(p))]
+    asked_about = [p for p in reading.passages if p.doc_number in documents_named(question)]
+    notes = [line for p in [*asked_about, *(used or reading.passages)] if (line := describe_status(p))]
     if not draft:
         notes.insert(0, "Các đoạn văn bản tìm được không đủ để trả lời câu hỏi này. Văn bản liên quan:")
     sources = [gateway.call("get_evidence", evidence_id=p.evidence_id)["citation"] for p in used[:MAX_SOURCES]]

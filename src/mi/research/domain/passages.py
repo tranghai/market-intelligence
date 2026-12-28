@@ -35,8 +35,8 @@ def with_full_numbers(question: str) -> str:
     return " ".join([question, *(f"({n})" for n in full if n not in question)])
 
 
-def names_a_document(question: str) -> bool:
-    return bool(doc_numbers_in(with_full_numbers(question)))
+def documents_named(question: str) -> list[str]:
+    return doc_numbers_in(with_full_numbers(question))
 
 
 def agreements_without_text(question: str, passages: list[Passage]) -> list[str]:
@@ -61,7 +61,7 @@ def describe_status(p: Passage) -> str | None:
 def not_written(sentence: str, passages: list[Passage], question: str) -> list[str]:
     """Document numbers, articles and figures in the sentence that no passage has, nor the question itself."""
     source = " ".join([with_full_numbers(question), *(_all_text(p) for p in passages)])
-    documents = [n for n in doc_numbers_in(with_full_numbers(sentence)) if n not in doc_numbers_in(source)]
+    documents = [n for n in documents_named(sentence) if n not in doc_numbers_in(source)]
     known_parts, known_dates, known_figures = _parts(source), _dates(source), _figures(source)
     parts = [name for name in _parts(sentence) if name not in known_parts]
     dates = [f"{d}/{m}/{y}" for d, m, y in _dates(sentence) if (d, m, y) not in known_dates]
