@@ -19,7 +19,8 @@ from mi.entrypoints.mcp_server.gateway import Gateway
 from mi.entrypoints.mcp_server.server import build_server
 from mi.entrypoints.settings import REGISTRY_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
-from mi.research.application.compare_trade import TradeQuestion, compare_trade
+from mi.research.application.compare_trade import compare_trade
+from mi.research.domain.trade_question import TradeQuestion
 from mi.shared.infrastructure.embedding.hashing import HashEmbedder
 
 LAW = """Chương I
@@ -205,7 +206,7 @@ class GatewayToolsTest(unittest.TestCase):
         self.assertEqual([c["code"] for c in codes["partners"]], ["USA", "JPN"])
         question = TradeQuestion("TOTAL", "Tất cả hàng hóa", "USA", "Hoa Kỳ", "X", 2025, 2024)
         answer = compare_trade(gateway, question)
-        self.assertEqual(answer.claims[0].text, "Xuất khẩu tất cả hàng hóa sang Hoa Kỳ năm 2025 đạt 2,0 triệu USD.")
+        self.assertEqual(answer.claims[0].text, "Trị giá xuất khẩu tất cả hàng hóa sang Hoa Kỳ năm 2025: 2,0 triệu USD.")
         self.assertEqual(len(answer.sources), 1)
 
     def test_mcp_round_trip(self):
