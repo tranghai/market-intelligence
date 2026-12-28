@@ -24,13 +24,13 @@ class ModelUnavailable(RuntimeError):
 class QuestionModel(Protocol):
     """Every method raises ModelUnavailable."""
 
-    def route(self, question: str) -> Route:
+    def route(self, question: str, today: date) -> Route:
         """Which specialists the question needs."""
         ...
 
     def plan_trade(self, question: str, commodities: Mapping[str, str], partners: Mapping[str, str],
                    today: date) -> TradePlan | None:
-        """What to read; None when the question needs other figures or another calculation than a TradePlan can say."""
+        """What to read, chosen from the codes given. None: the question needs other figures or another calculation."""
         ...
 
     def write(self, question: str, claims: list[str], problems: list[str]) -> list[Sentence]:

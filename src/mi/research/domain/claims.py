@@ -17,6 +17,9 @@ _WRITTEN: dict[str, tuple[Unit, int]] = {
 _NUMBER = re.compile(r"(?:(?P<way>tăng|giảm)\s+)?(?P<number>\d+(?:[.,]\d+)*)(?:\s*(?P<unit>"
                      + "|".join(re.escape(u) for u in _WRITTEN) + r")(?!\w))?")
 
+# Words that give a reason. The figures say what changed, never why.
+_CAUSE = re.compile(r"(?<!\w)(?:do|vì|nhờ|bởi|khiến|nguyên nhân|dẫn đến|kéo theo)(?!\w)", re.I)
+
 
 @dataclass(frozen=True)
 class Claim:
@@ -46,6 +49,11 @@ def unbacked(claim: Claim) -> list[str]:
     for name in claim.names:
         text = text.replace(name, "")
     return [m[0].strip() for m in _NUMBER.finditer(text) if not _is_backed(m, claim.facts)]
+
+
+def causes(text: str) -> list[str]:
+    """The words in the text that give a reason."""
+    return _CAUSE.findall(text)
 
 
 def _is_backed(m: re.Match[str], facts: tuple[Fact, ...]) -> bool:

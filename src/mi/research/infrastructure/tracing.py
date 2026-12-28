@@ -3,11 +3,15 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.tools import StructuredTool
 from langchain_core.tracers import LangChainTracer
 from langsmith import Client
 from langsmith.anonymizer import create_anonymizer
+
+from mi.research.application.ports import GatewayTools
 
 FLUSH_S = 15                          # without a connection the answer must not wait for its trace
 
@@ -31,3 +35,17 @@ def langsmith_trace(api_key: str | None, project: str) -> Iterator[list[BaseCall
         yield [LangChainTracer(project_name=project, client=client)]
     finally:
         client.flush(FLUSH_S)
+
+
+class TracedTools:
+    """The gateway, with each call shown as a tool in the trace of the step that makes it."""
+
+    def __init__(self, gateway: GatewayTools):
+        self._gateway = gateway
+
+    def call(self, tool: str, **args: Any) -> Any:
+        def run(**given: Any) -> Any:
+            return self._gateway.call(tool, **given)
+        traced = StructuredTool.from_function(run, name=tool, description="Retrieval Gateway", infer_schema=False,
+                                              args_schema={"type": "object", "properties": {}})
+        return traced.invoke(args)

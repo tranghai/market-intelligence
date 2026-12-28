@@ -117,7 +117,8 @@ def question_graph(settings: Settings) -> Iterator[QuestionGraph]:
     from mi.research.infrastructure.llm.question_model import LangChainQuestionModel, chat_model
     from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
     from mi.research.infrastructure.tracing import langsmith_trace
-    model = LangChainQuestionModel(chat_model(settings_for("agent", settings.env)))
+    role = settings_for("agent", settings.env)
+    model = LangChainQuestionModel(careful=chat_model(role, think=True), quick=chat_model(role, think=False))
     gateway = Gateway(replace(settings, gateway_max_calls=QUESTION_MAX_CALLS))
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
         yield QuestionGraph(gateway, model, callbacks)

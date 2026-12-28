@@ -10,7 +10,7 @@ from typing import Any, Literal, TypeVar
 from langchain_core.exceptions import OutputParserException
 from langchain_openai import ChatOpenAI
 from openai import OpenAIError
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, create_model
 
 from mi.research.application.ports import ModelUnavailable, Route
 from mi.research.domain.claims import Sentence
@@ -29,8 +29,6 @@ class RouteReply(BaseModel):
 class PlanReply(BaseModel):
     supported: bool
     flow: Literal["X", "M"]
-    commodities: list[str]
-    partners: list[str]
     year: int
     months: int | None
     against: int | None
@@ -48,28 +46,38 @@ class AnswerReply(BaseModel):
 Reply = TypeVar("Reply", bound=BaseModel)
 
 
-def chat_model(s: RoleSettings) -> ChatOpenAI:
+def chat_model(s: RoleSettings, *, think: bool) -> ChatOpenAI:
+    """think: whether a NIM model reasons before it answers; other providers keep their own default."""
     if not s.base_url:
         raise LLMConfigError(f"provider {s.provider} is not connected to the agent yet; use nim, openai or ollama")
     if not s.api_key:
         raise LLMConfigError(f"{s.api_key_env} is empty in .env (needed for role {s.role} on {s.provider})")
     # OpenAI wants the new name of the limit, which LangChain sends; the other servers may only know the old one.
-    limit: dict[str, Any] = ({"max_completion_tokens": MAX_TOKENS} if s.provider == "openai"
-                             else {"extra_body": {"max_tokens": MAX_TOKENS}})
-    return ChatOpenAI(model=s.model, api_key=s.api_key, base_url=s.base_url, timeout=TIMEOUT_S, max_retries=1, **limit)
+    # Its reasoning models also refuse a temperature; the others get 0, so that a question is read the same way twice.
+    own: dict[str, Any] = ({"max_completion_tokens": MAX_TOKENS} if s.provider == "openai"
+                           else {"temperature": 0, "extra_body": {"max_tokens": MAX_TOKENS}})
+    if s.provider == "nim":
+        own["extra_body"]["chat_template_kwargs"] = {"enable_thinking": think}
+    return ChatOpenAI(model=s.model, api_key=s.api_key, base_url=s.base_url, timeout=TIMEOUT_S, max_retries=1, **own)
 
 
 class LangChainQuestionModel:
-    def __init__(self, chat: ChatOpenAI):
-        self._chat = chat
+    """careful reads the question into a plan; quick does the two steps that need no reasoning."""
 
-    def route(self, question: str) -> Route:
-        return self._ask(RouteReply, ROUTE, _tag("question", question)).route
+    def __init__(self, careful: ChatOpenAI, quick: ChatOpenAI):
+        self._careful, self._quick = careful, quick
+
+    def route(self, question: str, today: date) -> Route:
+        return self._ask(self._quick, RouteReply, ROUTE, f"Hôm nay: {today}\n{_tag('question', question)}").route
 
     def plan_trade(self, question: str, commodities: Mapping[str, str], partners: Mapping[str, str],
                    today: date) -> TradePlan | None:
-        codes = "\n".join(f"{code}: {name}" for code, name in (commodities | partners).items())
-        plan = self._ask(PlanReply, PLAN, f"Hôm nay: {today}\n{_tag('codes', codes)}\n{_tag('question', question)}")
+        offered = "\n".join(_tag(name, "\n".join(f"{code}: {text}" for code, text in codes.items()))
+                            for name, codes in (("commodities", commodities), ("partners", partners)))
+        # The schema itself lists the codes, so the server cannot return another one.
+        schema = create_model("PlanReply", __base__=PlanReply, commodities=(list[Literal[tuple(commodities)]], ...),
+                              partners=(list[Literal[tuple(partners)]], ...))
+        plan = self._ask(self._careful, schema, PLAN, f"Hôm nay: {today}\n{offered}\n{_tag('question', question)}")
         if not plan.supported:
             return None
         return TradePlan(plan.flow, tuple(plan.commodities), tuple(plan.partners), plan.year, plan.against, plan.months)
@@ -79,11 +87,13 @@ class LangChainQuestionModel:
         parts = [_tag("question", question), _tag("claims", numbered)]
         if problems:
             parts.append(_tag("problems", "\n".join(problems)))
-        return [Sentence(s.text, tuple(s.claims)) for s in self._ask(AnswerReply, WRITE, "\n".join(parts)).sentences]
+        reply = self._ask(self._quick, AnswerReply, WRITE, "\n".join(parts))
+        return [Sentence(s.text, tuple(s.claims)) for s in reply.sentences]
 
-    def _ask(self, schema: type[Reply], instructions: str, content: str) -> Reply:
+    @staticmethod
+    def _ask(chat: ChatOpenAI, schema: type[Reply], instructions: str, content: str) -> Reply:
         messages = [("system", instructions), ("user", content)]
-        structured = self._chat.with_structured_output(schema, method="json_schema", strict=True)
+        structured = chat.with_structured_output(schema, method="json_schema", strict=True)
         for _ in range(2):
             try:
                 if (reply := structured.invoke(messages)) is not None:
@@ -91,8 +101,8 @@ class LangChainQuestionModel:
             except (ValidationError, OutputParserException) as exc:
                 messages = [*messages, ("user", f"Câu trả lời trước sai mẫu JSON: {str(exc)[:500]}")]
             except OpenAIError as exc:
-                raise ModelUnavailable(f"model {self._chat.model_name} không trả lời ({type(exc).__name__})") from exc
-        raise ModelUnavailable(f"model {self._chat.model_name} trả lời sai mẫu hai lần")
+                raise ModelUnavailable(f"model {chat.model_name} không trả lời ({type(exc).__name__})") from exc
+        raise ModelUnavailable(f"model {chat.model_name} trả lời sai mẫu hai lần")
 
 
 def _tag(name: str, text: str) -> str:

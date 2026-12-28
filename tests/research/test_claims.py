@@ -3,7 +3,7 @@ import unittest
 from datetime import date
 from decimal import Decimal
 
-from mi.research.domain.claims import Claim, unbacked, write
+from mi.research.domain.claims import Claim, causes, unbacked, write
 from mi.research.domain.facts import Fact, NotComparable, Period, change, unit_price
 
 NEW, OLD = Period(date(2026, 1, 1), date(2026, 11, 30)), Period(date(2025, 1, 1), date(2025, 11, 30))
@@ -45,6 +45,16 @@ class UnbackedTest(unittest.TestCase):
     def test_what_write_prints_is_backed(self):
         for fact in (usd(7551457216), usd(17880422322), kg(1669337000), unit_price(usd(7551457216), kg(1669337000))):
             self.assertEqual(self.unbacked(write(fact), fact), [], write(fact))
+
+
+class CausesTest(unittest.TestCase):
+    def test_a_reason_is_found(self):
+        self.assertEqual(causes("Trị giá tăng nhanh hơn lượng là do giá bình quân tăng 63,9%."), ["do"])
+        self.assertEqual(causes("Nhờ giá tăng, trị giá tăng."), ["Nhờ"])
+
+    def test_a_comparison_gives_no_reason(self):
+        for text in ("Lượng tăng 18,5% nhưng trị giá giảm 5,3%.", "Doanh nghiệp xuất khẩu dầu thô, vịt và bơ."):
+            self.assertEqual(causes(text), [], text)
 
 
 class CalculationTest(unittest.TestCase):

@@ -38,13 +38,12 @@ class TradePlan:
 
 def trade_questions(plan: TradePlan, commodities: Mapping[str, str], partners: Mapping[str, str],
                     this_year: int) -> list[TradeQuestion]:
-    """One question for each commodity and market of the plan. commodities and partners: code to name of what the
-    question names; a plan with any other code, or one that leaves out the market asked for, is refused."""
-    goods = dict(commodities or [ALL_GOODS])
-    markets = dict([WORLD]) | dict(partners)
-    if not plan.commodities or not set(plan.commodities) <= set(goods):
+    """One question for each commodity and market of the plan. commodities and partners: code to name of what the plan
+    may choose from. A plan with any other code, or without any of the countries offered, is refused."""
+    named = set(partners) - {WORLD[0]}
+    if not plan.commodities or not set(plan.commodities) <= set(commodities):
         raise PlanRejected("Không xác định được mặt hàng trong câu hỏi.")
-    if not set(plan.partners) <= set(markets) or not set(plan.partners) & set(partners or [WORLD[0]]):
+    if not set(plan.partners) <= set(partners) or not set(plan.partners) & (named or {WORLD[0]}):
         raise PlanRejected("Không xác định được thị trường trong câu hỏi.")
     if not 2000 <= plan.year <= this_year or not 1 <= (plan.months or 1) <= 12:
         raise PlanRejected("Không xác định được kỳ số liệu trong câu hỏi.")
@@ -53,5 +52,6 @@ def trade_questions(plan: TradePlan, commodities: Mapping[str, str], partners: M
     pairs = [(c, p) for c in dict.fromkeys(plan.commodities) for p in dict.fromkeys(plan.partners)]
     if len(pairs) > MAX_QUESTIONS:
         raise PlanRejected(f"Mỗi lần chỉ trả lời được tối đa {MAX_QUESTIONS} cặp mặt hàng và thị trường.")
-    return [TradeQuestion(c, goods[c], p, markets[p], plan.flow, plan.year, plan.against, plan.months)
+    months = None if plan.months == 12 else plan.months      # a year that is not over: its latest months, and a note
+    return [TradeQuestion(c, commodities[c], p, partners[p], plan.flow, plan.year, plan.against, months)
             for c, p in pairs]
