@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from mi.research.application.ports import ModelUnavailable
 from mi.research.domain.claims import Sentence
 from mi.research.domain.trade_question import TradePlan
+from mi.research.infrastructure.llm.document_specialist import LangChainDocumentSpecialist
 from mi.research.infrastructure.llm.question_model import LangChainQuestionModel, chat_model
 from mi.research.infrastructure.tracing import cover_private_text, langsmith_trace
 from mi.shared.infrastructure.llm.roles import LLMConfigError, settings_for
@@ -28,8 +29,8 @@ class ModelServer:
                 reply = server.replies.pop(0)
                 status, body = (reply, {}) if isinstance(reply, int) else (200, {
                     "id": "1", "object": "chat.completion", "created": 1, "model": "m",
-                    "choices": [{"index": 0, "finish_reason": "stop",
-                                 "message": {"role": "assistant", "content": reply}}],
+                    "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant"} | (
+                        reply if isinstance(reply, dict) else {"content": reply})}],
                     "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}})
                 data = json.dumps(body).encode()
                 self.send_response(status)
@@ -44,23 +45,30 @@ class ModelServer:
         self.http = HTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=self.http.serve_forever, daemon=True).start()
 
+    def env(self, provider="nim"):
+        return {"MI_LLM_PROVIDER": provider, "NVIDIA_API_KEY": "k", "OPENAI_API_KEY": "k",
+                f"{provider.upper()}_BASE_URL": f"http://127.0.0.1:{self.http.server_port}/v1"}
+
     def model(self, provider="nim"):
-        env = {"MI_LLM_PROVIDER": provider, "NVIDIA_API_KEY": "k", "OPENAI_API_KEY": "k",
-               f"{provider.upper()}_BASE_URL": f"http://127.0.0.1:{self.http.server_port}/v1"}
-        role = settings_for("agent", env)
+        role = settings_for("agent", self.env(provider))
         return LangChainQuestionModel(chat_model(role, think=True), chat_model(role, think=False))
+
+    def specialist(self):
+        return LangChainDocumentSpecialist(chat_model(settings_for("worker", self.env()), think=False))
 
     def close(self):
         self.http.shutdown()
         self.http.server_close()
 
 
-class QuestionModelTest(unittest.TestCase):
+class ServerTest(unittest.TestCase):
     def server(self, *replies):
         server = ModelServer(*replies)
         self.addCleanup(server.close)
         return server
 
+
+class QuestionModelTest(ServerTest):
     def test_plan_is_read_from_the_reply(self):
         server = self.server('{"supported":true,"flow":"X","commodities":["COFFEE"],"partners":["WLD"],"year":2026,'
                              '"months":11,"against":2025}')
@@ -98,6 +106,28 @@ class QuestionModelTest(unittest.TestCase):
     def test_provider_without_the_openai_api_is_refused(self):
         with self.assertRaisesRegex(LLMConfigError, "anthropic"):
             chat_model(settings_for("agent", {"MI_LLM_PROVIDER": "anthropic"}), think=True)
+
+
+class DocumentSpecialistTest(ServerTest):
+    def search_call(self, **arguments):
+        return {"content": None, "tool_calls": [{"id": "1", "type": "function", "function": {
+            "name": "search_documents", "arguments": json.dumps(arguments)}}]}
+
+    def test_it_searches_until_it_has_enough(self):
+        server, searched = self.server(self.search_call(query="C/O", agreement="RCEP", as_of="2026-03-15"), "đủ"), []
+        server.specialist().search_more("?", TODAY, "[1] a", lambda *args: searched.append(args) or "[2] b")
+        self.assertEqual(searched, [("C/O", "RCEP", date(2026, 3, 15))])
+        self.assertIn("[2] b", server.asked[1]["messages"][-1]["content"])
+
+    def test_it_cannot_search_for_ever_or_use_another_tool(self):
+        server, searched = self.server(*[self.search_call(query="C/O")] * 5), []
+        server.specialist().search_more("?", TODAY, "[1] a", lambda *args: searched.append(args) or "[2] b")
+        self.assertEqual((len(server.asked), len(searched)), (2, 2))
+        self.assertEqual([t["function"]["name"] for t in server.asked[0]["tools"]], ["search_documents"])
+
+    def test_passages_that_do_not_answer_give_no_sentences(self):
+        server = self.server('{"answered":false,"statements":[{"text":"A.","passages":[1]}]}')
+        self.assertEqual(server.specialist().write("?", "[1] a", []), [])
 
 
 class TraceTest(unittest.TestCase):

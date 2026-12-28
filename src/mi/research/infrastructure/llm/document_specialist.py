@@ -1,0 +1,60 @@
+"""DocumentSpecialist as a LangChain agent: it may search again, a few times, and has no other tool."""
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import date
+from typing import Literal
+
+from langchain.agents import create_agent
+from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
+from langchain_core.tools import tool
+from langchain_openai import ChatOpenAI
+from openai import OpenAIError
+from pydantic import BaseModel
+
+from mi.research.application.ports import ModelUnavailable
+from mi.research.domain.claims import Sentence
+from mi.research.infrastructure.llm.prompts import READ_DOCUMENTS, SEARCH_MORE
+from mi.research.infrastructure.llm.question_model import ask, tag
+
+MAX_TURNS = 2                         # the first search is already made
+MAX_SEARCHES = 4                      # one for each agreement, in one turn
+
+
+class StatementReply(BaseModel):
+    text: str
+    passages: list[int]
+
+
+class DocumentReply(BaseModel):
+    answered: bool
+    statements: list[StatementReply]
+
+
+class LangChainDocumentSpecialist:
+    def __init__(self, chat: ChatOpenAI):
+        self._chat = chat
+
+    def search_more(self, question: str, today: date, found: str, search: Callable[..., str]) -> None:
+        @tool
+        def search_documents(query: str, agreement: Literal["EVFTA", "CPTPP", "RCEP", "UKVFTA"] | None = None,
+                             as_of: date | None = None) -> str:
+            """Tìm thêm đoạn văn bản về quy tắc xuất xứ. agreement: chỉ tìm trong một hiệp định.
+            as_of: ngày cần xét hiệu lực, dạng YYYY-MM-DD, khi câu hỏi nói về một thời điểm khác hôm nay."""
+            return tag("passages", search(query, agreement, as_of))
+
+        agent = create_agent(self._chat, [search_documents], system_prompt=SEARCH_MORE, name="fta_specialist",
+                             middleware=[ModelCallLimitMiddleware(run_limit=MAX_TURNS),
+                                         ToolCallLimitMiddleware(run_limit=MAX_SEARCHES)])
+        content = f"Hôm nay: {today}\n{tag('question', question)}\n{tag('passages', found)}"
+        try:
+            agent.invoke({"messages": [("user", content)]})
+        except OpenAIError as exc:
+            raise ModelUnavailable(f"model {self._chat.model_name} không trả lời ({type(exc).__name__})") from exc
+
+    def write(self, question: str, passages: str, problems: list[str]) -> list[Sentence]:
+        parts = [tag("question", question), tag("passages", passages)]
+        if problems:
+            parts.append(tag("problems", "\n".join(problems)))
+        reply = ask(self._chat, DocumentReply, READ_DOCUMENTS, "\n".join(parts))
+        return [Sentence(s.text, tuple(s.passages)) for s in reply.statements] if reply.answered else []

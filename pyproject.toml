@@ -10,6 +10,7 @@ dependencies = [
   "minio==7.2.20",
   "pdfplumber==0.11.10",
   "mcp==1.30.0",
+  "langchain==1.7.1",
   "langchain-core==1.9.7",
   "langchain-openai==1.8.11",
   "langgraph==1.3.6",
@@ -68,7 +69,8 @@ ignore_decorators = ["@mcp.tool"]
 ignore_names = [
   "list_datasets",                                         # called by name in the gateway
   "may_transform", "cite_only",                            # columns of catalog.dataset_rights
-  "to_read", "drafts",                                     # keys of the LangGraph state
+  "to_read", "drafts", "from_figures", "from_texts",       # keys of the LangGraph state
+  "search_documents",                                      # called by name in the gateway, and by the model
   "handle_*", "attrs",                                     # html.parser calls them
   "Visible", "DisplayAlerts", "AutomationSecurity",        # settings of Word
 ]
@@ -105,5 +107,5 @@ forbidden_modules = ["mi.*.application"]
 name = "Domain and application know no database, index, protocol, model or file library"
 type = "forbidden"
 source_modules = ["mi.*.domain", "mi.*.application"]
-forbidden_modules = ["psycopg", "qdrant_client", "minio", "mcp", "pdfplumber", "yaml", "langchain_core", "langchain_openai",
+forbidden_modules = ["psycopg", "qdrant_client", "minio", "mcp", "pdfplumber", "yaml", "langchain", "langchain_core", "langchain_openai",
                      "langgraph", "langsmith", "openai", "pydantic"]

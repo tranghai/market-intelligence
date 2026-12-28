@@ -19,8 +19,8 @@ PROVIDERS = ("nim", "openai", "ollama", "anthropic")
 DEFAULT_MODELS = {
     "nim": {
         "agent": "qwen/qwen4-35b-a3b",
-        "worker": "nvidia/nemotron-3.5-lightning-30b-a3b",
-        "judge": "thinkingmachines/inkling-2-small",
+        "worker": "qwen/qwen4-35b-a3b",
+        "judge": "nvidia/nemotron-3.5-lightning-30b-a3b",
     },
     "openai": {"agent": "gpt-6.1-sol", "worker": "gpt-6-luna", "judge": "gpt-6.1-sol"},
     # One small model for the three roles: it has to share an 8 GB card with its context.

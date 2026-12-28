@@ -129,33 +129,42 @@ the table above.
 | `retrieval.application.golden_check` | expected answers against what an agent can read | the gateway's tools |
 | `research.application.compare_trade` | one commodity or market in a year, alone or against another year, in checked statements | `GatewayTools` |
 | `research.application.answer_question` | from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `QuestionModel` |
+| `research.application.answer_from_documents` | from a question to statements found in the legal texts, with their status | `GatewayTools`, `DocumentSpecialist` |
 
 ### A question, step by step
 
-`research.infrastructure.orchestration.question_graph` runs the steps with LangGraph. A model does the three steps with
-a rounded box; code does the others.
+`research.infrastructure.orchestration.question_graph` runs the steps with LangGraph. A model does the steps with a
+rounded box; code does the others. A question that needs both specialists runs them side by side.
 
 ```mermaid
 flowchart LR
-  route([route]) -->|numbers, both| plan([plan]) --> read[read] --> write([write]) --> check[check]
-  route -->|documents, out of scope| refusal[say what is missing]
-  plan -->|not in the data| refusal
-  check -->|first draft has a wrong number| write
-  check --> answer[answer, notes, sources]
+  route([route]) -->|figures| plan([plan]) --> read[read] --> write([write]) --> check[check] --> join[join]
+  route -->|texts| documents
+  subgraph documents [documents: FTA specialist]
+    first[first search] --> more([search again?]) --> say([write]) --> compare[compare with the passages]
+  end
+  documents --> join
+  route -->|out of scope| join
+  check -->|first draft has an error| write
+  compare -->|first draft has an error| say
 ```
 
 - **plan**: the model fills in a `TradePlan`; `trade_questions` refuses codes, markets and years that the question does
   not name.
-- **read**: at most 15 tool calls through the gateway; growth and average price are calculated here.
-- **check**: every number, unit and direction in the draft must match a figure of the claims it names, and no
-  sentence may give a reason. After two drafts with an error, the statements written by code are shown instead.
+- **read**: growth and average price are calculated here.
+- **check**: every number, unit and direction in the draft must match a figure of the claims it names, and no sentence
+  may give a reason. After two drafts with an error, the statements written by code are shown instead.
+- **documents**: an agent that has one tool, `search_documents`, and may use it for two more turns. Every document
+  number, article, date and amount in a sentence must be written in a passage it names; after two drafts, sentences that
+  still fail are left out. Whether a text is in force comes from the register, not from the model.
+- One question may make 25 tool calls through the gateway.
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day
 (`doc.legal_status`). Every program that connects gets the same answer.
 
 Not built yet: OCR (scanned PDFs are reported as `no_text`), a reranker, web search in the gateway, a scheduler,
-the specialist for FTA texts, and answer quality scores (RAGAS).
+and answer quality scores (RAGAS).
 
 ### Where new code goes
 

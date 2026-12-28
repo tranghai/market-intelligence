@@ -33,7 +33,8 @@ from mi.shared.infrastructure.qdrant.vector_index import QdrantIndex
 if TYPE_CHECKING:
     from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
 
-QUESTION_MAX_CALLS = 15        # find_codes, four calls for each of three commodity and market pairs, two to spare
+# Figures: find_codes, and four calls for each of three pairs of commodity and market. Texts: 5 searches, 5 sources.
+QUESTION_MAX_CALLS = 25
 
 
 def raw_store(settings: RawStoreSettings) -> ObjectStore:
@@ -114,11 +115,13 @@ def question_graph(settings: Settings) -> Iterator[QuestionGraph]:
     """The agent for one question, with its own budget of tool calls. Its trace is sent when the block ends."""
     # Imported here: LangChain takes seconds to load, and the other commands do not need it.
     from mi.entrypoints.mcp_server.gateway import Gateway
+    from mi.research.infrastructure.llm.document_specialist import LangChainDocumentSpecialist
     from mi.research.infrastructure.llm.question_model import LangChainQuestionModel, chat_model
     from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
     from mi.research.infrastructure.tracing import langsmith_trace
     role = settings_for("agent", settings.env)
     model = LangChainQuestionModel(careful=chat_model(role, think=True), quick=chat_model(role, think=False))
+    specialist = LangChainDocumentSpecialist(chat_model(settings_for("worker", settings.env), think=False))
     gateway = Gateway(replace(settings, gateway_max_calls=QUESTION_MAX_CALLS))
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
-        yield QuestionGraph(gateway, model, callbacks)
+        yield QuestionGraph(gateway, model, specialist, callbacks)
