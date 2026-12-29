@@ -6,7 +6,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-Unit = Literal["USD", "kg", "USD/tonne", "%"]
+Unit = Literal["USD", "kg", "piece", "USD/tonne", "%", "share"]      # %: growth; share: percent of a whole
 
 
 class NotComparable(ValueError):
@@ -23,6 +23,8 @@ class Period:
         return (self.end.year - self.start.year) * 12 + self.end.month - self.start.month + 1
 
     def __str__(self) -> str:
+        if self.months == 1:
+            return f"tháng {self.start.month}/{self.start.year}"
         return f"năm {self.start.year}" if self.months == 12 else f"{self.months} tháng đầu năm {self.start.year}"
 
 
@@ -50,6 +52,20 @@ def unit_price(value: Fact, weight: Fact) -> Fact:
     if (value.unit, weight.unit) != ("USD", "kg") or value.periods != weight.periods or not weight.value:
         raise NotComparable("a price needs USD and a weight of the same period")
     return _from(value, weight, value.value / weight.value * 1000, "USD/tonne", value.periods)
+
+
+def share(part: Fact, whole: Fact) -> Fact:
+    """Percent of the whole, for one period."""
+    if part.unit != whole.unit or part.periods != whole.periods or not whole.value:
+        raise NotComparable("a share needs a part and a whole of the same period")
+    return _from(part, whole, part.value / whole.value * 100, "share", part.periods)
+
+
+def difference(a: Fact, b: Fact) -> Fact:
+    """a less b, also for periods of different length."""
+    if a.unit != b.unit:
+        raise NotComparable(f"{a.unit} against {b.unit}")
+    return _from(a, b, a.value - b.value, a.unit, tuple(dict.fromkeys(a.periods + b.periods)))
 
 
 def _from(a: Fact, b: Fact, value: Decimal, unit: Unit, periods: tuple[Period, ...]) -> Fact:

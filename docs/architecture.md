@@ -127,7 +127,8 @@ the table above.
 | `data_pipeline.application.legal_register` | the register of legal texts | `LegalRegister` |
 | `retrieval.application.tools` | the tools agents read with | `NameReader`, `MetricReader`, `PassageReader`, `EvidenceReader`, `VectorIndex`, `Embedder` |
 | `retrieval.application.golden_check` | expected answers against what an agent can read | the gateway's tools |
-| `research.application.compare_trade` | one commodity or market in a year, alone or against another year, in checked statements | `GatewayTools` |
+| `research.application.compare_trade` | one commodity or market in a period, alone or against another year, its share, and the part of foreign-invested companies, in checked statements | `GatewayTools` |
+| `research.application.rank_trade` | the largest markets or groups of goods, those that grew most or fell, as a checked list | `GatewayTools` |
 | `research.application.answer_question` | from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `QuestionModel` |
 | `research.application.answer_from_documents` | from a question to statements found in the legal texts, with their status | `GatewayTools`, `DocumentSpecialist` |
 | `research.application.answer_from_web` | for a part without an answer: statements found on reviewed official sites, shown apart | `GatewayTools`, `WebWriter` |
@@ -156,7 +157,8 @@ flowchart LR
   question; otherwise that specialist reads the whole question.
 - **plan**: the model fills in a `TradePlan`; `trade_questions` refuses codes, markets and years that the question does
   not name.
-- **read**: growth and average price are calculated here.
+- **read**: growth, shares, lists and average price are calculated here. A list goes straight to the answer: a model
+  would only copy it.
 - **check**: every number, unit and direction in the draft must match a figure of the claims it names, and no sentence
   may give a reason. After two drafts with an error, the statements written by code are shown instead.
 - **documents**: an agent that has one tool, `search_documents`, and may use it for two more turns.
@@ -168,7 +170,7 @@ flowchart LR
   legal texts, except that details from the question do not count as proof. The answer says first that the loaded data
   has none, and shows the web part apart. The text of the pages is not stored, nor sent to the trace. The FTA specialist
   cannot search the web.
-- One question may make 33 tool calls through the gateway.
+- One question may make 60 tool calls through the gateway.
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day

@@ -12,7 +12,7 @@ from pydantic import BaseModel, ValidationError, create_model
 
 from mi.research.application.ports import ModelUnavailable, Route, Routing
 from mi.research.domain.claims import Sentence
-from mi.research.domain.trade_question import TradePlan
+from mi.research.domain.trade_question import Order, Owner, TradePlan
 from mi.research.infrastructure.llm.prompts import PLAN, ROUTE, WRITE
 from mi.shared.infrastructure.llm.roles import LLMConfigError, RoleSettings
 
@@ -31,7 +31,15 @@ class PlanReply(BaseModel):
     flow: Literal["X", "M"]
     year: int
     months: int | None
+    month: int | None
     against: int | None
+    against_whole_year: bool
+    rank: Literal["none", "markets", "goods"]
+    order: Order
+    top: int | None
+    among: int | None
+    owners: list[Owner]
+    share: bool
 
 
 class SentenceReply(BaseModel):
@@ -78,7 +86,9 @@ class LangChainQuestionModel:
         plan = ask(self._careful, schema, PLAN, f"Hôm nay: {today}\n{offered}\n{tag('question', question)}")
         if not plan.supported:
             return None
-        return TradePlan(plan.flow, tuple(plan.commodities), tuple(plan.partners), plan.year, plan.against, plan.months)
+        return TradePlan(plan.flow, tuple(plan.commodities), tuple(plan.partners), plan.year, plan.against, plan.months,
+                         plan.month, plan.against_whole_year, tuple(plan.owners), plan.share, plan.rank, plan.order,
+                         plan.top, plan.among)
 
     def write(self, question: str, claims: list[str], problems: list[str]) -> list[Sentence]:
         numbered = "\n".join(f"{n}. {claim}" for n, claim in enumerate(claims, 1))

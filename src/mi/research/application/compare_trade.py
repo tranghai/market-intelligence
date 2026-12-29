@@ -1,111 +1,119 @@
-"""Exports or imports of one commodity group in a year, alone or against another year, in checked statements.
+"""Exports or imports of one commodity group in a period, alone or against another year, in checked statements.
 
-Only the same months are compared, from one source: when the later year is not over, its latest year-to-date
+Growth is only for the same months, from one source: when the later year is not over, its latest year-to-date
 figures stand against the same months of the other year."""
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import date
-from decimal import Decimal
-from typing import Any
+from dataclasses import replace
 
 from mi.research.application.ports import GatewayTools
+from mi.research.application.trade_figures import (
+    Answer,
+    Figures,
+    asked_for,
+    citations,
+    figures_of,
+    notes_on,
+    nothing_for,
+    subject,
+)
 from mi.research.domain.claims import Claim, unbacked, write
-from mi.research.domain.facts import Fact, Period, change, unit_price
-from mi.research.domain.trade_question import WORLD, TradeQuestion
+from mi.research.domain.facts import Fact, change, difference, share, unit_price
+from mi.research.domain.trade_question import ALL_GOODS, WORLD, Owner, TradeQuestion
 
-SOURCE = "VN_CUSTOMS_TRADE_MONTHLY"
-FLOWS = {"X": "xuất khẩu", "M": "nhập khẩu"}
-
-
-@dataclass(frozen=True)
-class Answer:
-    claims: list[Claim]
-    notes: list[str]                  # what the reader must know, and what is missing
-    sources: list[str]
-
-
-@dataclass(frozen=True)
-class _Row:
-    value: Fact
-    weight: Fact | None
-    period: Period
-    preliminary: bool
+OWNERS: dict[Owner, str] = {"fdi": "khu vực FDI", "domestic": "khu vực trong nước"}
 
 
 def compare_trade(gateway: GatewayTools, question: TradeQuestion) -> Answer:
-    new = _latest(_rows(gateway, question, question.year), question.months)
+    rows = figures_of(gateway, question, question.year)
+    new = asked_for(rows, question.months, question.month)
     if new is None:
-        period = f"{question.months} tháng đầu năm {question.year}" if question.months else question.year
-        return Answer([], [f"Chưa có số liệu {period} của {_subject(question)}."], [])
-    old = _latest(_rows(gateway, question, question.against), new.period.months) if question.against else None
-    notes = _notes(question, new, old)
-    written = _claims(question, new, old)
+        return nothing_for(question)
+    old_rows = figures_of(gateway, question, question.against) if question.against else []
+    months = 12 if question.against_whole_year else new.period.months
+    old = asked_for(old_rows, months, question.month)
+    notes, written = notes_on(question, new, old), _claims(question, new, old)
+    if question.owners:
+        by_owner = _owner_claims(question, (rows, new), (old_rows, old))
+        written += by_owner
+        if not by_owner:
+            notes.append("Không có số theo khu vực FDI và trong nước cho phần này; dữ liệu chỉ có ở mức cả nước.")
+    if question.share and (part := _share_claim(gateway, question, new)):
+        written.append(part)
+    if question.against_whole_year and old:
+        notes.append(f"Đây là {new.period.months} tháng so với 12 tháng, không phải tốc độ tăng so với cùng kỳ.")
     claims = [c for c in written if not unbacked(c)]
     if len(claims) < len(written):
         notes.append(f"Đã bỏ {len(written) - len(claims)} ý có số không khớp với nguồn.")
-    evidence = dict.fromkeys(e for c in claims for f in c.facts for e in f.evidence_ids)
-    return Answer(claims, notes, list(dict.fromkeys(_citation(gateway, e) for e in evidence)))
+    return Answer(claims, notes, citations(gateway, claims))
 
 
-def _latest(rows: list[_Row], months: int | None) -> _Row | None:
-    """The row for that many months; without months, the one that covers most of the year."""
-    return max((r for r in rows if months in (None, r.period.months)), key=lambda r: r.period.months, default=None)
-
-
-def _rows(gateway: GatewayTools, q: TradeQuestion, year: int) -> list[_Row]:
-    """The full year and the year-to-date figures of that year."""
-    found = gateway.call("query_metric", partner=[q.partner], commodity=[q.commodity], flow=q.flow, dataset=SOURCE,
-                         dimensions="any", period_from=f"{year}-01-01", period_to=f"{year}-12-31", limit=200)
-    return [_row(r) for r in found["rows"] if (r["frequency"] == "Y" and not r["dimensions"])
-            or set(r["dimensions"]) == {"ytd_months"}]
-
-
-def _row(r: dict[str, Any]) -> _Row:
-    period = Period(date.fromisoformat(r["period_start"]), date.fromisoformat(r["period_end"]))
-    weight = r["net_weight_kg"]
-    return _Row(_fact(r["value_usd"], "USD", period, r), _fact(weight, "kg", period, r) if weight else None, period,
-                r["is_preliminary"])
-
-
-def _fact(value: Any, unit: Any, period: Period, r: dict[str, Any]) -> Fact:
-    return Fact(Decimal(str(value)), unit, (period,), (r["evidence_id"],))
-
-
-def _subject(q: TradeQuestion) -> str:
-    market = "" if q.partner == WORLD[0] else f" {'sang' if q.flow == 'X' else 'từ'} {q.partner_name}"
-    return f"{FLOWS[q.flow]} {q.commodity_name.lower()}{market}"
-
-
-def _claims(q: TradeQuestion, new: _Row, old: _Row | None) -> list[Claim]:
-    """Value, then weight and average price where there is a weight. Each names its subject, to be read alone."""
+def _claims(q: TradeQuestion, new: Figures, old: Figures | None) -> list[Claim]:
+    """Value, then weight and average price or pieces where there are any. Each names its subject, to be read alone."""
+    names = (q.commodity_name.lower(),)
+    if q.against_whole_year and old:
+        return [_against_whole_year(f"Trị giá {subject(q)}", new.value, old.value, names)]
     figures = [("Trị giá", new.value, old and old.value)]
     if new.weight and (old is None or old.weight):
         figures += [("Lượng", new.weight, old and old.weight),
                     ("Giá bình quân", unit_price(new.value, new.weight), old and unit_price(old.value, old.weight))]
-    names = (q.commodity_name.lower(),)
-    return [_statement(f"{name} {_subject(q)}", now, before, names) for name, now, before in figures]
+    if new.pieces and (old is None or old.pieces):
+        figures.append(("Số lượng", new.pieces, old and old.pieces))
+    return [_statement(f"{name} {subject(q)}", now, before, names) for name, now, before in figures]
 
 
 def _statement(what: str, new: Fact, old: Fact | None, names: tuple[str, ...]) -> Claim:
     if old is None:
         return Claim(f"{what} {new.periods[0]}: {write(new)}.", (new,), names)
     growth = change(new, old)
-    way = "tăng" if growth.value >= 0 else "giảm"
-    return Claim(f"{what} {new.periods[0]}: {write(new)}, {way} {write(growth)} so với {write(old)} của "
+    return Claim(f"{what} {new.periods[0]}: {write(new)}, {way(growth)} {write(growth)} so với {write(old)} của "
                  f"{old.periods[0]}.", (new, old, growth), names)
 
 
-def _notes(q: TradeQuestion, new: _Row, old: _Row | None) -> list[str]:
-    notes = []
-    if new.period.months < 12 and q.months is None:
-        notes.append(f"Chưa có số cả năm {q.year}; số mới nhất là {new.period}.")
-    if preliminary := [str(r.period.start.year) for r in (new, old) if r and r.preliminary]:
-        notes.append(f"Số {' và '.join(preliminary)} là số sơ bộ, có thể được điều chỉnh.")
-    if q.against and old is None:
-        notes.append(f"Không có số cùng kỳ {q.against} để so sánh.")
-    return notes
+def way(growth: Fact) -> str:
+    return "tăng" if growth.value >= 0 else "giảm"
 
 
-def _citation(gateway: GatewayTools, evidence_id: str) -> str:
-    return gateway.call("get_evidence", evidence_id=evidence_id)["citation"]
+def _against_whole_year(what: str, new: Fact, old: Fact, names: tuple[str, ...]) -> Claim:
+    gap = difference(new, old)
+    side = "đã vượt cả" if gap.value >= 0 else "chưa bằng cả"
+    more = "cao hơn" if gap.value >= 0 else "thấp hơn"
+    return Claim(f"{what} {new.periods[0]} {side} {old.periods[0]}: {write(new)} so với {write(old)}, {more} "
+                 f"{write(gap)}.", (new, old, gap), names)
+
+
+def _owner_claims(q: TradeQuestion, now: tuple[list[Figures], Figures],
+                  before: tuple[list[Figures], Figures | None]) -> list[Claim]:
+    claims = []
+    for owner in q.owners:
+        if (new := _of_owner(owner, *now)) is None:
+            continue
+        old = _of_owner(owner, *before) if before[1] else None
+        what = f"Trị giá {subject(q)} của {OWNERS[owner]}"
+        claim = _statement(what, new, old, (q.commodity_name.lower(),))
+        part = share(new, now[1].value)
+        text = f"{claim.text[:-1]}; chiếm {write(part)} cả nước."
+        claims.append(replace(claim, text=text, facts=(*claim.facts, part)))
+    return claims
+
+
+def _of_owner(owner: Owner, rows: list[Figures], whole: Figures) -> Fact | None:
+    """The tables give the foreign-invested part; the domestic one is the rest."""
+    fdi = next((f.value for f in rows if f.owner == "fdi" and f.period == whole.period), None)
+    return fdi if fdi is None or owner == "fdi" else difference(whole.value, fdi)
+
+
+def _share_claim(gateway: GatewayTools, q: TradeQuestion, new: Figures) -> Claim | None:
+    """A market's part of the commodity's trade with the world, or a commodity's part of all goods."""
+    if q.partner != WORLD[0]:
+        whole = replace(q, partner=WORLD[0], partner_name=WORLD[1])
+    elif q.commodity != ALL_GOODS[0]:
+        whole = replace(q, commodity=ALL_GOODS[0], commodity_name=ALL_GOODS[1])
+    else:
+        return None
+    total = asked_for(figures_of(gateway, whole, q.year), new.period.months, q.month)
+    if total is None:
+        return None
+    part = share(new.value, total.value)
+    text = f"Trị giá {subject(q)} {new.period} chiếm {write(part)} của {subject(whole)} ({write(total.value)})."
+    return Claim(text, (new.value, total.value, part), (q.commodity_name.lower(), whole.commodity_name.lower()))

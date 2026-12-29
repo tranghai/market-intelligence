@@ -16,11 +16,11 @@ from langgraph.graph import END, START, StateGraph
 from mi.research.application.answer_from_documents import answer_from_documents, question_about_texts
 from mi.research.application.answer_from_web import answer_from_web
 from mi.research.application.answer_question import plan_trade, problems, question_about_figures, read_trade
-from mi.research.application.compare_trade import Answer
 from mi.research.application.ports import DocumentSpecialist, GatewayTools, QuestionModel, Route, WebWriter
 from mi.research.application.reply import Reply, joined
+from mi.research.application.trade_figures import Answer
 from mi.research.domain.claims import Sentence
-from mi.research.domain.trade_question import NotLoaded, PlanRejected, TradeQuestion
+from mi.research.domain.trade_question import NotLoaded, PlanRejected, Ranking, TradeQuestion
 from mi.research.infrastructure.tracing import TracedTools
 
 MAX_DRAFTS = 2
@@ -34,7 +34,7 @@ class State(TypedDict, total=False):
     route: Route
     about_figures: str
     about_texts: str
-    to_read: list[TradeQuestion]
+    to_read: list[TradeQuestion | Ranking]
     answer: Answer
     draft: list[Sentence]
     drafts: int
@@ -94,6 +94,8 @@ class QuestionGraph:
         answer = read_trade(self._gateway, state["to_read"])
         if not answer.claims:
             return {"from_figures": Reply([], answer.notes, [], not_loaded=True)}
+        if answer.is_list:
+            return {"from_figures": Reply([c.text for c in answer.claims], answer.notes, answer.sources)}
         return {"answer": answer, "drafts": 0, "problems": [], "rejected": []}
 
     def write(self, state: State) -> dict[str, Any]:
