@@ -379,7 +379,8 @@ Viet Nam's own report only to 2023, so for 2024 onward the partners' side is the
 | `db/migrations/`, `db/seeds/`, `db/reference/`, `db/roles_and_grants.sql`, `db/checks/check_db.sql` | schema, data, roles and the 14 checks |
 | `infra/db_init.sh`, `infra/dev_logins.sql` | Linux and macOS build, then optional logins |
 | `infra/qdrant_init.py`, `infra/tools.Dockerfile` | Qdrant collection and the small Python image |
-| `registry/w1_export.yaml`, `scripts/registry_diff.py` | reviewed registry of the week 1 datasets and its check |
+| `registry/w1_export.yaml`, `registry/sectors.yaml`, `scripts/registry_diff.py` | reviewed registry of the datasets and its check |
+| `registry/sector_figures.yaml` | figures for maritime, e-commerce and food service, each with its sentence and page |
 | `scripts/windows/` | Windows entry points, below |
 | `src/mi/` | the Python package; its layers are in `docs/architecture.md` |
 
@@ -402,6 +403,27 @@ when MinIO or Qdrant is not running, and stop before any download when that fail
 
 `refresh_data.ps1` does not fetch the NSO monthly report. For that:
 `python -m mi ingest --dataset VN_NSO_SOCIOECON_MONTHLY`.
+
+## Figures of the other industries
+
+Maritime, e-commerce and food service (migration 0021). The assistant does not answer from them yet; `query_metric` of the
+gateway reads them, for example `metric="PORT_CONTAINER_TEU"`.
+
+| Dataset | What | From |
+|---|---|---|
+| `WB_WDI_SECTORS` | containers, shipping connectivity (until 2021), internet users; six ASEAN countries | World Bank API |
+| `VN_NSO_SOCIOECON_MONTHLY` | retail sales with growth, freight; month and year to date | the monthly report of week 1 |
+| `VN_PORT_FIGURES`, `VN_VPA_CONTAINER_FIGURES`, `VN_ECOMMERCE_FIGURES`, `VN_NSO_RETAIL_FIGURES` | totals that an agency gives in a sentence | `registry/sector_figures.yaml` |
+
+```powershell
+python -m mi ingest --dataset WB_WDI_SECTORS --dataset VN_NSO_SOCIOECON_MONTHLY
+python -m mi ingest --dataset VN_PORT_FIGURES --file registry\sector_figures.yaml      # the same for the other three
+python -m mi golden-check --file evals\golden\sectors_w2.yaml
+```
+
+A new figure: add its page, sentence and number to `registry/sector_figures.yaml` and run the dataset again. A number that
+its sentence does not have is skipped. Growth is stored as published: do not divide two published totals, because the
+agencies revise the base year and change what they count.
 
 ## Documents: FTA texts into doc.* and Qdrant
 

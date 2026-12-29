@@ -1,0 +1,57 @@
+# Golden set nháp cho hàng hải, thương mại điện tử và F&B: kiểm dữ liệu đã nạp, chưa hỏi agent.
+#   python -m mi golden-check --file evals/golden/sectors_w2.yaml
+# Đáp án do Claude đọc trên trang nguồn ngày 29/12/2026. Chủ dự án chưa duyệt.
+version: 0.1
+status: draft
+questions:
+  - id: MAR-01
+    sector: MARITIME
+    question: "Sản lượng container qua cảng biển Việt Nam những năm gần đây là bao nhiêu?"
+    answer: "Theo World Bank (UNCTAD): 16,4 triệu TEU năm 2020; 21,1 triệu năm 2023; 24,4 triệu năm 2024. Cục Hàng hải công bố 29,9 triệu TEU cho 2024: hai nguồn đếm khác nhau, phải nêu cả hai."
+    checks:
+      - {dataset: WB_WDI_SECTORS, indicator: PORT_CONTAINER_TEU, start: 2020-01-01, end: 2020-12-31, value: 16394723}
+      - {dataset: WB_WDI_SECTORS, indicator: PORT_CONTAINER_TEU, start: 2024-01-01, end: 2024-12-31, value: 24423183}
+      - {dataset: VN_PORT_FIGURES, indicator: PORT_CONTAINER_TEU, start: 2024-01-01, end: 2024-12-31, value: 29900000}
+  - id: MAR-02
+    sector: MARITIME
+    question: "Container qua cảng 11 tháng năm 2026 là bao nhiêu?"
+    answer: "Cục Hàng hải và Đường thủy: khoảng 34,03 triệu TEU, tăng 8%. Hiệp hội Cảng biển: 27.064.876 TEU, chỉ tính các cảng trong bảng của Hiệp hội."
+    checks:
+      - {dataset: VN_PORT_FIGURES, indicator: PORT_CONTAINER_TEU, start: 2026-01-01, end: 2026-11-30, value: 34030000}
+      - {dataset: VN_VPA_CONTAINER_FIGURES, indicator: PORT_CONTAINER_TEU, start: 2026-01-01, end: 2026-11-30, value: 27064876}
+  - id: MAR-04
+    sector: MARITIME
+    question: "Chỉ số kết nối vận tải biển của Việt Nam so với Thái Lan và Malaysia?"
+    answer: "Năm 2021, năm cuối World Bank có số: Việt Nam 77,5; Thái Lan 68,9; Malaysia 98,7."
+    checks:
+      - {dataset: WB_WDI_SECTORS, indicator: LINER_CONNECTIVITY, start: 2021-01-01, end: 2021-12-31, value: 77.4735}
+      - {dataset: WB_WDI_SECTORS, indicator: LINER_CONNECTIVITY, geo: THA, start: 2021-01-01, end: 2021-12-31, value: 68.9472}
+      - {dataset: WB_WDI_SECTORS, indicator: LINER_CONNECTIVITY, geo: MYS, start: 2021-01-01, end: 2021-12-31, value: 98.6806}
+  - id: ECO-01
+    sector: ECOMMERCE
+    question: "Doanh thu thương mại điện tử bán lẻ Việt Nam năm 2025 và 2026?"
+    answer: "Bộ Công Thương: khoảng 31 tỷ USD năm 2025, tăng 25,5%; ước 37 tỷ USD năm 2026, tăng 21%."
+    checks:
+      - {dataset: VN_ECOMMERCE_FIGURES, indicator: ECOM_B2C_REVENUE, start: 2025-01-01, end: 2025-12-31, value: 31000000000}
+      - {dataset: VN_ECOMMERCE_FIGURES, indicator: ECOM_B2C_REVENUE, start: 2026-01-01, end: 2026-12-31, value: 37000000000}
+      - {dataset: VN_ECOMMERCE_FIGURES, indicator: ECOM_B2C_GROWTH, start: 2026-01-01, end: 2026-12-31, value: 21}
+  - id: ECO-04
+    sector: ECOMMERCE
+    question: "Thương mại điện tử chiếm bao nhiêu phần trăm tổng mức bán lẻ năm 2025?"
+    answer: "Khoảng 11%, theo Bộ Công Thương."
+    checks:
+      - {dataset: VN_ECOMMERCE_FIGURES, indicator: ECOM_B2C_SHARE, start: 2025-01-01, end: 2025-12-31, value: 11}
+  - id: FNB-01
+    sector: FNB
+    question: "Doanh thu dịch vụ lưu trú, ăn uống 11 tháng năm 2026 và mức tăng so với cùng kỳ?"
+    answer: "Ước 938 nghìn tỷ đồng, tăng 17,3%. Không tự chia cho 767,8 nghìn tỷ của 11 tháng năm 2025: Cục Thống kê đã điều chỉnh nền 2025. Số này gồm cả lưu trú."
+    checks:
+      - {dataset: VN_NSO_RETAIL_FIGURES, indicator: LODGING_FOOD_REVENUE, start: 2026-01-01, end: 2026-11-30, value: 938000}
+      - {dataset: VN_NSO_RETAIL_FIGURES, indicator: LODGING_FOOD_GROWTH, start: 2026-01-01, end: 2026-11-30, value: 17.3}
+  - id: FNB-05
+    sector: [FNB, ECOMMERCE]
+    question: "Tổng mức bán lẻ hàng hóa và doanh thu dịch vụ tiêu dùng 11 tháng năm 2026?"
+    answer: "Ước 7.343,0 nghìn tỷ đồng, tăng 13,9% so với cùng kỳ năm 2025."
+    checks:
+      - {dataset: VN_NSO_SOCIOECON_MONTHLY, indicator: RETAIL_SERVICES_REVENUE, start: 2026-01-01, end: 2026-11-30, value: 7343000}
+      - {dataset: VN_NSO_SOCIOECON_MONTHLY, indicator: RETAIL_SERVICES_GROWTH, start: 2026-01-01, end: 2026-11-30, value: 13.9}

@@ -51,7 +51,9 @@ jobs:
       - name: Registry matches the catalog
         env:
           PGDATABASE: mi_ci
-        run: python scripts/registry_diff.py registry/w1_export.yaml
+        run: |
+          python scripts/registry_diff.py registry/w1_export.yaml
+          python scripts/registry_diff.py registry/sectors.yaml
 
       - name: Export baseline loader works
         run: bash db/loaders/vn_export_baseline/test/test_loader.sh mi_ci

@@ -1,0 +1,116 @@
+# Figures for maritime, e-commerce and food service that an agency gives in a sentence (loader: sources/figures.py).
+# One entry per page. written: the number as the sentence prints it (Vietnamese form); times: what one printed unit is.
+# published is left out where the page did not show it to me: the release then has the day of loading.
+# period: "2025", "2026-11" or "2026-01..2026-11". note: what a reader must know before comparing.
+# Read by Claude on 29/12/2026. APPROVE by opening each page: the figures count only after a person has checked them.
+
+VN_PORT_FIGURES:
+  - url: https://vneconomy.vn/techconnect/nganh-hang-hai-tang-truong-manh-me-huong-toi-muc-tieu-moi.htm
+    printed_by: VnEconomy
+    published: 2024-12-26
+    figures:
+      - {indicator: PORT_CARGO_TONNES, period: 2024, written: "864,4", times: 1000000, quote: "ước đạt 864,4 triệu tấn", note: Số ước tính. Chỉ cảng biển.}
+      - {indicator: PORT_CARGO_GROWTH, period: 2024, written: "14", quote: "tăng 14% so với cùng kỳ năm 2023"}
+      - {indicator: PORT_CONTAINER_TEU, period: 2024, written: "29,9", times: 1000000, quote: "ước đạt 29,9 triệu Teus", note: Số ước tính.}
+      - {indicator: PORT_CONTAINER_GROWTH, period: 2024, written: "21", quote: "Sản lượng hàng tính theo Teu tăng 21%"}
+  - url: https://vimc.co/cang-manh-chua-du-de-thanh-quoc-gia-bien-manh/
+    printed_by: Tổng công ty Hàng hải Việt Nam
+    figures:
+      - {indicator: PORT_CARGO_TONNES, period: 2025, written: "960", times: 1000000, quote: "cảng biển đạt khoảng 960 triệu tấn", note: Số làm tròn. Chỉ cảng biển.}
+      - {indicator: PORT_CARGO_GROWTH, period: 2025, written: "11,1", quote: "tăng 11,1% so với năm trước"}
+      - {indicator: PORT_CONTAINER_TEU, period: 2025, written: "34", times: 1000000, quote: "trong đó container khoảng 34 triệu TEU", note: "Số làm tròn; nguồn khác ghi 34,36."}
+  - url: https://markettimes.vn/tong-khoi-luong-hang-hoa-thong-qua-he-thong-cang-dat-hon-1-14-ty-tan-hai-cum-cang-nuoc-sau-dan-dat-tang-truong-134981.html
+    printed_by: Nhịp sống thị trường
+    published: 2026-11-30
+    figures:
+      - {indicator: ALL_PORTS_CARGO_TONNES, period: 2026-01..2026-11, written: "1,14", times: 1000000000, quote: "ước vượt 1,14 tỷ tấn", note: Số ước tính. Gồm cả cảng thủy nội địa.}
+      - {indicator: ALL_PORTS_CARGO_GROWTH, period: 2026-01..2026-11, written: "15", quote: "1,14 tỷ tấn, tăng 15% so với cùng kỳ"}
+      - {indicator: PORT_CONTAINER_TEU, period: 2026-01..2026-11, written: "34,03", times: 1000000, quote: "đạt khoảng 34,03 triệu TEU", note: Số ước tính.}
+      - {indicator: PORT_CONTAINER_GROWTH, period: 2026-01..2026-11, written: "8", quote: "34,03 triệu TEU, tăng 8%"}
+  - url: https://thuongtruong.com.vn/news/hang-hoa-qua-cang-bien-dat-hon-12-ty-tan-tang-14-so-voi-nam-2025-173481.html
+    printed_by: Thương Trường
+    published: 2026-12-20
+    figures:
+      - {indicator: PORT_CARGO_TONNES, period: 2026, written: "1.248", times: 1000000, quote: "ước đạt 1.248 triệu tấn", note: "Số ước tính. Bài ghi là cảng biển, nhưng gần bằng số 11 tháng gồm cả cảng thủy nội địa và không khớp 960 triệu tấn của 2025: không so hai năm từ hai số này."}
+      - {indicator: PORT_CARGO_GROWTH, period: 2026, written: "14", quote: "tăng 14% so với cùng kỳ năm 2025"}
+      - {indicator: PORT_CONTAINER_TEU, period: 2026, written: "36,9", times: 1000000, quote: "ước đạt 36,9 triệu TEUs", note: Số ước tính.}
+      - {indicator: PORT_CONTAINER_GROWTH, period: 2026, written: "9,2", quote: "36,9 triệu TEUs, tăng 9,2%"}
+      - {indicator: INLAND_PORT_CARGO_TONNES, period: 2026, written: "172,95", times: 1000000, quote: "ước đạt 172,95 triệu tấn", note: Số ước tính. Không gồm cảng do các Sở Xây dựng quản lý.}
+      - {indicator: INLAND_PORT_CARGO_GROWTH, period: 2026, written: "43", quote: "tăng 43% so với cùng kỳ năm 2025"}
+      - {indicator: VESSEL_CALLS, period: 2026, written: "128.000", quote: "ước đạt 128.000 lượt", note: Số ước tính. Lượt tàu biển qua cảng biển.}
+
+VN_VPA_CONTAINER_FIGURES:
+  - url: https://www.vpa.org.vn/vn/san-luong-container-thang-11-2026-dat-268-trieu-teu-tang-171-so-voi-cung-ky/
+    printed_by: Hiệp hội Cảng biển Việt Nam
+    published: 2026-12-28
+    figures:
+      - {indicator: PORT_CONTAINER_TEU, period: 2026-11, written: "2.683.166", quote: "sản lượng container đạt 2.683.166 TEU", note: "Chỉ các cảng trong bảng thống kê của Hiệp hội, ít hơn cả nước."}
+      - {indicator: PORT_CONTAINER_GROWTH, period: 2026-11, written: "17,11", quote: "tăng 17,11%"}
+      - {indicator: PORT_CONTAINER_TEU, period: 2026-01..2026-11, written: "27.064.876", quote: "Lũy kế 11 tháng đạt 27.064.876 TEU", note: "Chỉ các cảng trong bảng thống kê của Hiệp hội, ít hơn cả nước."}
+
+VN_ECOMMERCE_FIGURES:
+  - url: https://moit.gov.vn/thong-bao-moi/ra-mat-sach-trang-thuong-mai-dien-tu-viet-nam-nam-2021.html
+    printed_by: Bộ Công Thương
+    figures:
+      - {indicator: ECOM_B2C_REVENUE, period: 2020, written: "11,8", times: 1000000000, quote: "doanh thu bán lẻ đạt 11,8 tỷ USD"}
+      - {indicator: ECOM_B2C_GROWTH, period: 2020, written: "18", quote: "năm 2020 ổn định ở mức 18%"}
+  - url: https://moit.gov.vn/tin-tuc/thong-bao/cong-bo-an-pham-sach-trang-thuong-mai-dien-tu-viet-nam-nam-2022.html
+    printed_by: Bộ Công Thương
+    figures:
+      - {indicator: ECOM_B2C_REVENUE, period: 2021, written: "13,7", times: 1000000000, quote: "doanh thu bán lẻ đạt 13,7 tỷ USD năm 2021"}
+      - {indicator: ECOM_B2C_GROWTH, period: 2021, written: "16", quote: "tốc độ tăng trưởng ổn định ở mức 16%"}
+      - {indicator: ECOM_B2C_SHARE, period: 2021, written: "7", quote: "tổng mức bán lẻ hàng hóa và dịch vụ tiêu dùng cả nước đạt 7%"}
+  - url: https://kinhtevadubao.vn/thuong-mai-dien-tu-co-hoi-va-thach-thuc-doi-voi-doanh-nghiep-viet-31558.html
+    printed_by: Kinh tế và Dự báo, theo số của Bộ Công Thương
+    figures:
+      - {indicator: ECOM_B2C_REVENUE, period: 2022, written: "16,4", times: 1000000000, quote: "và 16,4 tỷ USD năm 2022"}
+  - url: https://baodautu.vn/thuong-mai-dien-tu-dat-doanh-thu-25-ty-usd-d235954.html
+    printed_by: Báo Đầu tư, theo số của Bộ Công Thương
+    published: 2024-12-29
+    figures:
+      - {indicator: ECOM_B2C_REVENUE, period: 2023, written: "20,5", times: 1000000000, quote: "đạt 20,5 tỷ USD, chiếm 8%"}
+      - {indicator: ECOM_B2C_GROWTH, period: 2023, written: "25", quote: "năm 2023 tăng 25%"}
+      - {indicator: ECOM_B2C_SHARE, period: 2023, written: "8", quote: "đạt 20,5 tỷ USD, chiếm 8%"}
+      - {indicator: ECOM_B2C_REVENUE, period: 2024, written: "25", times: 1000000000, quote: "với doanh thu hơn 25 tỷ USD", note: Nguồn ghi "hơn".}
+      - {indicator: ECOM_B2C_GROWTH, period: 2024, written: "20", quote: "tốc độ tăng trưởng khoảng 20%"}
+      - {indicator: ECOM_B2C_SHARE, period: 2024, written: "9", quote: "chiếm tỷ trọng khoảng 9%"}
+  - url: https://congthuong.vn/thuong-mai-dien-tu-viet-nam-buoc-vao-giai-doan-tang-truong-theo-chieu-sau-457370.html
+    printed_by: Báo Công Thương
+    published: 2026-05-19
+    figures:
+      - {indicator: ECOM_B2C_REVENUE, period: 2025, written: "31", times: 1000000000, quote: "năm 2025 đạt khoảng 31 tỷ USD", note: Bài khác của cùng báo ghi 32 tỷ USD.}
+      - {indicator: ECOM_B2C_GROWTH, period: 2025, written: "25,5", quote: "tăng 25,5% so với năm trước"}
+      - {indicator: ECOM_B2C_SHARE, period: 2025, written: "11", quote: "chiếm khoảng 11% tổng mức bán lẻ hàng hóa"}
+      - {indicator: ECOM_B2C_REVENUE, period: 2026-01..2026-04, written: "11,53", times: 1000000000, quote: "bán lẻ đạt khoảng 11,53 tỷ USD"}
+      - {indicator: ECOM_B2C_GROWTH, period: 2026-01..2026-04, written: "19", quote: "tăng 19% so với cùng kỳ năm trước"}
+  - url: https://congthuong.vn/thuong-mai-dien-tu-gop-suc-giu-da-tang-truong-hai-con-so-485904.html
+    printed_by: Báo Công Thương
+    published: 2026-12-20
+    figures:
+      - {indicator: ECOM_B2C_REVENUE, period: 2026, written: "37", times: 1000000000, quote: "ước đạt 37 tỷ USD", note: Số ước tính cả năm.}
+      - {indicator: ECOM_B2C_GROWTH, period: 2026, written: "21", quote: "tăng 21% so với năm 2025"}
+
+VN_NSO_RETAIL_FIGURES:
+  - url: https://vneconomy.vn/tong-muc-ban-le-va-dich-vu-11-thang-tang-91-du-lich-lu-hanh-but-pha.htm
+    printed_by: VnEconomy, theo Cục Thống kê
+    figures:
+      - {indicator: LODGING_FOOD_REVENUE, period: 2025-01..2025-11, written: "767,8", times: 1000, quote: "ước đạt 767,8 nghìn tỷ đồng", note: Số công bố lần đầu; Cục Thống kê đã điều chỉnh lại nền 2025 khi tính tăng trưởng 2026.}
+      - {indicator: LODGING_FOOD_GROWTH, period: 2025-01..2025-11, written: "14,6", quote: "tăng 14,6% so với cùng kỳ năm trước"}
+  - url: https://vneconomy.vn/tong-muc-ban-le-hang-hoa-va-doanh-thu-dich-vu-tieu-dung-nam-2025-can-moc-hon-7-trieu-ty-dong.htm
+    printed_by: VnEconomy, theo Cục Thống kê
+    published: 2026-01-06
+    figures:
+      - {indicator: RETAIL_SERVICES_REVENUE, period: 2025, written: "7.008,9", times: 1000, quote: "ước đạt 7.008,9 nghìn tỷ đồng"}
+      - {indicator: RETAIL_SERVICES_GROWTH, period: 2025, written: "9,2", quote: "7.008,9 nghìn tỷ đồng, tăng 9,2% so với năm trước"}
+      - {indicator: RETAIL_GOODS_REVENUE, period: 2025, written: "5.335,1", times: 1000, quote: "bán lẻ hàng hóa năm 2025 ước đạt 5.335,1 nghìn tỷ đồng"}
+      - {indicator: RETAIL_GOODS_GROWTH, period: 2025, written: "8,0", quote: "tăng 8,0% so với năm trước"}
+      - {indicator: LODGING_FOOD_REVENUE, period: 2025, written: "843,1", times: 1000, quote: "lưu trú, ăn uống năm 2025 ước đạt 843,1 nghìn tỷ đồng"}
+      - {indicator: LODGING_FOOD_GROWTH, period: 2025, written: "14,6", quote: "tăng 14,6% so với năm trước"}
+  - url: https://nhandan.vn/ban-le-hang-hoa-va-doanh-thu-dich-vu-tieu-dung-11-thang-nam-2026-tang-139-post1007712.html
+    printed_by: Báo Nhân Dân, theo Cục Thống kê
+    published: 2026-12-05
+    figures:
+      - {indicator: RETAIL_GOODS_REVENUE, period: 2026-01..2026-11, written: "5.522,6", times: 1000, quote: "11 tháng năm 2026 ước đạt 5.522,6 nghìn tỷ đồng"}
+      - {indicator: RETAIL_GOODS_GROWTH, period: 2026-01..2026-11, written: "13,2", quote: "Doanh thu bán lẻ hàng hóa tăng 13,2%"}
+      - {indicator: LODGING_FOOD_REVENUE, period: 2026-01..2026-11, written: "938", times: 1000, quote: "11 tháng năm 2026 ước đạt 938 nghìn tỷ đồng"}
+      - {indicator: LODGING_FOOD_GROWTH, period: 2026-01..2026-11, written: "17,3", quote: "doanh thu dịch vụ lưu trú, ăn uống tăng 17,3%"}

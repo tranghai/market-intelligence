@@ -8,6 +8,7 @@ from mi.data_pipeline.application.ports.sources import SourceConnector
 from mi.data_pipeline.infrastructure.sources.comtrade import ComtradeConnector
 from mi.data_pipeline.infrastructure.sources.customs import CustomsPdfConnector
 from mi.data_pipeline.infrastructure.sources.documents import LocalDocumentConnector
+from mi.data_pipeline.infrastructure.sources.figures import ReviewedFiguresConnector
 from mi.data_pipeline.infrastructure.sources.nso import MonthlyReportConnector
 from mi.data_pipeline.infrastructure.sources.rss import FeedConnector
 from mi.data_pipeline.infrastructure.sources.worldbank import IndicatorConnector
@@ -17,6 +18,7 @@ CONNECTORS: dict[str, type[SourceConnector]] = {
     "mi.connectors.customs:CustomsPdfConnector": CustomsPdfConnector,
     "mi.connectors.customs:CustomsWorkbookConnector": CustomsPdfConnector,     # before the tables were seen to be PDF
     "mi.connectors.documents:LocalDocumentConnector": LocalDocumentConnector,
+    "mi.connectors.figures:ReviewedFiguresConnector": ReviewedFiguresConnector,
     "mi.connectors.nso:MonthlyReportConnector": MonthlyReportConnector,
     "mi.connectors.rss:FeedConnector": FeedConnector,
     "mi.connectors.worldbank:IndicatorConnector": IndicatorConnector,
