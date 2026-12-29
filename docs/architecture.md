@@ -131,6 +131,7 @@ the table above.
 | `research.application.rank_trade` | the largest markets or groups of goods, those that grew most or fell, as a checked list | `GatewayTools` |
 | `research.application.answer_question` | from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `QuestionModel` |
 | `research.application.answer_from_documents` | from a question to statements found in the legal texts, with their status | `GatewayTools`, `DocumentSpecialist` |
+| `research.application.check_agent` | the golden questions put to the agent, each answer graded and kept | `Agent`, a judge model |
 | `research.application.run_record` | what a question leaves behind: steps, tool calls, sentences with evidence, tokens | `RunStore` |
 | `research.application.answer_from_web` | for a part without an answer: statements found on reviewed official sites, shown apart | `GatewayTools`, `WebWriter` |
 | `retrieval.application.web` | one web search, as the catalog allows it; the address and fingerprint of each page become evidence | `WebSearcher`, `WebEvidence` |
@@ -181,8 +182,7 @@ What stays in the database, on purpose: tenant isolation (row-level security), w
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day
 (`doc.legal_status`). Every program that connects gets the same answer.
 
-Not built yet: OCR (scanned PDFs are reported as `no_text`), a reranker, a scheduler, and
-answer quality scores (RAGAS).
+Not built yet: OCR (scanned PDFs are reported as `no_text`), a reranker and a scheduler.
 
 ### Where new code goes
 

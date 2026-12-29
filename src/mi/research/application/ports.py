@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal, Protocol
 
-from mi.research.application.run_record import FinishedRun, PastRun
+from mi.research.application.reply import Reply
+from mi.research.application.run_record import FinishedRun, PastRun, Step
 from mi.research.domain.claims import Sentence
 from mi.research.domain.follow_up import Turn
 from mi.research.domain.trade_question import TradePlan
@@ -33,6 +34,21 @@ class ModelUnavailable(RuntimeError):
 
 class OutOfTime(ModelUnavailable):
     """The time for one question is over."""
+
+
+class Agent(Protocol):
+    """Answers one question."""
+
+    @property
+    def steps(self) -> list[Step]: ...
+
+    def answer(self, question: str, today: date) -> Reply:
+        """Raises ModelUnavailable."""
+        ...
+
+    def tokens(self) -> dict[str, tuple[int, int]]:
+        """Read and written by each model."""
+        ...
 
 
 class QuestionModel(Protocol):

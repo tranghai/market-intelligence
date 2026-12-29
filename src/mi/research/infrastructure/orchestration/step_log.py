@@ -54,10 +54,16 @@ class LoggedTools:
         finally:
             if step := _current.get():
                 ms = round((time.monotonic() - started) * 1000)
-                step.tools.append(ToolUse(tool, args, ms, _evidence_ids(result), error))
+                step.tools.append(ToolUse(tool, args, ms, _evidence_ids(result), error, _passages(tool, result)))
 
 
 def _evidence_ids(result: Any) -> tuple[str, ...]:
     """Of the passages, pages or single evidence row that came back; those of figures are in the claims."""
     rows = result if isinstance(result, list) else [result]
     return tuple(str(r["evidence_id"]) for r in rows if isinstance(r, dict) and r.get("evidence_id"))
+
+
+def _passages(tool: str, result: Any) -> tuple[str, ...]:
+    if tool != "search_documents" or not result:
+        return ()
+    return tuple(f"{h['title']}, {h['section']}\n{h['text']}" for h in result if h["text"])

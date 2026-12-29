@@ -22,6 +22,9 @@ dependencies = [
 [project.optional-dependencies]
 # BGE-M3 embeddings for the document index (python -m mi index); brings torch.
 embed = ["FlagEmbedding==1.4.2"]
+# RAGAS scores (python -m mi ragas). Install with --only-binary=:all: on Windows: one of its parts has no wheel for
+# Python 3.14 in the newest version.
+eval = ["ragas==0.4.4"]
 # Checks that CI runs.
 dev = ["import-linter==2.18", "ruff==0.17.8", "vulture==2.16"]
 

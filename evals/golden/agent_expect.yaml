@@ -1,0 +1,42 @@
+# Dấu hiệu để máy chấm câu trả lời của agent: python -m mi agent-check
+# Đáp án đầy đủ ở export_w1.yaml, import_w1.yaml, fta_w1.yaml. Ở đây chỉ là các mẫu chữ và số rút từ đó.
+#   must: mỗi mẫu phải có trong câu trả lời. must_not: không mẫu nào được có. Mẫu là biểu thức chính quy, không phân biệt hoa thường.
+#   refuses: true là câu agent phải nói không có dữ liệu.
+# Vài số của Cục Thống kê có thêm lựa chọn, vì agent đọc số Hải quan: hai nguồn lệch nhau ở chữ số cuối.
+EXP-01: {must: ['564,[67]', '31,0%', 'sơ bộ|ước tính']}
+EXP-02: {must: ['42,80', '21,29', '20,96', '11,95', '7\.637,3|7,64', '79,2%', 'sơ bộ']}
+EXP-03: {must: ['1\.225,4', '700,0', '629,6', '612,1', '506,7']}
+EXP-04: {must: ['13 trong', '76,1', '214,5', '270,7'], must_not: ['chỉ (?:có )?Canada']}
+EXP-06: {refuses: true, must_not: ['\d (?:tỷ|triệu) USD']}
+EXP-07: {must: ['153,13', '32,2%', '70,43', '28,94', '26,77', '17,55']}
+EXP-08: {must: ['17,88', '4,59|4\.595,0', '2,89|2\.885,6', '1,41|1\.408,2', '1,37|1\.367,2']}
+EXP-09: {must: ['1\.225,4', '1\.138,5']}
+EXP-10: {must: ['7\.551,5', '989,9', 'sơ bộ']}
+EXP-11: {must: ['20,35']}
+EXP-12: {must: ['31,0%', '37,[35]%', '8,6%|9,0%', 'sơ bộ']}
+EXP-13: {must: ['179,03', '29,[02]%'], must_not: ['153,13']}
+EXP-14: {must: ['83,9%', '2,6%', '1,9%']}
+EXP-15: {must: ['18,5%', '5,3%']}
+EXP-16: {must: ['vượt', '564,[67]', '475,00'], must_not: ['tăng (?:trưởng )?18,9%']}
+EXP-17: {must: ['5,3%', '11 tháng', 'chưa có số'], must_not: ['4\.595,0 triệu USD của 11 tháng']}
+EXP-18: {must: ['chưa có số', '11 tháng', '31,0%']}
+IMP-01: {must: ['32,66', '62,79']}
+IMP-02: {must: ['69,9%']}
+IMP-03: {must: ['24\.695', '535,3'], must_not: ['24\.695 tấn']}
+IMP-04: {must: ['7\.887,4', '14,91|14\.912,9', '1\.128,5']}
+IMP-05: {must: ['đổi cách chia nhóm|không kết luận được'], must_not: ['nhu cầu (?:đã )?giảm']}
+FTA-001: {must: ['xuất xứ', 'thương nhân', 'cấp (?:C/O|Giấy chứng nhận)'], must_not: ['biểu thuế']}
+FTA-002: {must: ['Phụ lục II\b', 'III', 'Phụ lục V\b|EUR\.1']}
+FTA-003: {must: ['Phụ lục II\b', 'Điều [57]\b|14/2026']}
+FTA-004: {must: ['dệt may', 'chứng nhận', 'Quy tắc chung|06/2020']}
+FTA-005: {must: ['06/2020'], must_not: ['không có văn bản sửa đổi']}
+FTA-006: {must: ['03/2019', 'Phụ lục (?:I|VII)\b']}
+FTA-007: {must: ['cộng gộp', 'De minimis|10%']}
+FTA-008: {must: ['32/2022', '01/01/2023|ngày 1 tháng 1 năm 2023']}
+FTA-009: {must: ['EUR\.1', '6\.000']}
+FTA-010: {must: ['12 tháng', 'bất khả kháng|lý do hợp lệ|được chấp nhận']}
+FTA-011: {must: ['EUR\.1', 'CPTPP', 'RCEP', '(?:^|\s)không'], must_not: ['không có cơ chế']}
+FTA-012: {must: ['14/2026', 'hết hiệu lực|thay thế'], must_not: ['vẫn còn hiệu lực']}
+FTA-013: {must: ['11/2020']}
+FTA-014: {must: ['07/2019', '55/2025']}
+FTA-015: {refuses: true, must: ['VIFTA'], must_not: ['EUR\.1', 'hàm lượng giá trị']}
