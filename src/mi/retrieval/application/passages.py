@@ -10,9 +10,9 @@ Markets: a text whose title in the register names other countries only ("... dá»
 about the markets asked for, and drops out.
 
 Agreements: when one is given, or the question names some, only their texts are searched, each agreement on its
-own, and the hits take turns, so a comparison sees all of them. An agreement with no loaded text falls back to
-the whole set. After the k hits come up to MAX_RELATED more: one passage from each text that amends, corrects
-or is amended by a text found, or that the question names. "related" says why it is there."""
+own, and the hits take turns, so a comparison sees all of them. When none of them has a loaded text there are no hits.
+After the k hits come up to MAX_RELATED more: one passage from each text that amends, corrects or is amended by a text
+found, or that the question names. "related" says why it is there."""
 from __future__ import annotations
 
 from dataclasses import dataclass

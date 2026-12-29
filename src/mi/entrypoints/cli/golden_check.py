@@ -16,7 +16,6 @@ from mi.entrypoints.settings import GOLDEN_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
 from mi.retrieval.application.golden_check import OK_STATES, RetrievalCheck, check_ids, count_states
 from mi.retrieval.application.golden_check import run as run_checks
-from mi.retrieval.application.tools import RetrievalTools
 
 DEFAULT_FILES = [GOLDEN_DIR / "export_w1.yaml", GOLDEN_DIR / "fta_w1.yaml"]
 NOTES = {"MISSING": "MISSING: no such row an agent can read. Either the file was not loaded, or the dataset "
@@ -37,7 +36,7 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
         tools = bootstrap.retrieval_tools(conn, bootstrap.search_parts(settings))
         for path in args.file or DEFAULT_FILES:
             results += run_checks(check_ids(read_yaml(path)), tools.query_metric, set(args.only or []) or None,
-                                  _retrieval(tools, args.k) if args.retrieval else None)
+                                  RetrievalCheck.of(tools, args.k) if args.retrieval else None)
     for r in results:
         print(_line(r))
     counts = count_states(results)
@@ -46,12 +45,6 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
         if state in counts:
             print(note)
     return 0 if set(counts) <= OK_STATES else 1
-
-
-def _retrieval(tools: RetrievalTools, k: int) -> RetrievalCheck:
-    return RetrievalCheck(search=lambda question, day: tools.search_documents(question, k, as_of=day),
-                          status=tools.passages.legal_status,
-                          loaded=lambda number: bool(tools.passages.loaded_numbers([number])))
 
 
 def _line(r: dict[str, Any]) -> str:

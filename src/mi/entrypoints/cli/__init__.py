@@ -22,6 +22,7 @@ COMMANDS = {
     "cost": ("cost", "what a question costs and what a month of questions saves"),
     "ragas": ("ragas", "RAGAS scores for answers that agent-check kept"),
     "golden-check": ("golden_check", "check the golden sets against the database"),
+    "compare-search": ("compare_search", "search the legal questions by meaning, by words and by both"),
     "gateway": ("gateway", "run the Retrieval Gateway (MCP over stdio)"),
     "gateway-smoke": ("gateway_smoke", "try the gateway end to end in one process"),
 }

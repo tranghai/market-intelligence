@@ -33,7 +33,7 @@ from mi.shared.application.ports.vector_index import VectorIndex
 from mi.shared.infrastructure.embedding.bge_m3 import BgeM3Embedder
 from mi.shared.infrastructure.embedding.hashing import HashEmbedder
 from mi.shared.infrastructure.llm.roles import settings_for
-from mi.shared.infrastructure.qdrant.vector_index import QdrantIndex
+from mi.shared.infrastructure.qdrant.vector_index import BOTH, QdrantIndex
 
 if TYPE_CHECKING:
     from mi.research.infrastructure.evaluation.ragas_scores import RagasJudge
@@ -70,8 +70,8 @@ def embedding_model(settings: Settings) -> str:
     return HashEmbedder.name if settings.embedder == "hash" else BgeM3Embedder.name
 
 
-def vector_index(settings: Settings) -> VectorIndex:
-    return QdrantIndex.at(settings.qdrant_url, settings.qdrant_collection)
+def vector_index(settings: Settings, search_by: tuple[str, ...] = BOTH) -> VectorIndex:
+    return QdrantIndex.at(settings.qdrant_url, settings.qdrant_collection, search_by)
 
 
 def dataset_runner(conn: Connection, store: ObjectStore, settings: Settings,

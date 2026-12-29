@@ -416,6 +416,7 @@ python infra\qdrant_init.py                # once: collection mi_chunks_v1 and a
 python -m mi ingest --dataset VN_LEGAL_FTA_TEXTS --file "data\docs\fta\TT-11-2020-TT-BCT.pdf" --source-url "https://..."
 python -m mi index                         # embeds the new chunks and writes them to Qdrant
 python -m mi search "quy tắc xuất xứ hàng dệt may trong EVFTA"
+python -m mi compare-search                # the golden questions by meaning, by words, and by both as the agent does
 ```
 
 The runner splits each text by chapter and article (tables keep their header row on every

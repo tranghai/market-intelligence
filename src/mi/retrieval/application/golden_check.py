@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
+from mi.retrieval.application.tools import RetrievalTools
 from mi.shared.domain.legal import NOT_IN_FORCE
 
 OK_STATES = {"PASS", "PENDING", "SKIPPED", "MANUAL"}
@@ -23,6 +24,12 @@ class RetrievalCheck:
     search: Callable[[str, str], list[dict[str, Any]]]      # (question, day) -> hits
     status: Callable[[str, str], str]                       # (doc_number, day) -> legal status
     loaded: Callable[[str], bool]
+
+    @classmethod
+    def of(cls, tools: RetrievalTools, k: int) -> RetrievalCheck:
+        return cls(search=lambda question, day: tools.search_documents(question, k, as_of=day),
+                   status=tools.passages.legal_status,
+                   loaded=lambda number: bool(tools.passages.loaded_numbers([number])))
 
 
 def check_ids(data: dict[str, Any]) -> dict[str, Any]:
