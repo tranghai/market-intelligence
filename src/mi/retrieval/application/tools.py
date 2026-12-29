@@ -12,7 +12,15 @@ from mi.retrieval.application.codes import find_codes
 from mi.retrieval.application.evidence import get_evidence
 from mi.retrieval.application.metrics import query_metric
 from mi.retrieval.application.passages import search_documents
-from mi.retrieval.application.ports import EvidenceReader, MetricReader, NameReader, PassageReader
+from mi.retrieval.application.ports import (
+    EvidenceReader,
+    MetricReader,
+    NameReader,
+    PassageReader,
+    WebEvidence,
+    WebSearcher,
+)
+from mi.retrieval.application.web import search_web
 from mi.shared.application.ports.embedding import Embedder
 from mi.shared.application.ports.vector_index import VectorIndex
 
@@ -24,6 +32,8 @@ class RetrievalTools:
     passages: PassageReader
     evidence: EvidenceReader
     search_parts: Callable[[], tuple[VectorIndex, Embedder]]      # called on the first search: the model is large
+    web_evidence: WebEvidence
+    web: WebSearcher | None = None                                # None: no key for a search engine
     tenant: str | None = None
 
     def list_datasets(self, topic: str | None = None) -> list[dict[str, Any]]:
@@ -42,3 +52,6 @@ class RetrievalTools:
 
     def get_evidence(self, evidence_id: str) -> dict[str, Any] | None:
         return get_evidence(self.evidence, evidence_id)
+
+    def search_web(self, query: str) -> list[dict[str, Any]]:
+        return search_web(self.web, self.web_evidence, query)

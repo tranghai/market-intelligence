@@ -2,6 +2,7 @@
 
     route -> plan -> read -> write -> check -> (write once more) -> join      figures: fixed steps
           -> documents ----------------------------------------> join         texts: an agent that may search again
+                                                                join -> web   only when a part has no loaded answer
 
 What each step decides is in mi.research.application; this module only connects them."""
 from __future__ import annotations
@@ -12,13 +13,14 @@ from typing import Any, TypedDict
 from langchain_core.callbacks import BaseCallbackHandler, UsageMetadataCallbackHandler
 from langgraph.graph import END, START, StateGraph
 
-from mi.research.application.answer_from_documents import answer_from_documents
-from mi.research.application.answer_question import plan_trade, problems, read_trade
+from mi.research.application.answer_from_documents import answer_from_documents, question_about_texts
+from mi.research.application.answer_from_web import answer_from_web
+from mi.research.application.answer_question import plan_trade, problems, question_about_figures, read_trade
 from mi.research.application.compare_trade import Answer
-from mi.research.application.ports import DocumentSpecialist, GatewayTools, QuestionModel, Route
+from mi.research.application.ports import DocumentSpecialist, GatewayTools, QuestionModel, Route, WebWriter
 from mi.research.application.reply import Reply, joined
 from mi.research.domain.claims import Sentence
-from mi.research.domain.trade_question import PlanRejected, TradeQuestion
+from mi.research.domain.trade_question import NotLoaded, PlanRejected, TradeQuestion
 from mi.research.infrastructure.tracing import TracedTools
 
 MAX_DRAFTS = 2
@@ -45,8 +47,10 @@ class State(TypedDict, total=False):
 
 class QuestionGraph:
     def __init__(self, gateway: GatewayTools, model: QuestionModel, specialist: DocumentSpecialist,
-                 callbacks: list[BaseCallbackHandler]):
+                 web_writer: WebWriter | None, callbacks: list[BaseCallbackHandler]):
+        """web_writer: None keeps the web out, for example when the golden questions are checked."""
         self._gateway, self._model, self._specialist = TracedTools(gateway), model, specialist
+        self._web_writer = web_writer
         self._usage = UsageMetadataCallbackHandler()
         self._callbacks = [*callbacks, self._usage]
         graph = StateGraph(State)
@@ -59,7 +63,9 @@ class QuestionGraph:
             graph.add_conditional_edges(step, _unless_answered(following), [following, "join"])
         graph.add_edge("write", "check")
         graph.add_edge("documents", "join")
-        graph.add_edge("join", END)
+        graph.add_node("web", self.web)
+        graph.add_conditional_edges("join", self._after_join, ["web", END])
+        graph.add_edge("web", END)
         self._graph = graph.compile()
 
     def answer(self, question: str, today: date) -> Reply:
@@ -82,12 +88,12 @@ class QuestionGraph:
             return {"to_read": plan_trade(self._gateway, self._model, state["question"], state["today"],
                                           state["about_figures"])}
         except PlanRejected as exc:
-            return {"from_figures": Reply([], [str(exc)], [])}
+            return {"from_figures": Reply([], [str(exc)], [], not_loaded=isinstance(exc, NotLoaded))}
 
     def read(self, state: State) -> dict[str, Any]:
         answer = read_trade(self._gateway, state["to_read"])
         if not answer.claims:
-            return {"from_figures": Reply([], answer.notes, [])}
+            return {"from_figures": Reply([], answer.notes, [], not_loaded=True)}
         return {"answer": answer, "drafts": 0, "problems": [], "rejected": []}
 
     def write(self, state: State) -> dict[str, Any]:
@@ -110,6 +116,18 @@ class QuestionGraph:
     def join(self, state: State) -> dict[str, Any]:
         found = [state[part] for part in ("from_figures", "from_texts") if part in state]
         return {"reply": joined(found) if found else Reply([], [OUT_OF_SCOPE], [])}
+
+    def _after_join(self, state: State) -> str:
+        return "web" if self._web_writer and state["reply"].not_loaded else END
+
+    def web(self, state: State) -> dict[str, Any]:
+        """One search for each part of the question that the loaded data does not answer: two at most."""
+        question = state["question"]
+        parts = {"from_figures": question_about_figures(question, state["about_figures"]),
+                 "from_texts": question_about_texts(question, state["about_texts"])}
+        found = [answer_from_web(self._gateway, self._web_writer, part) for specialist, part in parts.items()
+                 if specialist in state and state[specialist].not_loaded]
+        return {"reply": joined([state["reply"], *found])}
 
 
 def _unless_answered(following: str) -> Any:

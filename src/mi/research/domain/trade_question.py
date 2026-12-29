@@ -13,6 +13,10 @@ class PlanRejected(ValueError):
     """The plan does not follow from the question; the message is for the person who asked."""
 
 
+class NotLoaded(PlanRejected):
+    """The question is clear, but asks for figures the data does not have."""
+
+
 @dataclass(frozen=True)
 class TradeQuestion:
     commodity: str                    # code and name of the group, as find_codes gives them

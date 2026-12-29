@@ -35,7 +35,8 @@ class FakeGateway:
 
 
 class FakeSpecialist:
-    def __init__(self, *drafts, more=(), after_no_answer=()):
+    def __init__(self, *drafts, more=(), after_no_answer=(), web=()):
+        self.web = list(web)
         self.drafts, self.more, self.after_no_answer, self.told = list(drafts), more, after_no_answer, []
 
     def search_more(self, question, today, found, search, *, not_enough=False):
@@ -45,6 +46,9 @@ class FakeSpecialist:
     def write(self, question, passages, problems):
         self.told.append((passages, list(problems)))
         return self.drafts.pop(0)
+
+    def write_from_web(self, question, pages, problems):
+        return self.web.pop(0)
 
 
 class AnswerFromDocumentsTest(unittest.TestCase):

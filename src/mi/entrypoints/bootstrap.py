@@ -17,12 +17,15 @@ from mi.data_pipeline.infrastructure.postgres.unit_of_work import PostgresUnitOf
 from mi.data_pipeline.infrastructure.sources import connector_for
 from mi.data_pipeline.infrastructure.storage.local import LocalStore
 from mi.entrypoints.settings import REPO_ROOT, RawStoreSettings, Settings
+from mi.retrieval.application.ports import WebSearcher
 from mi.retrieval.application.tools import RetrievalTools
 from mi.retrieval.infrastructure.postgres.connection import connect_gateway
 from mi.retrieval.infrastructure.postgres.evidence import PostgresEvidence
 from mi.retrieval.infrastructure.postgres.metrics import PostgresMetrics
 from mi.retrieval.infrastructure.postgres.names import PostgresNames
 from mi.retrieval.infrastructure.postgres.passages import PostgresPassages
+from mi.retrieval.infrastructure.postgres.web import PostgresWebEvidence
+from mi.retrieval.infrastructure.web_search.tavily import TavilySearcher
 from mi.shared.application.ports.embedding import Embedder
 from mi.shared.application.ports.vector_index import VectorIndex
 from mi.shared.infrastructure.embedding.bge_m3 import BgeM3Embedder
@@ -34,8 +37,8 @@ if TYPE_CHECKING:
     from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
 
 # Figures: find_codes twice, and 4 calls for each of 3 pairs of commodity and market. Texts: find_codes,
-# 7 searches, 5 sources.
-QUESTION_MAX_CALLS = 27
+# 7 searches, 5 sources. Web, for a part without an answer: one search and 5 sources.
+QUESTION_MAX_CALLS = 33
 
 
 def raw_store(settings: RawStoreSettings) -> ObjectStore:
@@ -106,13 +109,19 @@ def search_parts(settings: Settings) -> SearchParts:
     return get
 
 
-def retrieval_tools(conn: Connection, search: SearchParts, tenant: str | None = None) -> RetrievalTools:
+def retrieval_tools(conn: Connection, search: SearchParts, tenant: str | None = None,
+                    web: WebSearcher | None = None) -> RetrievalTools:
     return RetrievalTools(PostgresNames(conn), PostgresMetrics(conn), PostgresPassages(conn), PostgresEvidence(conn),
-                          search, tenant or None)
+                          search, PostgresWebEvidence(conn), web, tenant or None)
+
+
+def web_searcher(settings: Settings) -> WebSearcher | None:
+    key = settings.secret("env:TAVILY_API_KEY")
+    return TavilySearcher(key) if key else None
 
 
 @contextmanager
-def question_graph(settings: Settings) -> Iterator[QuestionGraph]:
+def question_graph(settings: Settings, web: bool) -> Iterator[QuestionGraph]:
     """The agent for one question, with its own budget of tool calls. Its trace is sent when the block ends."""
     # Imported here: LangChain takes seconds to load, and the other commands do not need it.
     from mi.entrypoints.mcp_server.gateway import Gateway
@@ -125,4 +134,4 @@ def question_graph(settings: Settings) -> Iterator[QuestionGraph]:
     specialist = LangChainDocumentSpecialist(chat_model(settings_for("worker", settings.env), think=False))
     gateway = Gateway(replace(settings, gateway_max_calls=QUESTION_MAX_CALLS))
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
-        yield QuestionGraph(gateway, model, specialist, callbacks)
+        yield QuestionGraph(gateway, model, specialist, specialist if web else None, callbacks)

@@ -273,8 +273,8 @@ runs, or the scores can't be compared.
 
 ## Before the first fetch
 
-All 8 week 1 datasets (7 + `TRADE_NEWS`) are `PENDING_REVIEW`, and `catalog.can_fetch()` is false for each.
-For each dataset, read the source's terms, then as the reviewer:
+All 9 week 1 datasets (7 + `TRADE_NEWS` + `WEB_SEARCH`) are `PENDING_REVIEW`, and `catalog.can_fetch()` is false
+for each. For each dataset, read the source's terms, then as the reviewer:
 
 ```sql
 SELECT catalog.approve_dataset('WB_WDI_TRADE_VN', '<your app_users id>', 'APPROVED',
@@ -463,6 +463,7 @@ security applies, and only from datasets that may be used now (`catalog.can_fetc
 | `query_metric(metric, partner, commodity, flow, period_from, period_to, frequency, dataset, dimensions)` | trade flows (`metric="trade"`) or an indicator, with release date, preliminary flag and evidence id |
 | `search_documents(query, k, dataset)` | passages with title, pages, section, url and evidence id; text follows the dataset's retention |
 | `get_evidence(evidence_id)` | what the evidence supports, its source and locator, the quote where allowed, a citation line |
+| `search_web(query)` | excerpts from reviewed official sites, marked `reviewed: false`, with url and evidence id; only the address, time and fingerprint are stored |
 
 Set `MI_GATEWAY_DSN` in `.env` to a login that acts as `mi_app` (`infra/dev_logins.sql`, `app_pw`), then:
 
@@ -486,6 +487,11 @@ average price by commodity and market, for the first months of a year or a whole
 months of another year; and questions about rules of origin from the loaded FTA texts, which need Qdrant and the
 embedding model. For anything else it says what is missing. `--why` also prints the sentences of the model that were
 refused.
+
+When the loaded data has no answer, it searches the web and shows what it finds under "Từ web, chưa kiểm duyệt".
+This needs `TAVILY_API_KEY` in `.env` and the dataset `WEB_SEARCH` approved (Before the first fetch, above). The sites
+and the searches allowed in a day (40, at 2 Tavily credits each) are in `catalog.access_policies`. `--no-web` leaves
+the web out.
 
 With `LANGSMITH_API_KEY` set, every step, model call and token count goes to the LangSmith project
 `LANGSMITH_PROJECT`. Keys, passwords, email addresses and phone numbers in a question are covered before they are sent.

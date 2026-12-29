@@ -45,6 +45,7 @@ GRANT SELECT ON ingest.raw_assets TO mi_app;
 GRANT INSERT ON evidence.evidence_items, evidence.evidence_relations TO mi_app;
 GRANT INSERT ON entity.entity_resolution_candidates TO mi_app;
 GRANT INSERT ON ops.llm_usage, ops.api_usage, ops.audit_events, ops.security_events TO mi_app;
+GRANT EXECUTE ON FUNCTION ops.calls_today(text) TO mi_app;
 
 -- mi_ingest: the data foundation. No DELETE on evidence; evidence updates are limited
 -- to redaction by the trigger from migration 0003.

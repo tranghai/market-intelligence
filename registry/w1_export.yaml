@@ -34,6 +34,10 @@ sources:
     name: Vietnamese trade and business press
     publisher: Several publishers      # feeds chosen in week 0, after reading each site's terms
     homepage_url: null
+  - source_code: WEB_SEARCH
+    name: Web pages found through Tavily
+    publisher: Several publishers
+    homepage_url: https://tavily.com
 
 datasets:
   - dataset_code: VN_CUSTOMS_TRADE_MONTHLY
@@ -144,3 +148,13 @@ datasets:
     policy: {allow_domains: [], min_interval_s: 30, daily_quota: 100}
     rights: {may_embed: true, excerpt_max_chars: 300, cite_only: false}
     connector: mi.connectors.rss:FeedConnector
+
+  - dataset_code: WEB_SEARCH           # searched while someone asks, only when the loaded data has no answer
+    source_code: WEB_SEARCH
+    access_method: web_search
+    endpoint: https://api.tavily.com/search
+    frequency: irregular
+    license: null                      # read Tavily's terms and those of each site
+    content_retention: metadata_only
+    policy: {allow_domains: [customs.gov.vn, nso.gov.vn, moit.gov.vn, vbpl.vn, trungtamwto.vn], min_interval_s: 1, daily_quota: 40}
+    rights: {may_embed: false, excerpt_max_chars: 1500, cite_only: true}

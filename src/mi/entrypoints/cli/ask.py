@@ -19,13 +19,14 @@ from mi.shared.infrastructure.llm.roles import LLMConfigError
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("question")
+    parser.add_argument("--no-web", action="store_true", help="never search the web, even without an answer")
     parser.add_argument("--why", action="store_true", help="also print the sentences of the model that were refused")
 
 
 def run(args: argparse.Namespace, settings: Settings) -> int:
     started = time.monotonic()
     try:
-        with bootstrap.question_graph(settings) as graph:
+        with bootstrap.question_graph(settings, web=not args.no_web) as graph:
             reply = graph.answer(args.question, date.today())
             seconds = time.monotonic() - started
     except (ModelUnavailable, LLMConfigError) as exc:
@@ -33,10 +34,12 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
         return 1
     if reply.lines:
         print(" ".join(reply.lines))
+    if reply.from_web:
+        print("\nTừ web, chưa kiểm duyệt, không dùng để tính toán:\n" + " ".join(reply.from_web))
     refused = reply.rejected if args.why else []
     for title, lines in (("Lưu ý", reply.notes), ("Nguồn", reply.sources), ("Câu bị từ chối", refused)):
         if lines:
             print("\n".join([f"\n{title}:", *(f"- {line}" for line in lines)]))
     used = "; ".join(f"{model}: {n[0]} token vào, {n[1]} token ra" for model, n in graph.tokens().items())
     print(f"\n{seconds:.1f} giây | {used} | trace LangSmith: {'có' if settings.langsmith_key else 'tắt'}")
-    return 0 if reply.lines else 1
+    return 0 if reply.lines or reply.from_web else 1
