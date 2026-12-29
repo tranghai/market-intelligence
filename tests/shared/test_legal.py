@@ -17,6 +17,10 @@ class LegalTest(unittest.TestCase):
         q = "So sánh cộng gộp trong rcep và EVFTA theo 5/2022/TT-BCT, khác RCEP cũ?"
         self.assertEqual((agreements_in(q), doc_numbers_in(q)), (["RCEP", "EVFTA"], ["05/2022/TT-BCT"]))
 
+    def test_certificate_names_its_agreement(self):
+        self.assertEqual(agreements_in("C/O mẫu E và form AK có thời hạn bao lâu?"), ["ACFTA", "AKFTA"])
+        self.assertEqual(agreements_in("mẫu đơn xin cấp C/O mẫu EUR.1"), [])
+
     def test_relation_seen_from_each_side(self):
         relation = ("06/2020/TT-BCT", "amends", "03/2019/TT-BCT")
         self.assertEqual(relation_seen_from("06/2020/TT-BCT", *relation), ("03/2019/TT-BCT", "amended by 06/2020/TT-BCT"))

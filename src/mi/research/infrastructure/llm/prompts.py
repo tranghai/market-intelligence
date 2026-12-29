@@ -12,7 +12,7 @@ ROUTE = """Bạn phân loại câu hỏi cho một hệ thống về xuất nh�
 - numbers: hỏi số liệu xuất khẩu, nhập khẩu (trị giá, lượng, giá bình quân, tăng giảm, xếp hạng, tỷ trọng), của cả nước
   hay của một mặt hàng, thị trường, tỉnh, loại doanh nghiệp. Năm nay và các năm trước
   đều là số đã có, không phải dự báo.
-- documents: hỏi quy tắc xuất xứ, C/O, hiệp định thương mại (EVFTA, CPTPP, RCEP, UKVFTA...), thông tư, hiệu lực văn bản.
+- documents: hỏi quy tắc xuất xứ, C/O, hiệp định thương mại (EVFTA, CPTPP, RCEP, ACFTA...), thông tư, hiệu lực văn bản.
 - both: cần cả số liệu lẫn quy tắc hoặc văn bản.
 - out_of_scope: mọi thứ khác, kể cả dự báo tương lai, giá mua trong nước, chuyện riêng của một công ty.
 Ví dụ: “Xuất khẩu gạo sang Philippines năm nay tăng hay giảm so với năm ngoái?” là numbers.
