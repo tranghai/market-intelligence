@@ -5,9 +5,15 @@ Vietnamese industries (export, maritime, e-commerce, F&B), built on a governed d
 foundation.
 
 Working today: the PostgreSQL schema and migrations, the week 1 export sources with their
-connectors, document search over the FTA circulars (BGE-M3 and Qdrant), and the Retrieval
-Gateway (MCP) that agents read through. The research agents come next. See
-[docs/architecture.md](docs/architecture.md) for the layers and [docs/RUN.md](docs/RUN.md) to run it.
+connectors, document search over the FTA circulars (BGE-M3 and Qdrant), the Retrieval
+Gateway (MCP) that agents read through, and an assistant that answers questions in Vietnamese about
+Viet Nam's trade and the rules of origin: a router, a fixed workflow for figures and an agent for
+legal texts. Every number is checked against its source before it is shown. The other three
+industries come later.
+
+- [docs/architecture.md](docs/architecture.md): layers, blocks, and a question step by step
+- [docs/RUN.md](docs/RUN.md): how to run it
+- [docs/week1](docs/week1/README.md): problem, results, cost and demo of week 1 (in Vietnamese)
 
 ## Quick start
 
@@ -40,6 +46,10 @@ python -m mi                                                                   #
 | `python -m mi legal-register` | load the register of legal texts, show which are in force |
 | `python -m mi index` | embed new document chunks and put them in Qdrant |
 | `python -m mi search "..."` | search the documents the way an agent does |
+| `python -m mi ask "..."` | ask one question in Vietnamese |
+| `python -m mi chat` | ask one question after another; the history is kept |
+| `python -m mi agent-check`, `cost`, `ragas` | grade the assistant on the golden questions, count cost and ROI, score with RAGAS |
+| `python -m mi compare-search` | search the legal questions by meaning, by words and by both |
 | `python -m mi golden-check` | check the golden sets against the database |
 | `python -m mi gateway`, `gateway-smoke` | run the Retrieval Gateway, or try it once |
 
@@ -58,7 +68,7 @@ registry/          reviewed sources, Customs table addresses, FTA texts and lega
 db/                migrations (forward only), seeds, reference data, roles, checks, build scripts
 infra/             logins, Qdrant collection, tools image
 scripts/           helpers for people; scripts/windows/ holds the PowerShell entry points
-docs/              architecture, how to run
+docs/              architecture, how to run, week1/ for the first review
 data/, logs/       local only, ignored by git
 ```
 

@@ -10,16 +10,19 @@ from mi.shared.application.ports.embedding import Vectors
 from mi.shared.application.ports.vector_index import IndexPoint, ScoredChunk
 
 MIN_PREFETCH = 20
+BOTH = ("dense", "sparse")            # by meaning and by words
 
 
 class QdrantIndex:
-    def __init__(self, client: QdrantClient, collection: str):
+    def __init__(self, client: QdrantClient, collection: str, search_by: tuple[str, ...] = BOTH):
+        """search_by: one of the two alone, only to compare them."""
         self._client = client
         self._collection = collection
+        self._search_by = search_by
 
     @classmethod
-    def at(cls, url: str, collection: str) -> QdrantIndex:
-        return cls(QdrantClient(url=url), collection)
+    def at(cls, url: str, collection: str, search_by: tuple[str, ...] = BOTH) -> QdrantIndex:
+        return cls(QdrantClient(url=url), collection, search_by)
 
     def upsert(self, points: list[IndexPoint]) -> None:
         self._client.upsert(collection_name=self._collection, points=[
@@ -43,10 +46,11 @@ class QdrantIndex:
             must.append(_any_of("document_id", document_ids))
         allowed = models.Filter(must=must, must_not=[_equals("injection_risk", "high")])
         limit = max(MIN_PREFETCH, k * 4)
+        queries = {"dense": vectors.dense, "sparse": _sparse(vectors)}
         found = self._client.query_points(
             collection_name=self._collection,
-            prefetch=[models.Prefetch(query=vectors.dense, using="dense", filter=allowed, limit=limit),
-                      models.Prefetch(query=_sparse(vectors), using="sparse", filter=allowed, limit=limit)],
+            prefetch=[models.Prefetch(query=queries[name], using=name, filter=allowed, limit=limit)
+                      for name in self._search_by],
             query=models.FusionQuery(fusion=models.Fusion.RRF), limit=k, with_payload=False).points
         return [ScoredChunk(str(p.id), float(p.score)) for p in found]
 

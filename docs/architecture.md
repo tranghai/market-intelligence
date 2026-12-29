@@ -127,6 +127,7 @@ the table above.
 | `data_pipeline.application.legal_register` | the register of legal texts | `LegalRegister` |
 | `retrieval.application.tools` | the tools agents read with | `NameReader`, `MetricReader`, `PassageReader`, `EvidenceReader`, `VectorIndex`, `Embedder` |
 | `retrieval.application.golden_check` | expected answers against what an agent can read | the gateway's tools |
+| `retrieval.application.compare_searches` | what one way of searching finds of the texts and articles an answer rests on | the gateway's tools |
 | `research.application.compare_trade` | one commodity or market in a period, alone or against another year, its share, and the part of foreign-invested companies, in checked statements | `GatewayTools` |
 | `research.application.rank_trade` | the largest markets or groups of goods, those that grew most or fell, as a checked list | `GatewayTools` |
 | `research.application.answer_question` | from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `QuestionModel` |
