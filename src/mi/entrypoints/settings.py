@@ -47,6 +47,7 @@ class Settings:
     ingest_dsn: str = field(repr=False)
     gateway_dsn: str | None = field(repr=False)
     tenant_id: str
+    user_id: str                      # whose runs the chat keeps
     gateway_max_calls: int
     qdrant_url: str
     qdrant_collection: str
@@ -63,6 +64,7 @@ class Settings:
         return cls(
             ingest_dsn=env.get("MI_INGEST_DSN") or f"dbname={env.get('MI_DB', 'mi')}",
             gateway_dsn=env.get("MI_GATEWAY_DSN") or None, tenant_id=env.get("MI_TENANT_ID", ""),
+            user_id=env.get("MI_USER_ID", ""),
             gateway_max_calls=int(env.get("MI_GATEWAY_MAX_CALLS", "200")),
             qdrant_url=env.get("MI_QDRANT_URL", "http://localhost:6333"),
             qdrant_collection=env.get("MI_QDRANT_COLLECTION", "mi_chunks"),

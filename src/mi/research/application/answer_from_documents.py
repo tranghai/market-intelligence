@@ -7,7 +7,7 @@ import re
 from datetime import date
 from typing import Any
 
-from mi.research.application.checked_draft import checked_draft, numbered
+from mi.research.application.checked_draft import checked_draft, evidence_of, numbered
 from mi.research.application.ports import DocumentSpecialist, GatewayTools
 from mi.research.application.reply import Reply
 from mi.research.domain.passages import (
@@ -72,7 +72,7 @@ def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist,
         notes.insert(0, "Các đoạn văn bản tìm được không đủ để trả lời câu hỏi này. Văn bản liên quan:")
     sources = [gateway.call("get_evidence", evidence_id=p.evidence_id)["citation"] for p in used[:MAX_SOURCES]]
     return Reply([s.text for s in draft], list(dict.fromkeys(notes)), list(dict.fromkeys(sources)), rejected,
-                 not_loaded=not draft and not rejected)
+                 not_loaded=not draft and not rejected, evidence=evidence_of(draft, reading.passages))
 
 
 def _passage(hit: dict[str, Any]) -> Passage:

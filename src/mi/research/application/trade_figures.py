@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Any
 
 from mi.research.application.ports import GatewayTools
-from mi.research.domain.claims import Claim
+from mi.research.domain.claims import Claim, Sentence
 from mi.research.domain.facts import Fact, Period
 from mi.research.domain.trade_question import WORLD, TradeQuestion
 
@@ -22,6 +22,13 @@ class Answer:
     notes: list[str]                  # what the reader must know, and what is missing
     sources: list[str]
     is_list: bool = False             # shown as code wrote it: a model would only copy it
+
+    def evidence_of(self, draft: list[Sentence]) -> dict[str, tuple[str, ...]]:
+        return {s.text: _evidence([self.claims[n - 1] for n in s.claims]) for s in draft}
+
+    def as_written(self) -> dict[str, tuple[str, ...]]:
+        """The statements of code, each with its evidence."""
+        return {c.text: _evidence([c]) for c in self.claims}
 
 
 @dataclass(frozen=True)
@@ -66,6 +73,10 @@ def parts_of(gateway: GatewayTools, q: TradeQuestion, period: Period, *, markets
     return [f for f in rows if (f.partner if markets else f.commodity) != (WORLD[0] if markets else q.commodity)]
 
 
+def _evidence(claims: list[Claim]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(e for c in claims for f in c.facts for e in f.evidence_ids))
+
+
 def subject(q: TradeQuestion) -> str:
     return f"{FLOWS[q.flow]} {q.commodity_name.lower()}{with_market(q)}"
 
@@ -94,7 +105,7 @@ def notes_on(q: TradeQuestion, new: Figures, old: Figures | None) -> list[str]:
 def citations(gateway: GatewayTools, claims: list[Claim]) -> list[str]:
     """One line for each file, with every page that was used."""
     pages: dict[tuple[str, str], list[str]] = {}
-    for e in dict.fromkeys(e for c in claims for f in c.facts for e in f.evidence_ids):
+    for e in _evidence(claims):
         before, page, after = re.fullmatch(r"(.*?)(?:, trang (\d+))?(, https?:.*)?",
                                            gateway.call("get_evidence", evidence_id=e)["citation"]).groups()
         pages.setdefault((before, after or ""), []).extend([page] if page else [])

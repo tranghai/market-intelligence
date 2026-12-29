@@ -16,6 +16,7 @@ COMMANDS = {
     "index": ("index", "embed new document chunks and put them in Qdrant"),
     "search": ("search", "search the documents the way an agent does"),
     "ask": ("ask", "ask a question in Vietnamese; a model writes, code checks every number"),
+    "chat": ("chat", "ask one question after another; keeps every answer in the database"),
     "trade": ("trade", "compare trade of a commodity between two years, with sources"),
     "golden-check": ("golden_check", "check the golden sets against the database"),
     "gateway": ("gateway", "run the Retrieval Gateway (MCP over stdio)"),

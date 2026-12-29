@@ -4,7 +4,7 @@ Nothing here reaches a calculation: the model only writes, and every number must
 The excerpts are gone once the answer is written; the page itself is linked."""
 from __future__ import annotations
 
-from mi.research.application.checked_draft import checked_draft
+from mi.research.application.checked_draft import checked_draft, evidence_of
 from mi.research.application.ports import GatewayTools, WebWriter
 from mi.research.application.reply import Reply
 from mi.research.domain.passages import Passage
@@ -24,4 +24,5 @@ def answer_from_web(gateway: GatewayTools, writer: WebWriter, question: str) -> 
         return Reply([], ["Đã tìm trên các trang chính thức nhưng không thấy câu trả lời."], [], rejected)
     used = [passages[n] for n in dict.fromkeys(n - 1 for s in draft for n in s.claims)]
     sources = [gateway.call("get_evidence", evidence_id=p.evidence_id)["citation"] for p in used]
-    return Reply([], [], sources, rejected, from_web=[s.text for s in draft])
+    return Reply([], [], sources, rejected, from_web=[s.text for s in draft],
+                 evidence=evidence_of(draft, passages))

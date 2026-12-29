@@ -494,6 +494,24 @@ This needs `TAVILY_API_KEY` in `.env` and the dataset `WEB_SEARCH` approved (Bef
 and the searches allowed in a day (40, at 2 Tavily credits each) are in `catalog.access_policies`. `--no-web` leaves
 the web out.
 
+One question has 3 minutes. When they are over, or one specialist fails, the parts that are ready are shown with a note
+on what is missing.
+
+## Chat
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\setup_chat.ps1    # once: where the history is kept
+python -m mi chat
+```
+
+A question may lean on the last three ("còn sang Đức?"); the chat prints how it was read. `/lichsu` lists the latest
+questions, `/xem 2` shows an answer again, `/moi` starts a new conversation, `/thoat` ends. The embedding model loads
+once for the whole chat.
+
+Every question is kept in `research.research_runs` with its steps (`agent_steps`), tool calls (`tool_calls`), sentences
+(`claims`), the evidence behind each sentence (`claim_evidence`) and tokens (`ops.llm_usage`), for the tenant and user in
+`MI_TENANT_ID` and `MI_USER_ID`. Without them the chat works and keeps nothing.
+
 With `LANGSMITH_API_KEY` set, every step, model call and token count goes to the LangSmith project
 `LANGSMITH_PROJECT`. Keys, passwords, email addresses and phone numbers in a question are covered before they are sent.
 Leave the key empty to send nothing.

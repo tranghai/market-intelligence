@@ -131,6 +131,7 @@ the table above.
 | `research.application.rank_trade` | the largest markets or groups of goods, those that grew most or fell, as a checked list | `GatewayTools` |
 | `research.application.answer_question` | from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `QuestionModel` |
 | `research.application.answer_from_documents` | from a question to statements found in the legal texts, with their status | `GatewayTools`, `DocumentSpecialist` |
+| `research.application.run_record` | what a question leaves behind: steps, tool calls, sentences with evidence, tokens | `RunStore` |
 | `research.application.answer_from_web` | for a part without an answer: statements found on reviewed official sites, shown apart | `GatewayTools`, `WebWriter` |
 | `retrieval.application.web` | one web search, as the catalog allows it; the address and fingerprint of each page become evidence | `WebSearcher`, `WebEvidence` |
 
@@ -141,7 +142,8 @@ rounded box; code does the others. A question that needs both specialists runs t
 
 ```mermaid
 flowchart LR
-  route([route]) -->|figures| plan([plan]) --> read[read] --> write([write]) --> check[check] --> join[join]
+  understand([understand]) -->|follow-up| route([route])
+  route -->|figures| plan([plan]) --> read[read] --> write([write]) --> check[check] --> join[join]
   route -->|texts| documents
   subgraph documents [documents: FTA specialist]
     first[first search] --> more([search again?]) --> say([write]) --> compare[compare with the passages]
@@ -153,6 +155,8 @@ flowchart LR
   compare -->|first draft has an error| say
 ```
 
+- **understand**: only in a chat, when there were questions before. The model completes a question such as "còn sang
+  Đức?". Code takes the question as typed when a number was added that nobody said, or one was lost.
 - **route**: a question that needs both is split in two. Code uses a part only when it keeps the names and numbers of the
   question; otherwise that specialist reads the whole question.
 - **plan**: the model fills in a `TradePlan`; `trade_questions` refuses codes, markets and years that the question does
@@ -170,7 +174,8 @@ flowchart LR
   legal texts, except that details from the question do not count as proof. The answer says first that the loaded data
   has none, and shows the web part apart. The text of the pages is not stored, nor sent to the trace. The FTA specialist
   cannot search the web.
-- One question may make 60 tool calls through the gateway.
+- One question may make 60 tool calls through the gateway and take 3 minutes. The two specialists do not wait for each
+  other; when the time is over, what one of them has ready is shown.
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day

@@ -1,12 +1,15 @@
 """The order of the steps, as a LangGraph graph. Two specialists, side by side when a question needs both:
 
-    route -> plan -> read -> write -> check -> (write once more) -> join      figures: fixed steps
-          -> documents ----------------------------------------> join         texts: an agent that may search again
-                                                                join -> web   only when a part has no loaded answer
+    (understand) -> route -> figures ----> join              figures: plan -> read -> write -> check -> (write again)
+                          -> documents --> join              texts: an agent that may search again
+                                           join -> web       only when a part has no loaded answer
 
-What each step decides is in mi.research.application; this module only connects them."""
+figures is a graph of its own, so that neither specialist waits for a step of the other. What each step decides is in
+mi.research.application; this module only connects them."""
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 from typing import Any, TypedDict
 
@@ -15,22 +18,43 @@ from langgraph.graph import END, START, StateGraph
 
 from mi.research.application.answer_from_documents import answer_from_documents, question_about_texts
 from mi.research.application.answer_from_web import answer_from_web
-from mi.research.application.answer_question import plan_trade, problems, question_about_figures, read_trade
-from mi.research.application.ports import DocumentSpecialist, GatewayTools, QuestionModel, Route, WebWriter
+from mi.research.application.answer_question import (
+    plan_trade,
+    problems,
+    question_about_figures,
+    read_trade,
+    restated,
+)
+from mi.research.application.ports import (
+    DocumentSpecialist,
+    GatewayTools,
+    ModelUnavailable,
+    QuestionModel,
+    Route,
+    WebWriter,
+)
 from mi.research.application.reply import Reply, joined
+from mi.research.application.run_record import Step
 from mi.research.application.trade_figures import Answer
 from mi.research.domain.claims import Sentence
+from mi.research.domain.follow_up import Turn
 from mi.research.domain.trade_question import NotLoaded, PlanRejected, Ranking, TradeQuestion
+from mi.research.infrastructure.orchestration.step_log import LoggedTools, StepLog
+from mi.research.infrastructure.time_limit import within
 from mi.research.infrastructure.tracing import TracedTools
 
+LIMIT_S = 180                         # for one question
 MAX_DRAFTS = 2
 OUT_OF_SCOPE = "Câu hỏi nằm ngoài phạm vi: hệ thống chỉ trả lời về xuất nhập khẩu và quy tắc xuất xứ của Việt Nam."
-SPECIALISTS = {"numbers": ["plan"], "documents": ["documents"], "both": ["plan", "documents"], "out_of_scope": ["join"]}
+SPECIALISTS = {"numbers": ["figures"], "documents": ["documents"], "both": ["figures", "documents"],
+               "out_of_scope": ["join"]}
 
 
 class State(TypedDict, total=False):
     question: str
+    earlier: list[Turn]
     today: date
+    understood: str
     route: Route
     about_figures: str
     about_texts: str
@@ -45,38 +69,82 @@ class State(TypedDict, total=False):
     reply: Reply
 
 
+class FiguresUpdate(TypedDict):
+    from_figures: Reply
+
+
 class QuestionGraph:
     def __init__(self, gateway: GatewayTools, model: QuestionModel, specialist: DocumentSpecialist,
-                 web_writer: WebWriter | None, callbacks: list[BaseCallbackHandler]):
+                 web_writer: WebWriter | None, callbacks: list[BaseCallbackHandler],
+                 on_step: Callable[[str], None] | None = None):
         """web_writer: None keeps the web out, for example when the golden questions are checked."""
-        self._gateway, self._model, self._specialist = TracedTools(gateway), model, specialist
+        self._gateway, self._model, self._specialist = LoggedTools(TracedTools(gateway)), model, specialist
         self._web_writer = web_writer
         self._usage = UsageMetadataCallbackHandler()
         self._callbacks = [*callbacks, self._usage]
+        self._log = StepLog(on_step)
+        self._graph = self._whole()
+
+    def _whole(self) -> Any:
         graph = StateGraph(State)
-        for step in (self.route, self.plan, self.read, self.write, self.check, self.documents):
-            graph.add_node(step.__name__, step)
+        for step in (self.understand, self.route, self.documents, self.web):
+            graph.add_node(step.__name__, self._log.timed(step))
+        graph.add_node("figures", self._figures())
         graph.add_node("join", self.join, defer=True)      # runs once, after every specialist has finished
-        graph.add_edge(START, "route")
-        graph.add_conditional_edges("route", lambda state: SPECIALISTS[state["route"]], ["plan", "documents", "join"])
-        for step, following in (("plan", "read"), ("read", "write"), ("check", "write")):
-            graph.add_conditional_edges(step, _unless_answered(following), [following, "join"])
-        graph.add_edge("write", "check")
+        graph.add_conditional_edges(START, lambda state: "understand" if state["earlier"] else "route",
+                                    ["understand", "route"])
+        graph.add_edge("understand", "route")
+        graph.add_conditional_edges("route", lambda state: SPECIALISTS[state["route"]],
+                                    ["figures", "documents", "join"])
+        graph.add_edge("figures", "join")
         graph.add_edge("documents", "join")
-        graph.add_node("web", self.web)
         graph.add_conditional_edges("join", self._after_join, ["web", END])
         graph.add_edge("web", END)
-        self._graph = graph.compile()
+        return graph.compile()
 
-    def answer(self, question: str, today: date) -> Reply:
-        """Raises ModelUnavailable."""
-        end = self._graph.invoke({"question": question, "today": today},
-                                 {"callbacks": self._callbacks, "run_name": "question"})
-        return end["reply"]
+    def _figures(self) -> Any:
+        graph = StateGraph(State, output_schema=FiguresUpdate)
+        for step in (self.plan, self.read, self.write, self.check):
+            graph.add_node(step.__name__, self._log.timed(step))
+        graph.add_edge(START, "plan")
+        for step, following in (("plan", "read"), ("read", "write"), ("check", "write")):
+            graph.add_conditional_edges(step, _unless_answered(following), [following, END])
+        graph.add_edge("write", "check")
+        return graph.compile()
+
+    def answer(self, question: str, today: date, earlier: list[Turn] | None = None, limit_s: float = LIMIT_S) -> Reply:
+        """What is ready when the time is over, or when one specialist fails, with a note on what is missing. Raises
+        ModelUnavailable when nothing is."""
+        ready: dict[str, Any] = {}
+
+        def run() -> None:
+            for update in self._graph.stream({"question": question, "earlier": earlier or [], "today": today},
+                                             {"callbacks": self._callbacks, "run_name": "question"},
+                                             stream_mode="updates"):
+                for changed in update.values():
+                    ready.update(changed)
+
+        failure = within(limit_s, run)
+        reply = ready.get("reply") or joined([ready[p] for p in ("from_figures", "from_texts") if p in ready])
+        if failure is None:
+            return replace(reply, understood=ready.get("understood"))
+        if not isinstance(failure, ModelUnavailable) or not (reply.lines or reply.notes):
+            raise failure
+        return replace(reply, notes=[f"Câu trả lời chưa đủ các phần: {failure}.", *reply.notes],
+                       understood=ready.get("understood"))
+
+    @property
+    def steps(self) -> list[Step]:
+        """The steps so far, in the order they began."""
+        return self._log.steps
 
     def tokens(self) -> dict[str, tuple[int, int]]:
         """Tokens read and written by each model so far."""
         return {model: (u["input_tokens"], u["output_tokens"]) for model, u in self._usage.usage_metadata.items()}
+
+    def understand(self, state: State) -> dict[str, Any]:
+        question = restated(self._model, state["question"], state["earlier"])
+        return {"question": question, "understood": question}
 
     def route(self, state: State) -> dict[str, Any]:
         routing = self._model.route(state["question"], state["today"])
@@ -95,7 +163,8 @@ class QuestionGraph:
         if not answer.claims:
             return {"from_figures": Reply([], answer.notes, [], not_loaded=True)}
         if answer.is_list:
-            return {"from_figures": Reply([c.text for c in answer.claims], answer.notes, answer.sources)}
+            lines = answer.as_written()
+            return {"from_figures": Reply(list(lines), answer.notes, answer.sources, evidence=lines)}
         return {"answer": answer, "drafts": 0, "problems": [], "rejected": []}
 
     def write(self, state: State) -> dict[str, Any]:
@@ -108,8 +177,8 @@ class QuestionGraph:
         rejected = state["rejected"] + found
         if found and state["drafts"] < MAX_DRAFTS:
             return {"problems": found, "rejected": rejected}
-        lines = [c.text for c in answer.claims] if found else [s.text for s in state["draft"]]
-        return {"from_figures": Reply(lines, answer.notes, answer.sources, rejected)}
+        lines = answer.as_written() if found else answer.evidence_of(state["draft"])
+        return {"from_figures": Reply(list(lines), answer.notes, answer.sources, rejected, evidence=lines)}
 
     def documents(self, state: State) -> dict[str, Any]:
         return {"from_texts": answer_from_documents(self._gateway, self._specialist, state["question"],
@@ -133,4 +202,4 @@ class QuestionGraph:
 
 
 def _unless_answered(following: str) -> Any:
-    return lambda state: "join" if "from_figures" in state else following
+    return lambda state: END if "from_figures" in state else following
