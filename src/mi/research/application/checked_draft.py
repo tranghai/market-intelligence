@@ -22,6 +22,10 @@ def _heading(p: Passage) -> str:
     return " | ".join([p.title, p.section, *status])
 
 
+def evidence_of(draft: list[Sentence], passages: list[Passage]) -> dict[str, tuple[str, ...]]:
+    return {s.text: tuple(passages[n - 1].evidence_id for n in s.claims) for s in draft}
+
+
 def checked_draft(write: Write, question: str, passages: list[Passage],
                   given: str = "") -> tuple[list[Sentence], list[str]]:
     """The sentences that may be shown, and why others may not. In the last draft only the wrong ones are left out.

@@ -12,12 +12,18 @@ from pydantic import BaseModel, ValidationError, create_model
 
 from mi.research.application.ports import ModelUnavailable, Route, Routing
 from mi.research.domain.claims import Sentence
+from mi.research.domain.follow_up import Turn
 from mi.research.domain.trade_question import Order, Owner, TradePlan
-from mi.research.infrastructure.llm.prompts import PLAN, ROUTE, WRITE
+from mi.research.infrastructure.llm.prompts import PLAN, RESTATE, ROUTE, WRITE
+from mi.research.infrastructure.time_limit import seconds_left
 from mi.shared.infrastructure.llm.roles import LLMConfigError, RoleSettings
 
 TIMEOUT_S = 90
 MAX_TOKENS = 4096                     # reasoning counts too
+
+
+class QuestionReply(BaseModel):
+    question: str
 
 
 class RouteReply(BaseModel):
@@ -72,6 +78,10 @@ class LangChainQuestionModel:
     def __init__(self, careful: ChatOpenAI, quick: ChatOpenAI):
         self._careful, self._quick = careful, quick
 
+    def restate(self, question: str, earlier: list[Turn]) -> str:
+        said = "\n".join(tag("turn", f"Hỏi: {t.question}\nĐáp: {t.answer}") for t in earlier)
+        return ask(self._quick, QuestionReply, RESTATE, f"{said}\n{tag('question', question)}").question
+
     def route(self, question: str, today: date) -> Routing:
         reply = ask(self._quick, RouteReply, ROUTE, f"Hôm nay: {today}\n{tag('question', question)}")
         return Routing(reply.route, reply.about_figures, reply.about_texts)
@@ -105,7 +115,7 @@ def ask[Reply: BaseModel](chat: ChatOpenAI, schema: type[Reply], instructions: s
     structured = chat.with_structured_output(schema, method="json_schema", strict=True)
     for _ in range(2):
         try:
-            if (reply := structured.invoke(messages)) is not None:
+            if (reply := structured.invoke(messages, timeout=seconds_left(TIMEOUT_S))) is not None:
                 return reply
         except (ValidationError, OutputParserException) as exc:
             messages = [*messages, ("user", f"Câu trả lời trước sai mẫu JSON: {str(exc)[:500]}")]

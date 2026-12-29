@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal, Protocol
 
+from mi.research.application.run_record import FinishedRun, PastRun
 from mi.research.domain.claims import Sentence
+from mi.research.domain.follow_up import Turn
 from mi.research.domain.trade_question import TradePlan
 
 Route = Literal["numbers", "documents", "both", "out_of_scope"]
@@ -29,8 +31,16 @@ class ModelUnavailable(RuntimeError):
     """The model did not answer, or not in the form asked for."""
 
 
+class OutOfTime(ModelUnavailable):
+    """The time for one question is over."""
+
+
 class QuestionModel(Protocol):
     """Every method raises ModelUnavailable."""
+
+    def restate(self, question: str, earlier: list[Turn]) -> str:
+        """The question so that it can be read without the turns before it."""
+        ...
 
     def route(self, question: str, today: date) -> Routing:
         """Which specialists the question needs."""
@@ -63,4 +73,14 @@ class DocumentSpecialist(Protocol):
 class WebWriter(Protocol):
     def write_from_web(self, question: str, pages: str, problems: list[str]) -> list[Sentence]:
         """The answer from the excerpts only; empty when they do not answer the question. Raises ModelUnavailable."""
+        ...
+
+
+class RunStore(Protocol):
+    """The runs of one person."""
+
+    def save(self, run: FinishedRun) -> None: ...
+
+    def latest(self, limit: int) -> list[PastRun]:
+        """The newest first."""
         ...

@@ -17,6 +17,8 @@ from mi.data_pipeline.infrastructure.postgres.unit_of_work import PostgresUnitOf
 from mi.data_pipeline.infrastructure.sources import connector_for
 from mi.data_pipeline.infrastructure.storage.local import LocalStore
 from mi.entrypoints.settings import REPO_ROOT, RawStoreSettings, Settings
+from mi.research.application.ports import RunStore
+from mi.research.infrastructure.postgres.runs import PostgresRuns
 from mi.retrieval.application.ports import WebSearcher
 from mi.retrieval.application.tools import RetrievalTools
 from mi.retrieval.infrastructure.postgres.connection import connect_gateway
@@ -121,8 +123,10 @@ def web_searcher(settings: Settings) -> WebSearcher | None:
 
 
 @contextmanager
-def question_graph(settings: Settings, web: bool) -> Iterator[QuestionGraph]:
-    """The agent for one question, with its own budget of tool calls. Its trace is sent when the block ends."""
+def question_graph(settings: Settings, web: bool, search: SearchParts | None = None,
+                   on_step: Callable[[str], None] | None = None) -> Iterator[QuestionGraph]:
+    """The agent for one question, with its own budget of tool calls. Its trace is sent when the block ends.
+    search: from search_parts, to load the embedding model once for many questions. on_step: told each step's name."""
     # Imported here: LangChain takes seconds to load, and the other commands do not need it.
     from mi.entrypoints.mcp_server.gateway import Gateway
     from mi.research.infrastructure.llm.document_specialist import LangChainDocumentSpecialist
@@ -132,6 +136,15 @@ def question_graph(settings: Settings, web: bool) -> Iterator[QuestionGraph]:
     role = settings_for("agent", settings.env)
     model = LangChainQuestionModel(careful=chat_model(role, think=True), quick=chat_model(role, think=False))
     specialist = LangChainDocumentSpecialist(chat_model(settings_for("worker", settings.env), think=False))
-    gateway = Gateway(replace(settings, gateway_max_calls=QUESTION_MAX_CALLS))
+    gateway = Gateway(replace(settings, gateway_max_calls=QUESTION_MAX_CALLS), search=search)
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
-        yield QuestionGraph(gateway, model, specialist, specialist if web else None, callbacks)
+        yield QuestionGraph(gateway, model, specialist, specialist if web else None, callbacks, on_step)
+
+
+def run_store(settings: Settings) -> RunStore | None:
+    """None when .env names no tenant and user to keep the runs of."""
+    if not (settings.tenant_id and settings.user_id):
+        return None
+    role = settings_for("agent", settings.env)
+    return PostgresRuns(gateway_connection(settings), settings.user_id, provider=role.provider,
+                        code_version=code_version(), traced=bool(settings.langsmith_key))

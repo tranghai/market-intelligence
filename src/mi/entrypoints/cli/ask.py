@@ -14,7 +14,7 @@ from datetime import date
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import Settings
 from mi.research.application.ports import ModelUnavailable
-from mi.research.application.reply import as_text
+from mi.research.application.reply import bullets, shown
 from mi.shared.infrastructure.llm.roles import LLMConfigError
 
 
@@ -33,14 +33,9 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
     except (ModelUnavailable, LLMConfigError) as exc:
         print(f"DỪNG: {exc}. Kiểm tra bằng: python scripts/llm_check.py")
         return 1
-    if reply.lines:
-        print(as_text(reply.lines))
-    if reply.from_web:
-        print("\nTừ web, chưa kiểm duyệt, không dùng để tính toán:\n" + " ".join(reply.from_web))
-    refused = reply.rejected if args.why else []
-    for title, lines in (("Lưu ý", reply.notes), ("Nguồn", reply.sources), ("Câu bị từ chối", refused)):
-        if lines:
-            print("\n".join([f"\n{title}:", *(f"- {line}" for line in lines)]))
+    print(shown(reply))
+    if args.why and reply.rejected:
+        print("\n" + bullets("Câu bị từ chối", reply.rejected))
     used = "; ".join(f"{model}: {n[0]} token vào, {n[1]} token ra" for model, n in graph.tokens().items())
     print(f"\n{seconds:.1f} giây | {used} | trace LangSmith: {'có' if settings.langsmith_key else 'tắt'}")
     return 0 if reply.lines or reply.from_web else 1

@@ -10,6 +10,7 @@ from mi.research.application.ports import GatewayTools, QuestionModel
 from mi.research.application.rank_trade import rank_trade
 from mi.research.application.trade_figures import Answer
 from mi.research.domain.claims import Claim, Sentence, causes, unbacked
+from mi.research.domain.follow_up import Turn, is_faithful
 from mi.research.domain.trade_question import (
     ALL_GOODS,
     WORLD,
@@ -19,6 +20,12 @@ from mi.research.domain.trade_question import (
     trade_questions,
     with_period_of,
 )
+
+
+def restated(model: QuestionModel, question: str, earlier: list[Turn]) -> str:
+    """The question so that it can be read alone; as it was typed when the model adds or loses a number."""
+    alone = model.restate(question, earlier)
+    return alone if is_faithful(alone, question, earlier) else question
 
 
 def plan_trade(gateway: GatewayTools, model: QuestionModel, question: str, today: date,

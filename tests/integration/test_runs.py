@@ -1,0 +1,65 @@
+"""The history of the chat, written and read as mi_app. The run is invented."""
+import unittest
+from datetime import UTC, datetime, timedelta
+
+import psycopg
+
+from integration import DB_READY, gateway_connection
+from mi.research.application.reply import Reply
+from mi.research.application.run_record import FinishedRun, Step, ToolUse
+from mi.research.infrastructure.postgres.runs import PostgresRuns
+
+NOW = datetime(2026, 12, 29, 9, 0, tzinfo=UTC)
+
+
+@unittest.skipUnless(DB_READY, "needs PGDATABASE (a built database)")
+class RunsTest(unittest.TestCase):
+    def setUp(self):
+        self.admin = psycopg.connect(autocommit=True)
+        self.addCleanup(self.admin.close)
+        self.evidence = str(self.admin.execute("SELECT evidence_id FROM evidence.evidence_items LIMIT 1").fetchone()[0])
+
+    def runs(self, name):
+        """The store of one person in a tenant of their own."""
+        tenant = self.admin.execute("INSERT INTO core.tenants (code, name) VALUES (%s, %s) ON CONFLICT (code) DO UPDATE "
+                                    "SET name = EXCLUDED.name RETURNING tenant_id", (name, name)).fetchone()[0]
+        user = self.admin.execute("INSERT INTO core.app_users (email) VALUES (%s) ON CONFLICT (email) DO UPDATE "
+                                  "SET email = EXCLUDED.email RETURNING user_id", (f"{name}@example.invalid",)).fetchone()[0]
+        conn = gateway_connection()
+        self.addCleanup(conn.close)
+        conn.execute("SELECT set_config('app.tenant_id', %s, false)", (str(tenant),))
+        return PostgresRuns(conn, str(user), provider="nim", code_version="abc", traced=False)
+
+    def finished(self, question, **changes):
+        steps = [Step("read", NOW, 20, [ToolUse("get_evidence", {"evidence_id": self.evidence}, 5, (self.evidence,))])]
+        reply = Reply(["Cà phê giảm 5,3%."], ["Số sơ bộ."], ["Hải quan"], evidence={"Cà phê giảm 5,3%.": (self.evidence,)})
+        return FinishedRun(**{"conversation": "c1", "question": question, "reply": reply, "stopped": None, "steps": steps,
+                              "tokens": {"m": (10, 5)}, "started_at": NOW, "finished_at": NOW + timedelta(seconds=42)} | changes)
+
+    def test_answer_is_kept_with_its_evidence_and_read_again(self):
+        store = self.runs("history-a")
+        store.save(self.finished("Cà phê tăng hay giảm?"))
+        latest = store.latest(5)[0]
+        self.assertEqual((latest.question, latest.seconds), ("Cà phê tăng hay giảm?", 42))
+        self.assertIn("Lưu ý:\n- Số sơ bộ.", latest.answer)
+        kept = self.admin.execute("""
+            SELECT c.text, c.final_support::text, s.node_name, t.tool_name, u.input_tokens
+            FROM research.research_runs r JOIN research.claims c USING (run_id)
+            JOIN research.claim_evidence e USING (claim_id) JOIN research.research_tasks k ON k.run_id = r.run_id
+            JOIN research.agent_steps s ON s.task_id = k.task_id JOIN research.tool_calls t USING (step_id)
+            JOIN ops.llm_usage u ON u.run_id = r.run_id
+            WHERE r.question = 'Cà phê tăng hay giảm?' ORDER BY r.created_at DESC LIMIT 1""").fetchone()
+        self.assertEqual(kept, ("Cà phê giảm 5,3%.", "supported", "read", "get_evidence", 10))
+
+    def test_question_without_an_answer_is_kept_with_the_reason(self):
+        store = self.runs("history-b")
+        store.save(self.finished("?", reply=None, stopped="chưa trả lời xong trong 3 phút"))
+        self.assertIn("3 phút", store.latest(1)[0].answer)
+
+    def test_another_tenant_sees_nothing(self):
+        self.runs("history-c").save(self.finished("Câu của người khác"))
+        self.assertNotIn("Câu của người khác", [r.question for r in self.runs("history-d").latest(50)])
+
+
+if __name__ == "__main__":
+    unittest.main()

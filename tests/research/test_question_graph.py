@@ -1,10 +1,12 @@
 """A question from words to a checked answer, with a made-up model and made-up figures."""
+import time
 import unittest
 from datetime import date
 
-from mi.research.application.ports import Routing
+from mi.research.application.ports import ModelUnavailable, OutOfTime, Routing
 from mi.research.application.reply import as_text
 from mi.research.domain.claims import Sentence
+from mi.research.domain.follow_up import Turn
 from mi.research.domain.trade_question import WORLD, PlanRejected, TradePlan, trade_questions, with_period_of
 from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
 from research.test_answer_from_documents import FakeSpecialist, legal_hit
@@ -47,9 +49,13 @@ PLAN = TradePlan("X", ("COFFEE",), ("DEU",), 2026, 2025, 11)
 
 
 class FakeModel:
-    def __init__(self, *drafts, route="numbers", plan=PLAN, about_texts="", about_figures=""):
+    def __init__(self, *drafts, route="numbers", plan=PLAN, about_texts="", about_figures="", restated=None):
+        self.restated = restated
         self.about_texts, self.about_figures, self.planned = about_texts, about_figures, []
         self.drafts, self.route_reply, self.plan, self.told = list(drafts), route, plan, []
+
+    def restate(self, question, earlier):
+        return self.restated or question
 
     def route(self, question, today):
         return Routing(self.route_reply, self.about_figures, self.about_texts)
@@ -153,6 +159,58 @@ class QuestionGraphTest(GraphTest):
         gateway = FakeGateway()
         self.ask(FakeModel(route="documents"), gateway, FakeSpecialist([Sentence("Tra Điều 5.", (1,))]))
         self.assertNotIn("query_metric", gateway.tools)
+
+
+class ConversationTest(GraphTest):
+    EARLIER = [Turn("Xuất khẩu cà phê 11 tháng năm 2026 là bao nhiêu?", "7.551,5 triệu USD.")]
+
+    def graph(self, model, specialist=None, gateway=None):
+        return QuestionGraph(gateway or FakeGateway(), model, specialist, None, [])
+
+    def test_follow_up_is_read_with_the_turns_before_it(self):
+        model = FakeModel(GOOD, restated="Xuất khẩu cà phê sang Đức 11 tháng năm 2026?")
+        reply = self.graph(model).answer("còn sang Đức?", date(2026, 12, 28), self.EARLIER)
+        self.assertEqual((reply.understood, model.planned), (model.restated, [model.restated]))
+
+    def test_restated_question_with_a_number_nobody_said_is_not_used(self):
+        for restated in ("Xuất khẩu cà phê sang Đức 11 tháng năm 2024?", ""):
+            model = FakeModel(GOOD, restated=restated)
+            self.assertEqual(self.graph(model).answer("còn sang Đức?", date(2026, 12, 28), self.EARLIER).understood, "còn sang Đức?")
+
+    def test_first_question_is_taken_as_it_is(self):
+        self.assertIsNone(self.graph(FakeModel(GOOD, restated="khác")).answer("câu hỏi", date(2026, 12, 28)).understood)
+
+    def test_figures_are_shown_when_the_texts_take_too_long(self):
+        class Slow(FakeSpecialist):
+            def search_more(self, *args, **options):
+                time.sleep(1.5)
+        graph = self.graph(FakeModel(GOOD, route="both"), Slow())
+        reply = graph.answer("câu hỏi", date(2026, 12, 28), limit_s=0.8)
+        self.assertEqual(reply.lines, [GOOD[0].text])
+        self.assertIn("chưa trả lời xong", reply.notes[0])
+
+    def test_nothing_ready_in_time_is_an_error(self):
+        class Slow(FakeModel):
+            def route(self, question, today):
+                time.sleep(0.5)
+        with self.assertRaises(OutOfTime):
+            self.graph(Slow()).answer("câu hỏi", date(2026, 12, 28), limit_s=0.1)
+
+    def test_figures_are_shown_when_the_other_specialist_fails(self):
+        class Broken(FakeSpecialist):
+            def search_more(self, *args, **options):
+                time.sleep(0.3)
+                raise ModelUnavailable("model x không trả lời")
+        reply = self.graph(FakeModel(GOOD, route="both"), Broken()).answer("câu hỏi", date(2026, 12, 28))
+        self.assertEqual(reply.lines, [GOOD[0].text])
+        self.assertIn("model x không trả lời", reply.notes[0])
+
+    def test_steps_tools_and_evidence_are_noted(self):
+        graph = self.graph(FakeModel(GOOD))
+        reply = graph.answer("câu hỏi", date(2026, 12, 28))
+        self.assertEqual([s.name for s in graph.steps], ["route", "plan", "read", "write", "check"])
+        self.assertEqual([t.tool for t in graph.steps[2].tools], ["query_metric"] * 2 + ["get_evidence"] * 2)
+        self.assertEqual(reply.evidence, {GOOD[0].text: ("2026", "2025")})
 
 
 class WebTest(GraphTest):
