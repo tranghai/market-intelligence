@@ -14,6 +14,7 @@ from mi.research.domain.passages import (
     Passage,
     agreements_not_in,
     agreements_without_text,
+    denials_not_in,
     describe_status,
     documents_named,
     names_in,
@@ -29,8 +30,8 @@ MAX_SOURCES = 5
 class Reading:
     """The passages found for one question, numbered from 1 in the order they were found."""
 
-    def __init__(self, gateway: GatewayTools, question: str):
-        self._gateway = gateway
+    def __init__(self, gateway: GatewayTools, question: str, markets: list[str]):
+        self._gateway, self._markets = gateway, markets
         # A text the question names is found even when it is no longer in force, to say so.
         self._with_expired = bool(documents_named(question))
         self.passages: list[Passage] = []
@@ -39,7 +40,7 @@ class Reading:
         """The passages for the query, as text for a model."""
         hits = self._gateway.call("search_documents", query=with_full_numbers(query), agreement=agreement,
                                   k=max(5, 2 * len(agreements_in(query))), as_of=as_of and as_of.isoformat(),
-                                  include_expired=self._with_expired)
+                                  include_expired=self._with_expired, markets=self._markets)
         found = [_passage(h) for h in hits if h["text"]]
         known = {p.evidence_id for p in self.passages}
         self.passages += [p for p in found if p.evidence_id not in known]
@@ -55,8 +56,12 @@ def question_about_texts(question: str, proposed: str) -> str:
     return proposed if proposed.strip() and names_in(proposed) == names_in(question) else question
 
 
-def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist, question: str, today: date) -> Reply:
-    reading = Reading(gateway, question)
+def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist, question: str, today: date,
+                          part: str = "") -> Reply:
+    """part: what a model picked out of the question as its part about texts. The whole question gives the markets."""
+    markets = [p["code"] for p in gateway.call("find_codes", text=question)["partners"]]
+    question = question_about_texts(question, part)
+    reading = Reading(gateway, question, markets)
     first = reading.search(question)
     if missing := agreements_without_text(question, reading.passages):
         return Reply([], [f"Hệ thống chưa có văn bản về {', '.join(missing)}."], [])
@@ -94,14 +99,15 @@ def _problem(sentence: Sentence, question: str, passages: list[Passage]) -> str 
     if not sentence.claims or not all(1 <= n <= len(passages) for n in sentence.claims):
         return "không trỏ tới đúng số thứ tự của đoạn văn bản."
     cited = [passages[n - 1] for n in sentence.claims]
-    absent = not_written(sentence.text, cited, question) + agreements_not_in(sentence.text, cited)
+    absent = [*not_written(sentence.text, cited, question), *agreements_not_in(sentence.text, cited),
+              *denials_not_in(sentence.text, cited)]
     return f"có chi tiết không nằm trong đoạn nó trỏ tới: {', '.join(absent)}." if absent else None
 
 
 def _passage(hit: dict[str, Any]) -> Passage:
     def day(name: str) -> date | None:
         return date.fromisoformat(str(hit[name])[:10]) if hit[name] else None
-    return Passage(hit["evidence_id"], hit["doc_number"], hit["title"], hit["section"], hit["text"],
-                   hit["legal_status"], day("effective_from"), day("in_force_until"),
+    return Passage(hit["evidence_id"], hit["doc_number"], hit["legal_title"] or hit["title"], hit["section"],
+                   hit["text"], hit["legal_status"], day("effective_from"), day("in_force_until"),
                    tuple(hit["repealed_by"] or ()),
                    tuple(re.sub(r"(\d{4})-(\d\d)-(\d\d)", r"\3/\2/\1", t) for t in hit["amended_by"] or ()))

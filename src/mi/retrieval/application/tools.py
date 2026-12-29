@@ -38,7 +38,7 @@ class RetrievalTools:
 
     def search_documents(self, query: str, k: int = 5, **filters: Any) -> list[dict[str, Any]]:
         index, embedder = self.search_parts()
-        return search_documents(self.passages, index, embedder, query, k, tenant=self.tenant, **filters)
+        return search_documents(self.passages, self.names, index, embedder, query, k, tenant=self.tenant, **filters)
 
     def get_evidence(self, evidence_id: str) -> dict[str, Any] | None:
         return get_evidence(self.evidence, evidence_id)

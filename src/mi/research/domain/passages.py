@@ -10,6 +10,8 @@ from mi.shared.domain.legal import agreements_in, doc_numbers_in
 _SHORT_NUMBER = re.compile(r"thông tư\s+(?:số\s+)?(\d{1,3})/(\d{4})(?![/\d])", re.I)
 _AGREEMENT = re.compile(r"\b(?:[A-Z]{1,6}FTA|ATIGA|CEPA)\b")
 _PART = re.compile(r"\b(điều|khoản|chương|phụ lục|điểm|mẫu)\s+(\d+[a-zđ]?|[IVX]+[a-z]?|[a-zđ])(?!\w)", re.I)
+# "Không có cơ chế tự chứng nhận" needs a text that says so: a passage that does not mention it is no proof.
+_DENIAL = re.compile(r"không có (?:cơ chế|quy định|hình thức|yêu cầu|điều khoản)", re.I)
 _DATE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})|ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})", re.I)
 # A number counts with its unit: "10 tháng" is not backed by "10%" or by a date.
 _NUMBER = re.compile(r"(\d+(?:\.\d{3})*(?:,\d+)?)(?:\s*(%|tháng|ngày|năm|giờ|EUR|USD|kg)(?!\w))?", re.I)
@@ -54,6 +56,12 @@ def agreements_without_text(question: str, passages: list[Passage]) -> list[str]
 def agreements_not_in(sentence: str, passages: list[Passage]) -> list[str]:
     """Agreements the sentence speaks about although none of the passages is about them."""
     return [name for name in agreements_in(sentence) if not any(name in p.title or name in p.text for p in passages)]
+
+
+def denials_not_in(sentence: str, passages: list[Passage]) -> list[str]:
+    """Statements that something does not exist which none of the passages makes."""
+    written = " ".join(p.text for p in passages).lower()
+    return [denial for denial in _DENIAL.findall(sentence) if denial.lower() not in written]
 
 
 def describe_status(p: Passage) -> str | None:

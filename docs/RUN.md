@@ -447,7 +447,8 @@ the top of the text or from a file name such as `EVFTA_14-2026_TT-BCT.pdf`. The 
 `search_documents` leaves out texts repealed or not yet in force on `as_of` (default today) unless
 `include_expired` is set. A question that names EVFTA, CPTPP, RCEP or UKVFTA (or the `agreement` argument)
 is searched in that agreement's texts, each agreement on its own, and up to 2 extra hits bring the texts that
-amend or are amended by a hit (`related`). Every hit carries `doc_number` and `legal_status`. To add a text,
+amend or are amended by a hit (`related`). With `markets`, texts whose title in the register names other countries
+only are left out. Every hit carries `doc_number` and `legal_status`. To add a text,
 add it to the YAML file and run the command again.
 
 ## Retrieval Gateway (MCP server)
