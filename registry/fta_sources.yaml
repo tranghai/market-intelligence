@@ -31,3 +31,37 @@ texts:
       "https://www.ecus.vn/FileUpload/images/File/6cd659c4-a169-4e02-801b-a8c22f666105.pdf"]}        # seen_text
   - {name: UKVFTA_02-2021_TT-BCT, doc_number: 02/2021/TT-BCT, min_chars: 60000, min_articles: 25, urls: [
       "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2021/6/33828/35995-1-2021641-64202-2021-tt-bct.pdf"]}  # seen_text
+  # Added 29/12/2026. Rules and procedures only: the long lists of product-specific rules of ACFTA, AJCEP and VKFTA are
+  # separate files that are not here yet. A consolidated text (VBHN) carries the number of the circular it consolidates.
+  - {name: ATIGA_22-2016_TT-BCT, doc_number: 22/2016/TT-BCT, min_chars: 20000, urls: [               # 29/VBHN-BCT
+      "https://trungtamwto.vn/download/24592/29-vbhn-bct.pdf",                                       # unchecked
+      "https://vcci.com.vn/van-ban-phap-luat/thong-tu-222016tt-bct-cua-bo-cong-thuong-ve-viec-thuc-hien-quy-tac-xuat-xu-hang-hoa-trong-hiep-dinh-thuong-mai-hang-hoa-asean"]}
+  - {name: ACFTA_12-2019_TT-BCT, doc_number: 12/2019/TT-BCT, min_chars: 20000, min_articles: 34, urls: [
+      "https://trungtamwto.vn/download/18910/Thông tư Quy tắc xuất xứ trong ACFTA.pdf",              # seen_text 29/12
+      "https://vcci.com.vn/van-ban-phap-luat/thong-tu-122019tt-bct-quy-dinh-ve-quy-tac-xuat-xu-hang-hoa-trong-hiep-dinh-khung-ve-hop-tac-kinh-te-toan-dien-giua-hiep-hoi-cac-quoc-gia-dong-nam-a-va-trung-hoa"]}
+  - {name: AKFTA_49-2025_TT-BCT, doc_number: 49/2025/TT-BCT, min_chars: 20000, urls: [   # 18/VBHN-BCT
+      "https://trungtamwto.vn/download/24075/fta_vnhq_afd60.pdf",                                    # unchecked
+      "https://vbpl.moj.gov.vn/TW/Lists/vbpq/Attachments/187517/tvVanBanGoc_18.2026.VBHN-BCT.doc"]}  # Word 97 file: needs Word
+  - {name: VKFTA_40-2015_TT-BCT, doc_number: 40/2015/TT-BCT, min_chars: 1000, urls: [
+      "https://trungtamwto.vn/download/23214/tt-40_2015_tt-bct.pdf",                                 # unchecked
+      "https://caselaw.vn/van-ban-phap-luat/263246-thong-tu-40-2015-tt-bct-thuc-hien-quy-tac-xuat-xu-trong-hiep-dinh-thuong-mai-tu-do-viet-nam-han-quoc-do-bo-truong-bo-cong-thuong-ban-hanh"]}
+  - {name: VKFTA_PhuLuc1_40-2015_TT-BCT, doc_number: 40/2015/TT-BCT, min_chars: 8000, urls: [
+      "https://trungtamwto.vn/download/23213/phu-luc-1-quy-tac-xuat-xu.pdf"]}                        # unchecked
+  - {name: VKFTA_PhuLuc4_40-2015_TT-BCT, doc_number: 40/2015/TT-BCT, min_chars: 5000, urls: [
+      "https://trungtamwto.vn/download/23209/phu-luc-4-quy-trinh-cap-va-kiem-tra-xuat-xu.pdf",       # unchecked
+      "https://trungtamwto.vn/upload/files/fta/174-da-ky-ket/189-viet-nam---han-quoc/236-van-ban-thuc-thi-cua-/Phụ lục 4 Quy trình cấp và kiểm tra xuất xứ.pdf"]}  # seen_text 29/12
+  - {name: VKFTA_09-2022_TT-BCT, doc_number: 09/2022/TT-BCT, min_chars: 1000, urls: [
+      "https://trungtamwto.vn/download/21642/2022.6.01_09-2022-tt-bct_sua-doi-tt40-2015-vkfta.pdf"]}  # unchecked
+  - {name: AJCEP_37-2022_TT-BCT, doc_number: 37/2022/TT-BCT, min_chars: 20000, min_articles: 36, urls: [
+      "https://trungtamwto.vn/download/22122/thong-tu-quy-tac-xuat-xu-trong-hiep-dinh-ajcep.pdf",    # seen_text 29/12
+      "https://vcci.com.vn/van-ban-phap-luat/thong-tu-372022tt-bct-ve-quy-dinh-quy-tac-xuat-xu-hang-hoa-trong-hiep-dinh-doi-tac-kinh-te-toan-dien-asean-nhat-ban"]}
+  - {name: VJEPA_10-2009_TT-BCT, doc_number: 10/2009/TT-BCT, min_chars: 5000, urls: [               # 09/VBHN-BCT
+      "https://trungtamwto.vn/download/24612/09-vbhn-bct.pdf",                                       # unchecked
+      "https://trungtamwto.vn/upload/files/fta/174-da-ky-ket/187-viet-nam---nhat-ban/244-van-ban-thuc-thi-cua-/TT 10_2009_TT-BCT.pdf"]}  # seen_text 29/12
+  - {name: VJEPA_PhuLuc1_10-2009_TT-BCT, doc_number: 10/2009/TT-BCT, min_chars: 5000, urls: [
+      "https://trungtamwto.vn/download/24613/09-vbhn-bct-kem1.pdf"]}                                 # unchecked
+  - {name: VJEPA_PhuLuc3_10-2009_TT-BCT, doc_number: 10/2009/TT-BCT, min_chars: 3000, urls: [
+      "https://trungtamwto.vn/download/24615/09-vbhn-bct-kem3.pdf"]}                                 # unchecked
+  - {name: CEPA_24-2026_TT-BCT, doc_number: 24/2026/TT-BCT, min_chars: 20000, urls: [    # 49/VBHN-BCT
+      "https://trungtamwto.vn/download/24336/49-vbhn-bct.pdf",                                       # unchecked
+      "https://trungtamwto.vn/download/24058/24-bct.pdf"]}                                           # unchecked

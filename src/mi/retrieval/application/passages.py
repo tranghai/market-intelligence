@@ -83,7 +83,7 @@ def search_documents(reader: PassageReader, names: NameReader, index: VectorInde
 
     agreements = [agreement.strip().upper()] if agreement else agreements_in(query)
     per_agreement = [search.best(k, ids) for a in agreements if (ids := reader.documents_of_agreement(a))]
-    if per_agreement:
+    if agreements:                    # none of the others when a named one has no text
         hits = [h for turn in zip_longest(*per_agreement) for h in turn if h][:k]
     else:
         hits = search.best(k)

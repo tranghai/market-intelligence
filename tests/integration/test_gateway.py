@@ -179,7 +179,7 @@ class GatewayToolsTest(unittest.TestCase):
         before = self.tools.search_documents("cộng gộp xuất xứ theo CPTPP", k=1,
                                   as_of="2019-06-01")             # 06/2020 not in force yet
         self.assertEqual(nums(before), ["03/2019/TT-BCT"])
-        self.assertTrue(ask("cộng gộp theo UKVFTA", k=2))         # nothing loaded for it: whole set
+        self.assertEqual(ask("cộng gộp theo UKVFTA", k=2), [])    # nothing loaded for it: no text of another agreement
 
         # An address found after loading shows in the citation, though the evidence row is append-only.
         ev = self.tools.get_evidence(one[0]["evidence_id"])

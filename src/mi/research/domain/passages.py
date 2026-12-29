@@ -8,7 +8,7 @@ from datetime import date
 from mi.shared.domain.legal import agreements_in, doc_numbers_in
 
 _SHORT_NUMBER = re.compile(r"thông tư\s+(?:số\s+)?(\d{1,3})/(\d{4})(?![/\d])", re.I)
-_AGREEMENT = re.compile(r"\b(?:[A-Z]{1,6}FTA|ATIGA|CEPA)\b")
+_AGREEMENT = re.compile(r"\b(?:[A-Z]{1,6}FTA|ATIGA|AJCEP|VJEPA|CEPA)\b")
 _PART = re.compile(r"\b(điều|khoản|chương|phụ lục|điểm|mẫu)\s+(\d+[a-zđ]?|[IVX]+[a-z]?|[a-zđ])(?!\w)", re.I)
 # "Không có cơ chế tự chứng nhận" needs a text that says so: a passage that does not mention it is no proof.
 _DENIAL = re.compile(r"không có (?:cơ chế|quy định|hình thức|yêu cầu|điều khoản)", re.I)
@@ -48,10 +48,9 @@ def names_in(question: str) -> set[str]:
 
 
 def agreements_without_text(question: str, passages: list[Passage]) -> list[str]:
-    """Agreements the question names that neither the register nor any passage knows."""
-    known = agreements_in(question)
-    return [name for name in dict.fromkeys(_AGREEMENT.findall(question))
-            if name not in known and not any(name in p.text or name in p.title for p in passages)]
+    """Agreements the question names that no passage is about: unknown, not loaded, or without a text on that day."""
+    return [name for name in dict.fromkeys([*agreements_in(question), *_AGREEMENT.findall(question)])
+            if not any(name in p.text or name in p.title for p in passages)]
 
 
 def agreements_not_in(sentence: str, passages: list[Passage]) -> list[str]:

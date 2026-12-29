@@ -17,6 +17,7 @@ from mi.research.application.ports import ModelUnavailable
 from mi.research.domain.claims import Sentence
 from mi.research.infrastructure.llm.prompts import READ_DOCUMENTS, READ_WEB, SEARCH_MORE
 from mi.research.infrastructure.llm.question_model import ask, tag
+from mi.shared.domain.legal import AGREEMENTS
 
 MAX_TURNS = 2                         # the first search is already made
 MAX_SEARCHES = 3
@@ -39,7 +40,7 @@ class LangChainDocumentSpecialist:
     def search_more(self, question: str, today: date, found: str, search: Callable[..., str], *,
                     not_enough: bool = False) -> None:
         @tool
-        def search_documents(query: str, agreement: Literal["EVFTA", "CPTPP", "RCEP", "UKVFTA"] | None = None,
+        def search_documents(query: str, agreement: Literal[AGREEMENTS] | None = None,
                              as_of: date | None = None) -> str:
             """Tìm thêm đoạn văn bản về quy tắc xuất xứ. agreement: chỉ tìm trong một hiệp định.
             as_of: ngày cần xét hiệu lực, dạng YYYY-MM-DD, khi câu hỏi nói về một thời điểm khác hôm nay."""

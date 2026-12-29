@@ -15,7 +15,12 @@ _NUMBER_IN_TEXT = re.compile(
 _NUMBER_IN_NAME = re.compile(
     r"(?<!\d)(\d{1,4})[-_.](\d{4})[-_.]?((?:TT|NĐ|ND|QĐ|QD|TTLT)[-_][A-ZĐ]{2,}(?:[-_][A-ZĐ]{2,})*)", re.IGNORECASE)
 _NUMBER_IN_QUESTION = re.compile(r"\b(\d{1,4})/(\d{4})/([A-ZĐ]{2,}(?:-[A-ZĐ]{2,})+)")
-_AGREEMENTS = re.compile(r"\b(EVFTA|CPTPP|RCEP|UKVFTA)\b", re.IGNORECASE)
+# The agreements with texts in the register, and the certificate of origin that belongs to one agreement alone.
+AGREEMENTS = ("EVFTA", "CPTPP", "RCEP", "UKVFTA", "ATIGA", "ACFTA", "AKFTA", "VKFTA", "AJCEP", "VJEPA", "CEPA")
+_FORMS = {"D": "ATIGA", "E": "ACFTA", "AK": "AKFTA", "VK": "VKFTA", "KV": "VKFTA", "AJ": "AJCEP", "VJ": "VJEPA",
+          "UAE-VN": "CEPA"}
+_NAMED = re.compile(rf"\b(?:(?P<name>{'|'.join(AGREEMENTS)})|(?:mẫu|form)\s+(?P<form>{'|'.join(_FORMS)}))\b",
+                    re.IGNORECASE)
 
 
 def _number(no: str, year: str, body: str) -> str:
@@ -39,8 +44,9 @@ def doc_numbers_in(question: str) -> list[str]:
 
 
 def agreements_in(question: str) -> list[str]:
-    """The trade agreements a question names, in the order it names them."""
-    return list(dict.fromkeys(m.upper() for m in _AGREEMENTS.findall(question)))
+    """The trade agreements a question names, by name or by their certificate ("C/O mẫu E"), in that order."""
+    return list(dict.fromkeys(m["name"].upper() if m["name"] else _FORMS[m["form"].upper()]
+                              for m in _NAMED.finditer(question)))
 
 
 def relation_seen_from(doc_number: str, from_doc: str, relation: str, to_doc: str) -> tuple[str, str]:
