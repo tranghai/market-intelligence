@@ -34,6 +34,16 @@ class UnbackedTest(unittest.TestCase):
         self.assertEqual(self.unbacked("giảm 10,0%", fall), [])
         self.assertEqual(self.unbacked("tăng 10,0%", fall), ["tăng 10,0%"])
 
+    def test_direction_of_an_amount_must_match_too(self):
+        gap = Fact(Decimal(-2 * 10**9), "USD", (NEW, OLD), ())
+        self.assertEqual(unbacked(Claim("thấp hơn 2,00 tỷ USD", (gap,))), [])
+        self.assertEqual(unbacked(Claim("cao hơn 2,00 tỷ USD", (gap,))), ["cao hơn 2,00 tỷ USD"])
+
+    def test_share_is_not_growth(self):
+        part = Fact(Decimal("13.1"), "share", (NEW,), ())
+        self.assertEqual(unbacked(Claim("chiếm 13,1%", (part,))), [])
+        self.assertEqual(unbacked(Claim("tăng 13,1%", (part,))), ["tăng 13,1%"])
+
     def test_plain_numbers_must_come_from_the_period(self):
         self.assertEqual(self.unbacked("11 tháng đầu năm 2026", usd(1)), [])
         self.assertEqual(self.unbacked("12 tháng năm 2027", usd(1)), ["12", "2027"])

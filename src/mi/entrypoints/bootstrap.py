@@ -36,9 +36,9 @@ from mi.shared.infrastructure.qdrant.vector_index import QdrantIndex
 if TYPE_CHECKING:
     from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
 
-# Figures: find_codes twice, and 4 calls for each of 3 pairs of commodity and market. Texts: find_codes,
+# Figures: find_codes twice, and a list of 15 lines against another year, with its sources: 34 more. Texts: find_codes,
 # 7 searches, 5 sources. Web, for a part without an answer: one search and 5 sources.
-QUESTION_MAX_CALLS = 33
+QUESTION_MAX_CALLS = 60
 
 
 def raw_store(settings: RawStoreSettings) -> ObjectStore:

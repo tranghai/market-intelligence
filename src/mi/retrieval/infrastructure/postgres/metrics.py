@@ -33,6 +33,7 @@ ORDER BY d.dataset_code"""
 _TRADE = """
 SELECT d.dataset_code, rg.code AS reporter, pg.code AS partner, pg.name_vi AS partner_name, t.flow_code AS flow,
        c.system_code AS commodity_system, c.code AS commodity, c.name_vi AS commodity_name,
+       pc.code AS commodity_parent,
        t.period_start, t.period_end, t.frequency, t.dimensions, t.trade_value_usd AS value_usd,
        t.net_weight_kg, t.qty AS quantity, t.qty_unit_code AS quantity_unit, t.is_preliminary,
        rel.release_date, t.revision_no,
@@ -43,6 +44,7 @@ JOIN catalog.source_datasets d ON d.dataset_id = t.dataset_id
 JOIN ref.geographies rg ON rg.geo_id = t.reporter_geo_id AND rg.code = %(rep)s
 JOIN ref.geographies pg ON pg.geo_id = t.partner_geo_id
 JOIN ref.classification_codes c ON c.class_id = t.class_id
+LEFT JOIN ref.classification_codes pc ON pc.class_id = c.parent_class_id
 JOIN obs.dataset_releases rel ON rel.release_id = t.release_id
 WHERE t.is_latest AND catalog.can_fetch(d.dataset_id){where}
 ORDER BY t.period_start, d.dataset_code, pg.code, c.code, t.dimensions::text

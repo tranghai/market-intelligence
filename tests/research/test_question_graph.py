@@ -3,10 +3,12 @@ import unittest
 from datetime import date
 
 from mi.research.application.ports import Routing
+from mi.research.application.reply import as_text
 from mi.research.domain.claims import Sentence
-from mi.research.domain.trade_question import WORLD, PlanRejected, TradePlan, trade_questions
+from mi.research.domain.trade_question import WORLD, PlanRejected, TradePlan, trade_questions, with_period_of
 from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
 from research.test_answer_from_documents import FakeSpecialist, legal_hit
+from research.test_compare_trade import row
 
 GOODS, MARKETS = {"COFFEE": "Cà phê"}, {"DEU": "Đức"}
 OFFERED = dict([WORLD]) | MARKETS
@@ -38,9 +40,7 @@ class FakeGateway:
             return {"citation": f"Hải quan {args['evidence_id']}"}
         year = args["period_from"][:4]
         value = {"2026": 1200 * 10**6, "2025": 1500 * 10**6}[year]
-        return {"rows": [{"period_start": f"{year}-01-01", "period_end": f"{year}-11-30", "frequency": "M",
-                          "dimensions": {"ytd_months": 11}, "value_usd": value, "net_weight_kg": None,
-                          "is_preliminary": False, "evidence_id": year}]}
+        return {"rows": [row(int(year), 11, value) | {"evidence_id": year}]}
 
 
 PLAN = TradePlan("X", ("COFFEE",), ("DEU",), 2026, 2025, 11)
@@ -89,6 +89,18 @@ class QuestionGraphTest(GraphTest):
             reply = self.ask(FakeModel(bad, bad))
             self.assertEqual(len(reply.lines), 1)
             self.assertIn("1.200,0 triệu USD, giảm 20,0% so với 1.500,0 triệu USD", reply.lines[0])
+
+    def test_a_list_is_shown_as_code_wrote_it(self):
+        model = FakeModel(plan=TradePlan("X", ("COFFEE",), ("DEU",), 2026, months=11, rank="goods"))
+        class Rows(FakeGateway):
+            def call(self, tool, **args):
+                if tool != "query_metric":
+                    return super().call(tool, **args)
+                return {"rows": [row(2026, 11, 2 * 10**9, commodity="TOTAL", partner="DEU"),
+                                 row(2026, 11, 10**9, partner="DEU")]}
+        reply = self.ask(model, Rows())
+        self.assertEqual((len(reply.lines), model.told), (2, []))
+        self.assertIn("chiếm 50,0%", as_text(reply.lines))
 
     def test_no_data_is_read_for_a_question_out_of_scope(self):
         gateway = FakeGateway()
@@ -206,6 +218,34 @@ class TradeQuestionsTest(unittest.TestCase):
                         {"year": 2027}, {"months": 13}, {"against": 2026}):
             with self.assertRaises(PlanRejected, msg=changes):
                 self.questions(**changes)
+
+    def test_list_of_markets_takes_the_whole_and_one_number_of_lines(self):
+        asked = {"goods": GOODS, "markets": dict([WORLD]), "partners": ("WLD",), "rank": "markets"}
+        largest, = self.questions(**asked)
+        self.assertEqual((largest.whole.partner, largest.top, largest.whole.against), ("WLD", 5, None))
+        fallen, = self.questions(**asked, order="fall")
+        self.assertEqual((fallen.top, fallen.whole.against), (15, 2025))
+
+    def test_list_of_goods_comes_with_the_owners_of_the_whole(self):
+        ranking, whole = self.questions(partners=("DEU",), rank="goods", owners=("fdi",))
+        self.assertEqual((ranking.whole.commodity, ranking.whole.partner), ("TOTAL", "DEU"))
+        self.assertEqual(whole.owners, ("fdi",))
+
+    def test_month_and_first_months_can_be_asked_together(self):
+        self.assertEqual([(q.months, q.month) for q in self.questions(months=2, month=2)], [(None, 2), (2, None)])
+
+    def test_words_of_the_question_decide_between_a_month_and_months(self):
+        for question, months, month in (("3 tháng đầu năm 2026", 3, None), ("tháng 3/2026", None, 3),
+                                        ("trong tháng 03 năm 2026", None, 3), ("đến hết tháng 3 năm 2026", 3, None)):
+            for read in ({"months": 3}, {"month": 3}):
+                got = with_period_of(TradePlan("X", (), (), 2026, **read), question)
+                self.assertEqual((got.months, got.month), (months, month), question)
+        both = TradePlan("X", (), (), 2026, months=3, month=3)
+        self.assertEqual(with_period_of(both, "tháng 3 và 3 tháng đầu năm"), both)
+
+    def test_what_is_left_over_is_not_compared_between_years(self):
+        with self.assertRaisesRegex(PlanRejected, "đổi cách chia nhóm"):
+            self.questions({"OTHER_GOODS": "Hàng hóa khác"}, commodities=("OTHER_GOODS",), against=2025)
 
     def test_too_many_pairs_are_refused(self):
         goods = {c: c for c in "ABCD"}

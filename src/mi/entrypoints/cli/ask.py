@@ -14,6 +14,7 @@ from datetime import date
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import Settings
 from mi.research.application.ports import ModelUnavailable
+from mi.research.application.reply import as_text
 from mi.shared.infrastructure.llm.roles import LLMConfigError
 
 
@@ -33,7 +34,7 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
         print(f"DỪNG: {exc}. Kiểm tra bằng: python scripts/llm_check.py")
         return 1
     if reply.lines:
-        print(" ".join(reply.lines))
+        print(as_text(reply.lines))
     if reply.from_web:
         print("\nTừ web, chưa kiểm duyệt, không dùng để tính toán:\n" + " ".join(reply.from_web))
     refused = reply.rejected if args.why else []

@@ -5,14 +5,24 @@ import re
 from datetime import date
 from typing import Any
 
-from mi.research.application.compare_trade import Answer, compare_trade
+from mi.research.application.compare_trade import compare_trade
 from mi.research.application.ports import GatewayTools, QuestionModel
+from mi.research.application.rank_trade import rank_trade
+from mi.research.application.trade_figures import Answer
 from mi.research.domain.claims import Claim, Sentence, causes, unbacked
-from mi.research.domain.trade_question import ALL_GOODS, WORLD, NotLoaded, TradeQuestion, trade_questions
+from mi.research.domain.trade_question import (
+    ALL_GOODS,
+    WORLD,
+    NotLoaded,
+    Ranking,
+    TradeQuestion,
+    trade_questions,
+    with_period_of,
+)
 
 
 def plan_trade(gateway: GatewayTools, model: QuestionModel, question: str, today: date,
-               about_figures: str = "") -> list[TradeQuestion]:
+               about_figures: str = "") -> list[TradeQuestion | Ranking]:
     """What to read for the question. Raises PlanRejected when the data cannot answer it.
     about_figures: the part of the question a model picked out; used if it has the same goods, markets and numbers."""
     codes = gateway.call("find_codes", text=question)
@@ -24,8 +34,9 @@ def plan_trade(gateway: GatewayTools, model: QuestionModel, question: str, today
     plan = model.plan_trade(question, goods, markets, today)
     if plan is None:
         raise NotLoaded("Câu này cần loại số liệu hoặc phép tính mà hệ thống chưa có. Hiện trả lời được trị giá, "
-                        "lượng và giá bình quân theo mặt hàng, thị trường, cộng dồn từ đầu năm, và so cùng kỳ.")
-    return trade_questions(plan, goods, markets, today.year)
+                        "lượng, giá bình quân, xếp hạng và tỷ trọng theo mặt hàng, thị trường, cho một tháng hay "
+                        "cộng dồn từ đầu năm, so cùng kỳ, và phần của khu vực FDI.")
+    return trade_questions(with_period_of(plan, question), goods, markets, today.year)
 
 
 def question_about_figures(question: str, proposed: str) -> str:
@@ -41,10 +52,11 @@ def _codes(found: dict[str, list[dict[str, Any]]]) -> dict[str, set[str]]:
     return {kind: {c["code"] for c in codes} for kind, codes in found.items()}
 
 
-def read_trade(gateway: GatewayTools, questions: list[TradeQuestion]) -> Answer:
-    answers = [compare_trade(gateway, q) for q in questions]
+def read_trade(gateway: GatewayTools, questions: list[TradeQuestion | Ranking]) -> Answer:
+    answers = [rank_trade(gateway, q) if isinstance(q, Ranking) else compare_trade(gateway, q) for q in questions]
     return Answer([c for a in answers for c in a.claims], list(dict.fromkeys(n for a in answers for n in a.notes)),
-                  list(dict.fromkeys(s for a in answers for s in a.sources)))
+                  list(dict.fromkeys(s for a in answers for s in a.sources)),
+                  any(a.is_list for a in answers))
 
 
 def problems(draft: list[Sentence], claims: list[Claim]) -> list[str]:

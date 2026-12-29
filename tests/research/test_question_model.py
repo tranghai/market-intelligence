@@ -71,9 +71,11 @@ class ServerTest(unittest.TestCase):
 class QuestionModelTest(ServerTest):
     def test_plan_is_read_from_the_reply(self):
         server = self.server('{"supported":true,"flow":"X","commodities":["COFFEE"],"partners":["WLD"],"year":2026,'
-                             '"months":11,"against":2025}')
+                             '"months":11,"month":null,"against":2025,"against_whole_year":false,"rank":"markets",'
+                             '"order":"fall","top":3,"among":null,"owners":["fdi"],"share":true}')
         plan = server.model().plan_trade("cà phê?", {"COFFEE": "Cà phê"}, {"WLD": "Thế giới"}, TODAY)
-        self.assertEqual(plan, TradePlan("X", ("COFFEE",), ("WLD",), 2026, 2025, 11))
+        self.assertEqual(plan, TradePlan("X", ("COFFEE",), ("WLD",), 2026, 2025, 11, owners=("fdi",), share=True,
+                                         rank="markets", order="fall", top=3))
         asked = server.asked[0]["response_format"]["json_schema"]["schema"]["properties"]
         self.assertEqual(asked["commodities"]["items"], {"const": "COFFEE", "type": "string"})
         self.assertEqual(server.asked[0]["temperature"], 0)

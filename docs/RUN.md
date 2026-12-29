@@ -483,8 +483,9 @@ python -m mi ask "Xuất khẩu cà phê 11 tháng năm 2026 tăng hay giảm so
 ```
 
 It needs `MI_GATEWAY_DSN` and the key of the provider in `MI_LLM_PROVIDER`. It answers questions about value, weight and
-average price by commodity and market, for the first months of a year or a whole year, alone or against the same
-months of another year; and questions about rules of origin from the loaded FTA texts, which need Qdrant and the
+average price by commodity and market, for one month, the first months of a year or a whole year, alone or against the
+same period of another year; lists of the largest markets or groups of goods, of those that grew most or fell; shares;
+and the part of foreign-invested companies, which Customs gives for all goods together only. It also answers questions about rules of origin from the loaded FTA texts, which need Qdrant and the
 embedding model. For anything else it says what is missing. `--why` also prints the sentences of the model that were
 refused.
 
