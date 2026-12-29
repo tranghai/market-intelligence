@@ -57,6 +57,13 @@ tháng {month_word} đạt 44,00 tỷ USD. Tính chung {n} tháng năm {year}, k
 <p>Về thị trường xuất, nhập khẩu hàng hóa {n} tháng năm {year}, Hoa Kỳ là thị trường xuất khẩu lớn nhất
 của Việt Nam với kim ngạch đạt 150,00 tỷ USD. Trung Quốc là thị trường nhập khẩu lớn nhất của Việt Nam
 với kim ngạch đạt 200,00 tỷ USD. Xứ Sở là thị trường nhập khẩu lớn nhất thứ hai đạt 1,00 tỷ USD.</p>
+<p>Tổng mức bán lẻ hàng hóa và doanh thu dịch vụ tiêu dùng theo giá hiện hành tháng {month_word} năm {year} ước đạt
+600,5 nghìn tỷ đồng, tăng 2,0% so với tháng trước và tăng 12,5% so với cùng kỳ năm trước. Tính chung {n} tháng năm {year},
+tổng mức bán lẻ hàng hóa và doanh thu dịch vụ tiêu dùng theo giá hiện hành ước đạt 6.100,0 nghìn tỷ đồng, tăng 10,1% so với
+cùng kỳ năm trước, nếu loại trừ yếu tố giá tăng 7,0%.</p>
+<p><em>Vận tải hàng hóa</em> tháng {month_word} ước đạt 250,3 triệu tấn hàng hóa vận chuyển, tăng 2,2% so với tháng trước
+và 50,0 tỷ tấn.km luân chuyển. Tính chung {n} tháng năm {year}, vận tải hàng hóa ước đạt 2.500,8 triệu tấn hàng hóa vận
+chuyển, tăng 9,0% so với cùng kỳ năm trước.</p>
 <p>c) Chỉ số giá tiêu dùng</p><p>CPI tăng 0,1%.</p>
 </article><div class="date-of-issue">Ngày đăng: <span>{published}</span></div></body></html>"""
 

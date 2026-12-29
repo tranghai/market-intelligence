@@ -4,6 +4,7 @@
 # Từ 0.2 (19/12/2026): câu xuất khẩu dùng đúng mã dataset trong catalog (registry/w1_export.yaml).
 # Các mã của tuần 2-4 (WB_PORT_TEU, METRIC_PUBLIC...) còn là tên tạm cho tới khi dataset được đăng ký.
 # Từ 22/12/2026 phần xuất khẩu có bản có đáp án: export_w1.yaml, dùng bản đó.
+# Từ 29/12/2026 bảy câu của ba ngành còn lại có đáp án và phép kiểm số: sectors_w2.yaml, chưa duyệt.
 version: 0.2
 questions:
   # ---------- Xuất khẩu (lát tuần 1) ----------

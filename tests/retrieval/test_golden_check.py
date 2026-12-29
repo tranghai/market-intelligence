@@ -49,6 +49,14 @@ class GoldenSetTest(unittest.TestCase):
         self.assertEqual(golden_check.judge({**check, "dimensions": {"ytd_months": 4}},
                                             [{**row, "dimensions": {"ytd_months": 4}}])["state"], "PASS")
 
+    def test_judge_an_indicator(self):
+        check = {"dataset": "X", "indicator": "PORT_CONTAINER_TEU", "start": "2024-01-01", "end": "2024-12-31", "value": 30}
+        row = {"period_start": "2024-01-01", "period_end": "2024-12-31", "dimensions": {}, "value": 30, "evidence_id": "e"}
+        self.assertEqual(golden_check.query_args(check)["metric"], "PORT_CONTAINER_TEU")
+        self.assertEqual(golden_check.judge(check, [row])["state"], "PASS")
+        self.assertEqual(golden_check.judge(check, [{**row, "value": 31}])["state"], "DIFF")
+        self.assertEqual(golden_check.judge(check, [{**row, "period_end": "2024-11-30"}])["state"], "MISSING")
+
     def test_run_marks_pending(self):
         data = {"questions": [{"id": "A", "pending": "no texts"},
                               {"id": "B", "checks": [{"dataset": "X", "partner": "USA", "commodity": "TOTAL",

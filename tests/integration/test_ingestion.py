@@ -15,6 +15,7 @@ from mi.data_pipeline.application.ports.sources import Response
 from mi.data_pipeline.infrastructure.sources import customs
 from mi.data_pipeline.infrastructure.sources.comtrade import M49_TO_ISO3
 from mi.data_pipeline.infrastructure.storage.local import LocalStore
+from mi.entrypoints.settings import REGISTRY_DIR
 
 
 @unittest.skipUnless(DB_READY, "needs PGDATABASE (a built database)")
@@ -194,7 +195,7 @@ class RunnerTest(unittest.TestCase):
         self.approve("VN_NSO_SOCIOECON_MONTHLY")
         s = self.go("VN_NSO_SOCIOECON_MONTHLY")
         self.assertIn(s.state, ("SUCCEEDED", "PARTIAL_SUCCESS"), s)
-        self.assertEqual((s.records_fetched, s.rows_new), (2, 20), s)   # 2 newest reports x 10 figures
+        self.assertEqual((s.records_fetched, s.rows_new), (2, 32), s)   # 2 newest reports x (10 trade + 6 services)
         nov = """SELECT t.trade_value_usd FROM obs.trade_flows t JOIN catalog.source_datasets d USING (dataset_id)
                  WHERE d.dataset_code = 'VN_NSO_SOCIOECON_MONTHLY' AND t.is_latest AND t.flow_code = 'X'
                    AND t.period_start = '2026-11-01' AND t.dimensions = '{}'::jsonb"""
@@ -210,12 +211,34 @@ class RunnerTest(unittest.TestCase):
                                      AND r.release_date = '2026-12-03' AND r.reference_period = '2026-11'"""), 1)
         # Same pages again: nothing new. A changed November figure: one revision, one new quote.
         s = self.go("VN_NSO_SOCIOECON_MONTHLY")
-        self.assertEqual((s.rows_new, s.rows_revised, s.rows_unchanged), (0, 0, 20), s)
+        self.assertEqual((s.rows_new, s.rows_revised, s.rows_unchanged), (0, 0, 32), s)
         self.apis.nso_nov_export = "65,40"
         s = self.go("VN_NSO_SOCIOECON_MONTHLY")
         self.apis.nso_nov_export = "65,32"
         self.assertEqual((s.rows_new, s.rows_revised), (0, 1), s)
         self.assertEqual(str(self.q(nov)), "65400000000.00")
+        rows = self.conn.execute("""SELECT i.indicator_code, o.period_start::text, o.value FROM obs.indicator_observations o
+                                    JOIN ref.indicators i USING (indicator_id) JOIN catalog.source_datasets d USING (dataset_id)
+                                    WHERE d.dataset_code = 'VN_NSO_SOCIOECON_MONTHLY' AND o.is_latest
+                                      AND o.period_end = '2026-11-30' ORDER BY 1, 2""").fetchall()
+        self.assertEqual([(code, start, float(value)) for code, start, value in rows], [
+            ("FREIGHT_TONNES", "2026-01-01", 2_500_800_000), ("FREIGHT_TONNES", "2026-11-01", 250_300_000),
+            ("RETAIL_SERVICES_GROWTH", "2026-01-01", 10.1), ("RETAIL_SERVICES_GROWTH", "2026-11-01", 12.5),
+            ("RETAIL_SERVICES_REVENUE", "2026-01-01", 6_100_000), ("RETAIL_SERVICES_REVENUE", "2026-11-01", 600_500)])
+
+    def test_9_figures_copied_by_hand(self):
+        """The file of the registry, twice: every figure once, each with its page and its sentence."""
+        file = {"files": [str(REGISTRY_DIR / "sector_figures.yaml")]}
+        self.approve("VN_ECOMMERCE_FIGURES")
+        s = self.go("VN_ECOMMERCE_FIGURES", override=file)
+        self.assertEqual((s.state, s.records_fetched, s.rows_skipped), ("SUCCEEDED", 6, 0), s)
+        self.assertEqual(self.go("VN_ECOMMERCE_FIGURES", override=file).rows_unchanged, s.rows_new)
+        url, quote = self.conn.execute(
+            """SELECT e.source_url, e.locator->>'quote' FROM evidence.evidence_items e
+               JOIN obs.indicator_observations o ON o.observation_id = e.target_id JOIN ref.indicators i USING (indicator_id)
+               WHERE i.indicator_code = 'ECOM_B2C_SHARE' AND o.period_start = '2025-01-01'""").fetchone()
+        self.assertIn("congthuong.vn", url)
+        self.assertIn("11%", quote)
 
     def customs(self, code, tables, urls=None):
         """Run a Customs dataset on made-up tables written as files (the PDF reading is replaced)."""

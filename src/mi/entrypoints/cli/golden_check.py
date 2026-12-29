@@ -50,10 +50,15 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
 def _line(r: dict[str, Any]) -> str:
     line = f"{r['state']:10} {r['id']:7} {r['label']}"
     if r["state"] in ("PASS", "DIFF") and "expected" in r:
-        line += f"  expected {r['expected']:,.0f} got {r['got']:,.0f}"
+        line += f"  expected {_number(r['expected'])} got {_number(r['got'])}"
         if r.get("preliminary"):
             line += " (preliminary)"
     for key in ("found", "missing", "not_loaded", "stale"):
         if r.get(key):
             line += f"  {key}: {', '.join(r[key])}"
     return line
+
+
+def _number(value: float) -> str:
+    """Trade values to the dollar, small ones such as a percentage with their decimals."""
+    return f"{value:,.0f}" if value >= 1000 else f"{value:g}"

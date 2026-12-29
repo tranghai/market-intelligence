@@ -1,4 +1,4 @@
-"""NSO monthly socio-economic report: the goods trade section.
+"""NSO monthly socio-economic report: goods trade, retail sales and freight.
 
 The National Statistics Office (nso.gov.vn) posts one report a month, as a web page.
 Its trade part ("Xuất, nhập khẩu hàng hóa") is prose, not a table, so each figure is
@@ -19,6 +19,9 @@ figures are Customs' preliminary numbers given to NSO before the month closes):
   * year to date by ownership, dimensions {"ytd_months": n, "ownership": "domestic"|"fdi"};
   * the largest export market and the largest import market, year to date.
 Balances and shares are not stored: they follow from the stored values.
+
+Retail sales (with their growth, as NSO publishes it) and freight, of the month and of the year to date, go to
+obs.indicator_observations; the period tells the two apart.
 """
 from __future__ import annotations
 
@@ -32,7 +35,7 @@ from typing import Any
 
 from mi.data_pipeline.application.ports.sources import HttpClient
 from mi.data_pipeline.domain.ingestion import FetchContext, ParsedBatch, RawRecord, Release
-from mi.data_pipeline.domain.observations import TradePoint
+from mi.data_pipeline.domain.observations import IndicatorPoint, TradePoint
 
 LISTING_URL = "https://www.nso.gov.vn/tag/bao-cao-tinh-hinh-kinh-te-xa-hoi-hang-thang/"
 VNM = ("ISO3166", "VNM")
@@ -222,6 +225,35 @@ def parse_report(page_html: str, *,  # noqa: C901 - to be split
     return points, skipped
 
 
+_RETAIL = r"[Tt]ổng mức bán lẻ hàng hóa và doanh thu dịch vụ tiêu dùng theo giá hiện hành"
+_GROWTH = r"[^.]*?tăng (\d+(?:,\d+)?)% so với cùng kỳ năm trước"
+# (indicator, what one printed unit is, sentence of the month, sentence of the year to date)
+SERVICES = [
+    ("RETAIL_SERVICES_REVENUE", 1000, _RETAIL + rf" tháng [^.]*?đạt {NUM} nghìn tỷ đồng",
+     rf"Tính chung [^.]*?, {_RETAIL}[^.]*? đạt {NUM} nghìn tỷ đồng"),
+    ("RETAIL_SERVICES_GROWTH", 1, _RETAIL + rf" tháng [^.]*?đạt [\d.,]+ nghìn tỷ đồng{_GROWTH}",
+     rf"Tính chung [^.]*?, {_RETAIL}[^.]*? đạt [\d.,]+ nghìn tỷ đồng{_GROWTH}"),
+    ("FREIGHT_TONNES", 10**6, rf"Vận tải hàng hóa tháng [^.]*? đạt {NUM} triệu tấn hàng hóa vận chuyển",
+     rf"Tính chung [^.]*?, vận tải hàng hóa [^.]*?đạt {NUM} triệu tấn hàng hóa vận chuyển"),
+]
+
+
+def parse_services(page_html: str, *, year: int, month: int) -> tuple[list[IndicatorPoint], list[dict[str, Any]]]:
+    """Retail sales and freight of the month and of the year to date. In January the two are one."""
+    text, points, skipped = to_text(page_html), [], []
+    last = date(year, month, calendar.monthrange(year, month)[1])
+    for code, times, *sentences in SERVICES:
+        for start, sentence in zip((date(year, month, 1), date(year, 1, 1)), sentences, strict=True):
+            if not (m := re.search(sentence, text)):
+                skipped.append({"reason": "figure_not_found", "indicator": code, "from": start.isoformat()})
+                continue
+            points.append(IndicatorPoint(
+                indicator=("code", code), geo=VNM, period_start=start, period_end=last, frequency="M",
+                value=vn_number(m.group(1)) * times, reference_period=f"{year}-{month:02d}",
+                locator={"quote": _sentence(text, m.start(1))}))
+    return points, skipped
+
+
 class MonthlyReportConnector:
     def fetch(self, ctx: FetchContext, http: HttpClient) -> Iterator[RawRecord]:
         cfg = ctx.config
@@ -249,7 +281,9 @@ class MonthlyReportConnector:
         points, skipped = parse_report(record.payload.decode("utf-8", "replace"),
                                        year=record.meta["year"], month=record.meta["month"])
         out.trades.extend(points)
-        out.skipped.extend(skipped)
+        out.indicators, not_found = parse_services(record.payload.decode("utf-8", "replace"),
+                                                   year=record.meta["year"], month=record.meta["month"])
+        out.skipped.extend([*skipped, *not_found])
         return out
 
     def get_next_cursor(self, ctx: FetchContext, fetched: list[RawRecord]) -> dict[str, Any]:

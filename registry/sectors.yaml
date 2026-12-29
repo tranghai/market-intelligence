@@ -1,0 +1,32 @@
+# Datasets of the other three industries: maritime, e-commerce, food and beverage service. Mirrors migration 0021.
+# Same rules as w1_export.yaml: approval is not set here, a person reads the terms and runs catalog.approve_dataset(...).
+# The figures of the four *_FIGURES datasets are in sector_figures.yaml.
+
+datasets:
+  - dataset_code: WB_WDI_SECTORS
+    source_code: WORLDBANK
+    access_method: api
+    endpoint: https://api.worldbank.org/v2/country/VNM/indicator/IS.SHP.GOOD.TU?format=json
+    frequency: annual
+    schedule_cron: "0 6 1 * *"
+    license: CC-BY-4.0
+    content_retention: full_text
+    policy: {allow_domains: [api.worldbank.org], min_interval_s: 1, daily_quota: 100}
+    rights: {may_embed: false, excerpt_max_chars: 300, cite_only: false}
+    connector: mi.connectors.worldbank:IndicatorConnector   # ports and internet use; VNM, THA, MYS, SGP, IDN, PHL
+
+  - &figures
+    dataset_code: VN_PORT_FIGURES
+    source_code: VN_VIMAWA
+    access_method: manual_upload
+    endpoint: null
+    frequency: irregular
+    license: null
+    content_retention: full_text
+    policy: {allow_domains: [], min_interval_s: 1, daily_quota: 100}
+    rights: {may_embed: false, excerpt_max_chars: 300, cite_only: false}
+    connector: mi.connectors.figures:ReviewedFiguresConnector
+
+  - {<<: *figures, dataset_code: VN_VPA_CONTAINER_FIGURES, source_code: VN_VPA}
+  - {<<: *figures, dataset_code: VN_ECOMMERCE_FIGURES, source_code: VN_MOIT}
+  - {<<: *figures, dataset_code: VN_NSO_RETAIL_FIGURES, source_code: VN_NSO, license: NSO-cite-source}
