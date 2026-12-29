@@ -527,6 +527,25 @@ python -m mi trade "xăng dầu" --imports --year 2025 --against 2024
 No model is used. Every number in the answer comes from the database or is calculated from numbers that do, and the
 sources are listed under it. It needs `MI_GATEWAY_DSN`.
 
+## Golden set: check the agent
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\agent_check.ps1     # everything below, with one log
+python -m mi agent-check --judge                      # 37 questions, one answer after another
+python -m mi agent-check --only EXP-03
+python -m mi cost logs\agent_check_<time>.jsonl       # tokens, cost of a question, a month, first-year ROI
+python -m mi ragas logs\agent_check_<time>.jsonl      # faithfulness and context recall of 5 answers about texts
+```
+
+`evals/golden/agent_expect.yaml` holds the signs of a right answer: numbers and names it must have, and must not have.
+`agent-check` looks for them and says ĐẠT, SAI, CHƯA CÓ (the agent said that the data is missing although an answer was
+expected) or LỖI (the model did not answer). The web is left out, so that an answer rests on the loaded data only.
+`--judge` lets the judge model read each answer next to the approved one; only where it disagrees with the signs is that
+printed, for a person to look at. `--keep <file> --resume` goes on after a stop.
+
+`cost` takes tokens and the share of right answers from that file, and prices and assumptions from `evals/costs.yaml`.
+Every assumption there is marked `assumed`; `--minutes-by-hand` replaces the most important one after an interview.
+
 ## Golden set: check the expected answers against the database
 
 `evals/golden/export_w1.yaml` holds the week 1 export questions with their expected

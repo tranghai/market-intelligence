@@ -9,6 +9,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REGISTRY_DIR = REPO_ROOT / "registry"
 GOLDEN_DIR = REPO_ROOT / "evals" / "golden"
+COSTS_FILE = REPO_ROOT / "evals" / "costs.yaml"
+LOGS_DIR = REPO_ROOT / "logs"
 
 
 def load_dotenv(path: str | Path = ".env") -> None:
@@ -77,6 +79,7 @@ class Settings:
     @classmethod
     def load(cls, dotenv: str | Path = ".env") -> Settings:
         load_dotenv(dotenv)
+        os.environ.setdefault("RAGAS_DO_NOT_TRACK", "true")      # RAGAS reports its use to its makers otherwise
         return cls.from_env(os.environ)
 
     def secret(self, ref: str) -> str | None:

@@ -36,6 +36,8 @@ from mi.shared.infrastructure.llm.roles import settings_for
 from mi.shared.infrastructure.qdrant.vector_index import QdrantIndex
 
 if TYPE_CHECKING:
+    from mi.research.infrastructure.evaluation.ragas_scores import RagasJudge
+    from mi.research.infrastructure.llm.answer_judge import LangChainJudge
     from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
 
 # Figures: find_codes twice, and a list of 15 lines against another year, with its sources: 34 more. Texts: find_codes,
@@ -139,6 +141,18 @@ def question_graph(settings: Settings, web: bool, search: SearchParts | None = N
     gateway = Gateway(replace(settings, gateway_max_calls=QUESTION_MAX_CALLS), search=search)
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
         yield QuestionGraph(gateway, model, specialist, specialist if web else None, callbacks, on_step)
+
+
+def answer_judge(settings: Settings) -> LangChainJudge:
+    from mi.research.infrastructure.llm.answer_judge import LangChainJudge
+    from mi.research.infrastructure.llm.question_model import chat_model
+    return LangChainJudge(chat_model(settings_for("judge", settings.env), think=False))
+
+
+def ragas_judge(settings: Settings) -> RagasJudge:
+    """Raises ModuleNotFoundError without the eval extra."""
+    from mi.research.infrastructure.evaluation.ragas_scores import RagasJudge
+    return RagasJudge(settings_for("judge", settings.env))
 
 
 def run_store(settings: Settings) -> RunStore | None:

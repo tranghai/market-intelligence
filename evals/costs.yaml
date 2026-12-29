@@ -1,0 +1,13 @@
+# Giá và giả định để tính chi phí và ROI: python -m mi cost
+# measured: đo được. price: giá công bố. assumed: giả định, phải thay sau khi phỏng vấn người làm xuất khẩu.
+prices:                                # USD cho 1 triệu token vào và ra
+  - {model: qwen4-35b-a3b, input: 0.06, output: 0.36, source: "https://getdeploying.com/llms/qwen4-35b-a3b (Alibaba Cloud)", read: 2026-12-29}
+  - {model: gpt-6-luna, input: 0.10, output: 0.50, source: "https://getdeploying.com/llms/gpt-6-luna (OpenAI)", read: 2026-12-29}
+  - {model: gpt-6.1-sol, input: 2.00, output: 10.00, source: "https://anotherwrapper.com/tools/llm-pricing/gpt-6.1-sol (OpenAI)", read: 2026-12-29}
+usd_vnd: {value: 26300, kind: assumed}
+questions_per_month: {value: 300, kind: assumed}             # một phòng xuất khẩu 5 người, mỗi người khoảng 3 câu một ngày làm việc
+minutes_by_hand: {value: 25, kind: assumed}                  # tìm số trên trang Hải quan hoặc tra thông tư, rồi ghi nguồn
+minutes_to_review: {value: 5, kind: assumed}                 # người dùng đọc lại câu trả lời và bấm thử nguồn
+hourly_cost_vnd: {value: 100000, kind: assumed}              # lương và chi phí kèm theo của một nhân viên nghiệp vụ
+server_usd_per_month: {value: 60, kind: assumed}             # máy chủ cho PostgreSQL, Qdrant, MinIO
+build_hours: {value: 160, kind: assumed}                     # công một người làm phần tuần 1, tính theo hourly_cost_vnd x 2

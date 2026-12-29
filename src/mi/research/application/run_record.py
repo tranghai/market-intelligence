@@ -15,6 +15,7 @@ class ToolUse:
     ms: int
     evidence_ids: tuple[str, ...]
     error: str | None = None
+    passages: tuple[str, ...] = ()    # of legal texts that were read; for grading, not kept in the database
 
 
 @dataclass
