@@ -11,6 +11,8 @@ about the markets asked for, and drops out.
 
 Agreements: when one is given, or the question names some, only their texts are searched, each agreement on its
 own, and the hits take turns, so a comparison sees all of them. When none of them has a loaded text there are no hits.
+Document: when a number is given, only that text is searched, and nothing is added.
+
 After the k hits come up to MAX_RELATED more: one passage from each text that amends, corrects or is amended by a text
 found, or that the question names. "related" says why it is there."""
 from __future__ import annotations
@@ -75,12 +77,15 @@ def search_documents(reader: PassageReader, names: NameReader, index: VectorInde
                      k: int = 5, *,
                      dataset: str | None = None, tenant: str | None = None, as_of: str | None = None,
                      include_expired: bool = False, agreement: str | None = None,
-                     markets: list[str] | None = None) -> list[Hit]:
+                     markets: list[str] | None = None, document: str | None = None) -> list[Hit]:
     k = max(1, min(int(k), MAX_HITS))
     day = (date.fromisoformat(as_of) if as_of else date.today()).isoformat()
     search = _Search(reader, index, embedder.embed([query])[0], dataset, tenant, day, include_expired,
                      markets or [], names)
 
+    if document:
+        ids = reader.documents_numbered(document)
+        return search.best(k, ids) if ids else []
     agreements = [agreement.strip().upper()] if agreement else agreements_in(query)
     per_agreement = [search.best(k, ids) for a in agreements if (ids := reader.documents_of_agreement(a))]
     if agreements:                    # none of the others when a named one has no text

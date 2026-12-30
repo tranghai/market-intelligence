@@ -7,7 +7,14 @@ from mi.research.application.ports import ModelUnavailable, OutOfTime, Routing
 from mi.research.application.reply import as_text
 from mi.research.domain.claims import Sentence
 from mi.research.domain.follow_up import Turn
-from mi.research.domain.trade_question import WORLD, PlanRejected, TradePlan, trade_questions, with_period_of
+from mi.research.domain.trade_question import (
+    WORLD,
+    PlanRejected,
+    TradePlan,
+    trade_questions,
+    with_owners_of,
+    with_period_of,
+)
 from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
 from research.test_answer_from_documents import FakeSpecialist, legal_hit
 from research.test_compare_trade import row
@@ -300,6 +307,12 @@ class TradeQuestionsTest(unittest.TestCase):
                 self.assertEqual((got.months, got.month), (months, month), question)
         both = TradePlan("X", (), (), 2026, months=3, month=3)
         self.assertEqual(with_period_of(both, "tháng 3 và 3 tháng đầu năm"), both)
+
+    def test_owners_named_in_the_question_are_not_left_out(self):
+        for question, owners in (("5 nhóm hàng lớn nhất và tỷ trọng khu vực FDI?", ("fdi",)), ("giá gạo trong nước", ()),
+                                 ("khu vực FDI và khu vực trong nước tăng bao nhiêu?", ("fdi", "domestic"))):
+            self.assertEqual(with_owners_of(TradePlan("X", (), (), 2026), question).owners, owners)
+        self.assertEqual(with_owners_of(TradePlan("X", (), (), 2026, owners=("fdi",)), "FDI?").owners, ("fdi",))
 
     def test_what_is_left_over_is_not_compared_between_years(self):
         with self.assertRaisesRegex(PlanRejected, "đổi cách chia nhóm"):

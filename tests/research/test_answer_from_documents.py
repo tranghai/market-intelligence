@@ -78,6 +78,8 @@ class AnswerFromDocumentsTest(unittest.TestCase):
 
     def test_a_denial_needs_a_passage_that_makes_it(self):
         draft = [Sentence("EVFTA không có cơ chế tự chứng nhận.", (1,))]
+        other = [Sentence("EVFTA không có tự chứng nhận xuất xứ.", (1,))]
+        self.assertEqual(self.answer(FakeSpecialist(other, other), [NEW]).lines, [])
         self.assertEqual(self.answer(FakeSpecialist(draft, draft), [NEW]).lines, [])
         says_so = legal_hit("p2", "14/2026/TT-BCT", "Không có cơ chế tự chứng nhận cho lô hàng này.")
         self.assertEqual(self.answer(FakeSpecialist(draft), [says_so]).lines, [draft[0].text])
@@ -137,15 +139,21 @@ class AnswerFromDocumentsTest(unittest.TestCase):
                            ("Phụ lục IV của 03/2019/TT-BCT đã bị 06/2020/TT-BCT thay.", False)):
             reply = self.answer(FakeSpecialist([Sentence(text, (1, 2))]), [old], [new], question="CPTPP quy định gì?")
             self.assertEqual((reply.lines, note in reply.notes), ([text], told))
-        self.assertIn("03/2019/TT-BCT CPTPP", self.gateway.asked[1]["query"])
+        self.assertEqual(self.gateway.asked[1]["agreement"], "CPTPP")
 
     def test_question_about_a_whole_text_is_searched_chapter_by_chapter(self):
         self.answer(FakeSpecialist([GOOD]), [NEW], question="Thông tư 14/2026/TT-BCT quy định những nội dung chính nào?")
-        self.assertIn("Cộng gộp 14/2026/TT-BCT", [a["query"] for a in self.gateway.asked])
+        self.assertIn(("Cộng gộp", "14/2026/TT-BCT"), [(a["query"], a.get("document")) for a in self.gateway.asked])
 
     def test_question_about_proof_of_origin_also_looks_for_the_name_of_the_form(self):
         self.answer(FakeSpecialist([GOOD]), [NEW], question="C/O EVFTA có hiệu lực bao lâu?")
-        self.assertIn("Mẫu C/O", self.gateway.asked[1]["query"])
+        self.assertEqual([a["agreement"] for a in self.gateway.asked[1:]], ["EVFTA", "EVFTA"])
+        self.assertIn("Mẫu C/O", self.gateway.asked[2]["query"])
+
+    def test_not_more_than_is_not_less_than(self):
+        for text, shown in (("Lô hàng dưới 6.000 EUR.", False), ("Lô hàng không quá 6.000 EUR.", True)):
+            draft = [Sentence(text, (1,))]
+            self.assertEqual(bool(self.answer(FakeSpecialist(draft, draft), [NEW]).lines), shown)
 
     def test_a_question_about_four_agreements_gets_two_passages_for_each(self):
         self.answer(FakeSpecialist([GOOD]), [NEW], question="So sánh C/O của EVFTA, CPTPP, RCEP và UKVFTA?")

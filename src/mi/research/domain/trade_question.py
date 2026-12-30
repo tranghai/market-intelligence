@@ -14,6 +14,8 @@ MAX_LISTED = 15
 LISTED = 5                            # when the question names no number
 
 Owner = Literal["fdi", "domestic"]
+_OWNER_WORDS: dict[Owner, str] = {"fdi": r"\bFDI\b|vốn đầu tư nước ngoài",
+                                "domestic": r"(?:khu vực|doanh nghiệp) trong nước"}
 Order = Literal["value", "growth", "fall"]
 
 
@@ -99,6 +101,12 @@ def with_period_of(plan: TradePlan, question: str) -> TradePlan:
     if says(alone, plan.months) and not says(first, plan.months):
         return replace(plan, months=None, month=plan.months)
     return plan
+
+
+def with_owners_of(plan: TradePlan, question: str) -> TradePlan:
+    """The foreign-invested or domestic part, when the question names it and the model left it out."""
+    named = [owner for owner, words in _OWNER_WORDS.items() if re.search(words, question, re.I)]
+    return replace(plan, owners=tuple(dict.fromkeys([*plan.owners, *named])))
 
 
 def _check_codes(plan: TradePlan, commodities: Mapping[str, str], partners: Mapping[str, str]) -> None:

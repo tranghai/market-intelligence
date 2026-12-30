@@ -15,15 +15,15 @@ from mi.research.domain.passages import (
     agreements_without_text,
     describe_status,
     documents_named,
+    lookups_beside,
     names_in,
     replaced_annexes,
-    searches_beside,
     with_full_numbers,
 )
 from mi.shared.domain.legal import agreements_in
 
 MAX_SOURCES = 5
-BESIDE = 2                            # passages for each search besides the question
+BESIDE = 2                            # passages for each lookup besides the question
 
 
 class Reading:
@@ -35,23 +35,24 @@ class Reading:
         self._with_expired = bool(documents_named(question))
         self.passages: list[Passage] = []
 
-    def search(self, query: str, agreement: str | None = None, as_of: date | None = None, k: int | None = None) -> str:
+    def search(self, query: str, agreement: str | None = None, as_of: date | None = None) -> str:
         """The passages for the query, as text for a model."""
-        hits = self._gateway.call("search_documents", query=with_full_numbers(query), agreement=agreement,
-                                  k=k or max(5, 2 * len(agreements_in(query))), as_of=as_of and as_of.isoformat(),
-                                  include_expired=self._with_expired, markets=self._markets)
-        found = [_passage(h) for h in hits if h["text"]]
-        known = {p.evidence_id for p in self.passages}
-        self.passages += [p for p in found if p.evidence_id not in known]
+        found = self._find(query, max(5, 2 * len(agreements_in(query))), agreement=agreement,
+                           as_of=as_of and as_of.isoformat())
         shown = {p.evidence_id for p in found}
         return numbered(self.passages, [p for p in self.passages if p.evidence_id in shown])
 
-    def search_beside(self, question: str) -> None:
-        """Also what the question does not lead to, and which annexes of the texts found have been replaced."""
-        amended = {p.doc_number: " ".join(agreements_in(p.title)) for p in self.passages if p.amended_by}
-        replaced = [f"Bãi bỏ, thay thế phụ lục ban hành kèm theo Thông tư số {n} {a}" for n, a in amended.items()]
-        for query in [*searches_beside(question), *replaced]:
-            self.search(query, k=BESIDE)
+    def look_beside(self, question: str) -> None:
+        for lookup in lookups_beside(question, self.passages):
+            self._find(lookup.query, BESIDE, agreement=lookup.agreement, document=lookup.document)
+
+    def _find(self, query: str, k: int, **within: str | None) -> list[Passage]:
+        hits = self._gateway.call("search_documents", query=with_full_numbers(query), k=k,
+                                  include_expired=self._with_expired, markets=self._markets, **within)
+        found = [_passage(h) for h in hits if h["text"]]
+        known = {p.evidence_id for p in self.passages}
+        self.passages += [p for p in found if p.evidence_id not in known]
+        return found
 
 
 def question_about_texts(question: str, proposed: str) -> str:
@@ -68,7 +69,7 @@ def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist,
     reading.search(question)
     if missing := agreements_without_text(question, reading.passages):
         return Reply([], [f"Hệ thống chưa có văn bản về {', '.join(missing)}."], [], not_loaded=True)
-    reading.search_beside(question)
+    reading.look_beside(question)
     specialist.search_more(question, today, numbered(reading.passages), reading.search)
     draft, rejected = checked_draft(specialist.write, question, reading.passages, given=question)
     if not draft and not rejected:                     # the model says the passages do not answer the question

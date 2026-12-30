@@ -80,11 +80,12 @@ class CheckAgentTest(unittest.TestCase):
     def test_run_stops_when_the_model_is_down_and_keeps_what_it_has(self):
         silent = CheckedAnswer("FTA-1", "?", "a", "chưa trả lời", [], "failed", [], [], 180, {}, [], None, "")
         with tempfile.TemporaryDirectory() as folder, \
-             mock.patch("mi.entrypoints.bootstrap.search_parts"), redirect_stdout(io.StringIO()) as out, \
+             mock.patch("mi.entrypoints.bootstrap.search_parts"), mock.patch("time.sleep") as wait, redirect_stdout(io.StringIO()) as out, \
              mock.patch("mi.entrypoints.cli.agent_check.check_agent", return_value=iter([silent] * 10)):
             keep = Path(folder) / "a.jsonl"
             code = run(argparse.Namespace(keep=keep, resume=False, only=None, judge=False), Settings.from_env({}))
             self.assertEqual((code, len(keep.read_text(encoding="utf-8").splitlines())), (1, 3))
+        self.assertEqual(wait.call_count, 2)
         self.assertIn("DỪNG", out.getvalue())
 
 

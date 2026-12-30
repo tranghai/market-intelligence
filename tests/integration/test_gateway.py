@@ -168,6 +168,8 @@ class GatewayToolsTest(unittest.TestCase):
         nums = lambda hits: [h["doc_number"] for h in hits]  # noqa: E731
         self.assertEqual(set(nums(ask("cộng gộp xuất xứ trong RCEP", k=5))), {"05/2022/TT-BCT"})
         self.assertEqual(set(nums(ask("cộng gộp xuất xứ", k=5, agreement="evfta"))), {"14/2026/TT-BCT"})
+        self.assertEqual(set(nums(ask("cộng gộp xuất xứ trong RCEP", k=5, document="03/2019/TT-BCT"))), {"03/2019/TT-BCT"})
+        self.assertEqual(ask("cộng gộp", document="99/2019/TT-BCT"), [])
         four = ask("So sánh cộng gộp trong EVFTA, CPTPP và RCEP", k=3)
         self.assertEqual(set(nums(four[:3])), {"14/2026/TT-BCT", "03/2019/TT-BCT", "05/2022/TT-BCT"})
         one = ask("cộng gộp xuất xứ theo CPTPP", k=1)

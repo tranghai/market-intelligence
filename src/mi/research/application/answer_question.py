@@ -19,6 +19,7 @@ from mi.research.domain.trade_question import (
     Ranking,
     TradeQuestion,
     trade_questions,
+    with_owners_of,
     with_period_of,
 )
 
@@ -44,7 +45,7 @@ def plan_trade(gateway: GatewayTools, model: QuestionModel, question: str, today
         raise NotLoaded("Câu này cần loại số liệu hoặc phép tính mà hệ thống chưa có. Hiện trả lời được trị giá, "
                         "lượng, giá bình quân, xếp hạng và tỷ trọng theo mặt hàng, thị trường, cho một tháng hay "
                         "cộng dồn từ đầu năm, so cùng kỳ, và phần của khu vực FDI.")
-    return trade_questions(with_period_of(plan, question), goods, markets, today.year)
+    return trade_questions(with_owners_of(with_period_of(plan, question), question), goods, markets, today.year)
 
 
 def question_about_figures(question: str, proposed: str) -> str:
