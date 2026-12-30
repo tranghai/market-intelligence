@@ -18,6 +18,7 @@ from mi.research.domain.passages import (
     lookups_beside,
     names_in,
     replaced_annexes,
+    title_with_annex,
     with_full_numbers,
 )
 from mi.shared.domain.legal import agreements_in
@@ -91,7 +92,8 @@ def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist,
 def _passage(hit: dict[str, Any]) -> Passage:
     def day(name: str) -> date | None:
         return date.fromisoformat(str(hit[name])[:10]) if hit[name] else None
-    return Passage(hit["evidence_id"], hit["doc_number"], hit["legal_title"] or hit["title"], hit["section"],
+    title = title_with_annex(hit["legal_title"] or hit["title"], hit["title"])
+    return Passage(hit["evidence_id"], hit["doc_number"], title, hit["section"],
                    hit["text"], hit["legal_status"], day("effective_from"), day("in_force_until"),
                    tuple(hit["repealed_by"] or ()),
                    tuple(re.sub(r"(\d{4})-(\d\d)-(\d\d)", r"\3/\2/\1", t) for t in hit["amended_by"] or ()))

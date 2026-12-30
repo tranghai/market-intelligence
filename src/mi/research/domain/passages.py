@@ -11,7 +11,8 @@ _SHORT_NUMBER = re.compile(r"thông tư\s+(?:số\s+)?(\d{1,3})/(\d{4})(?![/\d])
 _AGREEMENT = re.compile(r"\b(?:[A-Z]{1,6}FTA|ATIGA|AJCEP|VJEPA|CEPA)\b")
 _PART = re.compile(r"\b(điều|khoản|chương|phụ lục|điểm|mẫu)\s+(\d+[a-zđ]?|[IVX]+[a-z]?|[a-zđ])(?!\w)", re.I)
 # "Không có cơ chế tự chứng nhận" needs a text that says so: a passage that does not mention it is no proof.
-_DENIAL = re.compile(r"không có (?:cơ chế|quy định|hình thức|yêu cầu|điều khoản|tự chứng nhận)", re.I)
+_DENIAL = re.compile(r"không (?:có|cho phép|áp dụng) "
+                     r"(?:cơ chế|chế độ|quy định|hình thức|yêu cầu|điều khoản|tự chứng nhận)", re.I)
 _BELOW = re.compile(r"dưới\s+(\d+(?:\.\d{3})*)", re.I)
 _OVERVIEW = re.compile(r"(?:nội dung|cơ chế)(?: chính)? (?:nào|gì)", re.I)
 _PROOF = re.compile(r"chứng từ|C/O|chứng nhận xuất xứ", re.I)
@@ -23,6 +24,9 @@ _CERTIFICATION = "Quy định chung về cơ chế chứng nhận xuất xứ h�
 _FORMS = "Mẫu C/O quy định tại phụ lục ban hành kèm theo Thông tư"
 _REPLACED = re.compile(r"(?:bãi bỏ|thay thế) (phụ lục [IVX]+)\b[^\n]*?thông tư số (\d+/\d{4}/TT-BCT)[^\n]*?"
                        r"bằng (phụ lục [IVX]+)\b", re.I)
+_POINT = re.compile(r"^\s*([a-zđ])\)", re.M | re.I)
+_ANNEX_FILE = re.compile(r"PhuLuc[ _]?(\d)(?!\d)")
+_ROMAN = ("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX")
 _DATE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})|ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})", re.I)
 # A number counts with its unit: "10 tháng" is not backed by "10%", nor "23,5 triệu" by "23,5 tỷ".
 _NUMBER = re.compile(r"(\d+(?:\.\d{3})*(?:,\d+)?)"
@@ -49,6 +53,12 @@ class Lookup:
     query: str
     agreement: str | None = None
     document: str | None = None
+
+
+def title_with_annex(title: str, file_title: str) -> str:
+    """An annex kept in a file of its own does not say in every passage which annex it is; the name of its file does."""
+    annex = _ANNEX_FILE.search(file_title)
+    return f"{title}, Phụ lục {_ROMAN[int(annex[1])]}" if annex else title
 
 
 def with_full_numbers(question: str) -> str:
@@ -127,7 +137,9 @@ def not_written(sentence: str, passages: list[Passage], given: str) -> list[str]
     """Document numbers, articles and figures in the sentence that no passage has, nor the text that was given."""
     source = " ".join([with_full_numbers(given), *(_all_text(p) for p in passages)])
     documents = [n for n in documents_named(sentence) if n not in doc_numbers_in(source)]
-    known_parts, known_dates, known_figures = _parts(source), _dates(source), _figures(source)
+    known_parts, known_dates, known_figures = set(_parts(source)), _dates(source), _figures(source)
+    known_parts |= {f"điểm {letter}".lower() for letter in _POINT.findall(source)}           # written "e) Phụ lục V"
+    known_parts |= {name[:-1] for name in known_parts if re.search(r"[ivx][ab]$", name)}      # Phụ lục IIIa, IIIb
     parts = [name for name in _parts(sentence) if name not in known_parts]
     dates = [f"{d}/{m}/{y}" for d, m, y in _dates(sentence) if (d, m, y) not in known_dates]
     return documents + parts + dates + [f for f in _figures(_DATE.sub(" ", sentence)) if f not in known_figures]

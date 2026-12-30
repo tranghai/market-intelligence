@@ -96,6 +96,10 @@ class QuestionGraphTest(GraphTest):
         self.assertEqual(self.ask(model).lines, [GOOD[0].text])
         self.assertIn("tăng 20,0%", model.told[1][1][0])
 
+    def test_an_answer_without_any_amount_is_sent_back(self):
+        model = FakeModel([Sentence("11 tháng đầu năm 2026, xuất khẩu cà phê sang Đức giảm.", (1,))], GOOD)
+        self.assertEqual(self.ask(model).lines, [GOOD[0].text])
+
     def test_after_two_wrong_drafts_the_claims_of_the_code_are_shown(self):
         reason = [Sentence("Trị giá giảm 20,0% do giá giảm.", (1,))]
         for bad in (WRONG, reason, [], [Sentence("Giảm 20,0%.", (7,))], [Sentence("Giảm 20,0%.", ())]):

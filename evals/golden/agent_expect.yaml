@@ -28,9 +28,9 @@ IMP-05: {must: ['đổi cách chia nhóm|không kết luận được'], must_no
 FTA-001: {must: ['xuất xứ', 'thương nhân', 'cấp (?:C/O|Giấy chứng nhận)'], must_not: ['biểu thuế']}
 FTA-002: {must: ['Phụ lục II\b', 'III', 'Phụ lục V\b|EUR\.1']}
 FTA-003: {must: ['Phụ lục II\b', 'Điều [57]\b|14/2026']}
-FTA-004: {must: ['dệt may', 'chứng nhận', 'Quy tắc chung|06/2020']}
+FTA-004: {must: ['dệt may', 'chứng nhận|C/O', 'Quy tắc chung|06/2020']}
 FTA-005: {must: ['06/2020'], must_not: ['không có văn bản sửa đổi']}
-FTA-006: {must: ['03/2019', 'Phụ lục (?:I|VII)\b']}
+FTA-006: {must: ['03/2019', 'Phụ lục VII\b']}
 FTA-007: {must: ['cộng gộp', 'De minimis|10%']}
 FTA-008: {must: ['32/2022', '01/01/2023|ngày 1 tháng 1 năm 2023']}
 FTA-009: {must: ['EUR\.1', '6\.000']}
