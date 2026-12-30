@@ -68,4 +68,5 @@ class LangChainDocumentSpecialist:
         if problems:
             parts.append(tag("problems", "\n".join(problems)))
         reply = ask(self._chat, DocumentReply, instructions, "\n".join(parts))
-        return [Sentence(s.text, tuple(s.passages)) for s in reply.statements] if reply.answered else []
+        statements = reply.statements if reply.answered else []
+        return [Sentence(s.text.replace("**", ""), tuple(s.passages)) for s in statements]

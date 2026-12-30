@@ -48,7 +48,7 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
 
 def _read() -> str:
     try:
-        return input("\nBạn: ").strip()
+        return input("\nBạn: ").strip("\ufeff \t\r\n")    # PowerShell puts U+FEFF before the first line it pipes in
     except (EOFError, KeyboardInterrupt):
         return "/thoat"
 

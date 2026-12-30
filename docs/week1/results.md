@@ -20,13 +20,60 @@ Chạy thử với model thật, ngày 28/12/2026. Mỗi lượt sửa theo log 
 Đọc tay lượt 23:37 thấy **hai câu máy chấm đạt nhưng thật ra sai** (xem [operations.md](operations.md)). Vì vậy con số
 đúng của lượt đó là 9/12, và phép chấm đã được siết lại.
 
-## Chưa đo
+## Đủ 37 câu golden, hai lượt ngày 30/12/2026
 
-| Phép đo | Lệnh | Kết quả |
+| | Lượt 08:45 (`65a45cd`) | Lượt 09:17 (`aba1344`) |
 | --- | --- | --- |
-| 37 câu golden | `python -m mi agent-check --judge` | CHƯA ĐO |
-| RAGAS: faithfulness, context recall | `python -m mi ragas <file>` | CHƯA ĐO |
-| Ba cách tìm: theo nghĩa, theo từ, kết hợp | `python -m mi compare-search` | CHƯA ĐO |
+| Máy chấm đạt | 32/37 | 32/37 |
+| **Đọc tay đạt** | **32/37** | **31/37** |
+| Xuất khẩu, đọc tay | 14/17 | 14/17 |
+| Nhập khẩu, đọc tay | 5/5 | 5/5 |
+| Quy tắc xuất xứ, đọc tay | 13/15 | 12/15 |
+| Thời gian giữa / 95% dưới / lâu nhất | 7,7 / 17,3 / 25,6 giây | 8,5 / 27,8 / 37,8 giây |
+
+Hai lượt sai những câu khác nhau. Model không trả lời giống nhau mỗi lần, nên một lượt chạy chưa đủ để kết luận.
+
+| Câu sai khi đọc tay | Lượt | Vì sao | Trạng thái |
+| --- | --- | --- | --- |
+| EXP-03 | cả hai | "thị trường nhập khẩu cà phê của Việt Nam" bị hiểu là Việt Nam nhập khẩu | code đã sửa, CHƯA ĐO LẠI |
+| EXP-09 | cả hai | cần số do phía Đức ghi nhận | chưa hỗ trợ |
+| EXP-11 | cả hai | cần số nửa tháng | chưa hỗ trợ |
+| FTA-007 | đầu | thiếu cộng gộp và De minimis | đạt ở lượt sau |
+| FTA-004 | sau | chỉ đọc phần mở đầu thông tư, thiếu hàng dệt may và chứng nhận xuất xứ | code đã sửa, CHƯA ĐO LẠI |
+| FTA-009 | sau | không nêu tên mẫu EUR.1 | code đã sửa, CHƯA ĐO LẠI |
+| FTA-011 | cả hai, máy chấm vẫn cho đạt | lượt đầu dẫn mẫu C/O đã bị thay; lượt sau viết như thể chỉ EVFTA có ngưỡng 6.000 EUR, trong khi UKVFTA cũng có | code nay báo phụ lục đã bị thay; câu so sánh mới sửa lời dặn, CHƯA ĐO LẠI |
+
+EXP-12 ở lượt đầu bị máy chấm trừ vì thiếu tốc độ cả nước, là điều câu không hỏi. Dấu hiệu đó đã bỏ, nên cột đọc tay tính
+câu này đạt ở cả hai lượt.
+
+Model chấm thứ hai (nemotron) cho đúng 19/37 và 18/36. Đọc tay những câu nó chê thì phần lớn là nó nhầm: coi 14/2026 là văn
+bản của tương lai, coi số 11 tháng là số cả năm, nói Thông tư 05/2022 không có Điều 8. Vì vậy điểm báo cáo là điểm đọc tay.
+
+Tối 29/12 máy chủ model miễn phí không trả lời: 28 câu liền đều hết 3 phút. Nay lệnh dừng sau 3 câu liền không có trả lời.
+
+### Ba cách tìm văn bản (`python -m mi compare-search`)
+
+| Cách tìm | Đủ văn bản | Đúng điều | Điều đúng đứng đầu |
+| --- | --- | --- | --- |
+| Theo nghĩa | 13/14 | 4/6 | 2/6 |
+| Theo từ | 13/14 | 6/6 | 3/6 |
+| **Kết hợp** (đang dùng) | 13/14 | 6/6 | 4/6 |
+
+Chỉ 6 câu có ghi điều cần tìm, nên đây là dấu hiệu, chưa phải bằng chứng chắc.
+
+### RAGAS (`python -m mi ragas <file>`), ngày 30/12/2026
+
+| Câu | faithfulness, lượt đầu / lượt sau | context recall, lượt đầu / lượt sau |
+| --- | --- | --- |
+| FTA-005 | 0,80 / 0,12 | 0,50 / 1,00 |
+| FTA-009 | lỗi / 1,00 | lỗi / 1,00 |
+| FTA-010 | 1,00 / 1,00 | 1,00 / 1,00 |
+| FTA-012 | lỗi / 0,50 | lỗi / 1,00 |
+| FTA-014 | 0,60 / 1,00 | 1,00 / 1,00 |
+| Trung bình lượt sau (đủ 5 câu) | 0,72 | 1,00 |
+
+FTA-005 cho thấy điểm này chưa đáng tin: hai lượt đọc cùng các đoạn, viết gần như giống nhau và đều có trong thông tư, mà
+điểm rơi từ 0,80 xuống 0,12. Dùng RAGAS để tìm câu cần đọc lại, không dùng làm điểm chất lượng.
 
 Điểm RAGAS do một model chấm nên là ước lượng; giữ nguyên model chấm giữa các lần chạy thì mới so được. Bộ golden nhỏ và
 do chính người làm đề ra, nên điểm cao không có nghĩa là mọi câu hỏi đều được trả lời đúng.
@@ -36,7 +83,8 @@ do chính người làm đề ra, nên điểm cao không có nghĩa là mọi c
 - Số 2026 là số sơ bộ. Chưa có số theo tỉnh, theo nửa tháng, riêng quý 2 đến 4.
 - EXP-09 cần số nhập khẩu do phía Đức ghi nhận và EXP-11 cần số nửa tháng: dự kiến không đạt.
 - Chưa có thuế suất. Quy tắc cho một mã HS cụ thể chưa có với ACFTA, AJCEP, VKFTA.
-- Model miễn phí chậm: một câu mất khoảng một phút, có lúc máy chủ không trả lời.
+- Tốc độ phụ thuộc máy chủ model miễn phí: 7,7 giây một câu sáng 30/12, 67,5 giây ngày 28/12, không trả lời tối 29/12.
+- ATIGA, AKFTA, CEPA Việt Nam – UAE: file tải được là bản quét, không có chữ, nên chưa nạp được.
 - Danh mục hiệu lực văn bản do người cập nhật tay; có thông tư mới mà chưa thêm vào thì hệ thống không biết.
 
 ## Rủi ro
@@ -51,4 +99,5 @@ do chính người làm đề ra, nên điểm cao không có nghĩa là mọi c
 
 ## Một cải tiến ưu tiên cho tuần sau
 
-Chọn sau khi có điểm golden: nhóm câu sai nhiều nhất được làm trước. **CHƯA CHỌN**
+Đề xuất, chờ người làm chốt: cho hỏi số do nước đối tác ghi nhận (EXP-09). Số UN Comtrade đã có trong database, chỉ
+thiếu bước đọc và lời giải thích vì sao hai nguồn lệch nhau (FOB và CIF, mã hàng, thời điểm).

@@ -12,6 +12,13 @@ _AGREEMENT = re.compile(r"\b(?:[A-Z]{1,6}FTA|ATIGA|AJCEP|VJEPA|CEPA)\b")
 _PART = re.compile(r"\b(điều|khoản|chương|phụ lục|điểm|mẫu)\s+(\d+[a-zđ]?|[IVX]+[a-z]?|[a-zđ])(?!\w)", re.I)
 # "Không có cơ chế tự chứng nhận" needs a text that says so: a passage that does not mention it is no proof.
 _DENIAL = re.compile(r"không có (?:cơ chế|quy định|hình thức|yêu cầu|điều khoản)", re.I)
+_OVERVIEW = re.compile(r"(?:nội dung|cơ chế)(?: chính)? (?:nào|gì)", re.I)
+_PROOF = re.compile(r"chứng từ|C/O|chứng nhận xuất xứ", re.I)
+# What a circular on rules of origin is made of. A search for the whole question finds only its opening articles.
+_CHAPTERS = ("Hàng hóa có xuất xứ", "Cộng gộp", "De Minimis", "Vận chuyển trực tiếp",
+             "Quy định riêng đối với hàng dệt may", "Chứng nhận xuất xứ hàng hóa")
+_REPLACED = re.compile(r"(?:bãi bỏ|thay thế) (phụ lục [IVX]+)\b[^\n]*?thông tư số (\d+/\d{4}/TT-BCT)[^\n]*?"
+                       r"bằng (phụ lục [IVX]+)\b", re.I)
 _DATE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})|ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})", re.I)
 # A number counts with its unit: "10 tháng" is not backed by "10%", nor "23,5 triệu" by "23,5 tỷ".
 _NUMBER = re.compile(r"(\d+(?:\.\d{3})*(?:,\d+)?)"
@@ -36,6 +43,22 @@ def with_full_numbers(question: str) -> str:
     """The question, with "Thông tư 11/2020" also given as 11/2020/TT-BCT, the way the register writes it."""
     full = [f"{int(n):02d}/{year}/TT-BCT" for n, year in _SHORT_NUMBER.findall(question)]
     return " ".join([question, *(f"({n})" for n in full if n not in question)])
+
+
+def searches_beside(question: str) -> list[str]:
+    """What to search for besides the question itself, because the words of the question do not lead there."""
+    texts = " ".join(dict.fromkeys([*documents_named(question), *agreements_in(question)]))
+    chapters = _CHAPTERS if len(documents_named(question)) == 1 and _OVERVIEW.search(question) else ()
+    forms = [f"Mẫu C/O quy định tại phụ lục ban hành kèm theo Thông tư, {a}" for a in agreements_in(question)]
+    return [f"{c} {texts}" for c in chapters] + (forms if _PROOF.search(question) else [])
+
+
+def replaced_annexes(sentence: str, passages: list[Passage]) -> list[str]:
+    """Annexes the sentence cites that another text has replaced since, unless it names that text."""
+    named, cited = documents_named(sentence), _parts(sentence)
+    return [f"{old} của {number} đã được thay bằng {new} của {p.doc_number}"
+            for p in passages for old, number, new in _REPLACED.findall(p.text)
+            if number in named and old.lower() in cited and p.doc_number not in (None, *named)]
 
 
 def documents_named(question: str) -> list[str]:

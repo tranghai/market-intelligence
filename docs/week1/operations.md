@@ -31,7 +31,10 @@ Lượt chạy 28/12/2026 lúc 23:37. Câu hỏi: *Xuất khẩu dệt may sang 
   `test_markets_come_from_the_whole_question_even_when_the_part_leaves_them_out`.
 - **Bài học:** máy chấm lần chạy thứ hai là ĐẠT vì thấy đủ "03/2019". Phải đọc tay mới thấy sai, nên phép chấm đã thêm
   mẫu *không được có*.
-- **Chạy lại với model thật sau khi sửa:** CHƯA ĐO
+- **Chạy lại với model thật sau khi sửa** (30/12/2026 lúc 09:17): không còn nhắc tới Mê-hi-cô, dẫn đúng Thông tư 03/2019.
+  Đọc tay lại thấy một lỗi khác: câu trả lời chỉ tới mẫu C/O ở Phụ lục IV của 03/2019, đã được thay bằng Phụ lục II của
+  06/2020. Nay code so phụ lục được dẫn với điều khoản thay thế và ghi cảnh báo dưới câu trả lời
+  (`replaced_annexes` trong `research/domain/passages.py`).
 
 ## Khi có sự cố
 

@@ -6,8 +6,9 @@
   python -m mi agent-check --keep logs/answers.jsonl --resume      # go on after a stop
 
 ĐẠT: every expected number and name is there. CHƯA CÓ: the agent says the data is missing although an answer was
-expected. SAI: something is wrong or not said. LỖI: the model did not answer; --resume asks those again.
-Exit code 0 when no answer is wrong."""
+expected. SAI: something is wrong or not said. LỖI: the model did not answer; --resume asks those again. After
+MAX_SILENT of them in a row the run stops: the endpoint is down, and every question would wait its three minutes.
+Exit code 0 when no answer is wrong and the run was not stopped."""
 from __future__ import annotations
 
 import argparse
@@ -24,6 +25,7 @@ from mi.entrypoints.yaml_files import read_yaml
 from mi.research.application.check_agent import CheckedAnswer, GoldenQuestion, check_agent, golden_question
 
 FILES = ("export_w1.yaml", "import_w1.yaml", "fta_w1.yaml")
+MAX_SILENT = 3
 MARKS = {"pass": "ĐẠT", "refused": "CHƯA CÓ", "wrong": "SAI", "failed": "LỖI"}
 
 
@@ -43,15 +45,20 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
     answers = check_agent(questions, lambda: bootstrap.question_graph(settings, web=False, search=search),
                           bootstrap.answer_judge(settings) if args.judge else None)
     keep.parent.mkdir(parents=True, exist_ok=True)
+    silent = 0
     with keep.open("a", encoding="utf-8") as file:
         for a in answers:
             file.write(json.dumps(asdict(a), ensure_ascii=False) + "\n")
             file.flush()
             kept.append(a)
             print(_line(a), flush=True)
+            silent = silent + 1 if a.outcome == "failed" else 0
+            if silent == MAX_SILENT:
+                print(f"DỪNG: model không trả lời {MAX_SILENT} câu liền. Xem: python scripts/llm_check.py")
+                break
     _summary(kept)
     print(f"Câu trả lời ở: {keep}")
-    return 1 if any(a.outcome == "wrong" for a in kept) else 0
+    return 1 if silent == MAX_SILENT or any(a.outcome == "wrong" for a in kept) else 0
 
 
 def golden_questions(today: date) -> list[GoldenQuestion]:

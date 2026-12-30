@@ -1,6 +1,8 @@
 """Lists of markets and groups of goods. The figures are made up."""
 import unittest
+from dataclasses import replace
 
+from mi.research.application.answer_question import read_trade
 from mi.research.application.rank_trade import rank_trade
 from mi.research.domain.trade_question import Ranking, TradeQuestion
 from research.test_compare_trade import FakeGateway, row
@@ -44,6 +46,19 @@ class RankTradeTest(unittest.TestCase):
         texts = self.texts(rows, Ranking("goods", ALL, "fall", 15, None))
         self.assertIn("2 trong 3 nhóm hàng", texts[0])
         self.assertEqual([t.split(":")[0] for t in texts[1:]], ["- Nhóm A", "- Nhóm C"])
+
+    def test_buyers_are_listed_and_named_as_such_when_the_goods_are_not_imported(self):
+        exports = [row(2026, 11, 10**9), row(2026, 11, 3 * 10**8, 10**8, partner="DEU")]
+
+        class ByFlow:
+            def call(self, tool, **args):
+                return FakeGateway(*(exports if args.get("flow") == "X" else [])).call(tool, **args)
+        imports = Ranking("markets", replace(COFFEE, flow="M"), "value", 5, None)
+        got = read_trade(ByFlow(), [imports])
+        self.assertIn("thị trường xuất khẩu cà phê", got.claims[0].text)
+        self.assertIn("không có số nhập khẩu cà phê", got.notes[0])
+        exports.clear()
+        self.assertEqual(read_trade(ByFlow(), [imports]).notes, ["Chưa có số liệu 2026 của nhập khẩu cà phê."])
 
     def test_nothing_is_ranked_without_figures(self):
         got = rank_trade(FakeGateway(row(2026, 11, 10**9)), Ranking("markets", COFFEE, "value", 5, None))

@@ -26,10 +26,11 @@ class RagasJudge:
         if role.provider == "nim":
             own["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
         client = AsyncOpenAI(api_key=role.api_key, base_url=role.base_url, timeout=TIMEOUT_S, max_retries=2)
+        self._runner = asyncio.Runner()    # one event loop for all questions: the client keeps connections of it
         self._llm = llm_factory(role.model, client=client, **(own if role.provider != "openai" else {}))
 
     def score(self, answer: CheckedAnswer) -> RagasScores:
-        return asyncio.run(self._score(answer))
+        return self._runner.run(self._score(answer))
 
     async def _score(self, a: CheckedAnswer) -> RagasScores:
         faithful = await Faithfulness(llm=self._llm).ascore(
