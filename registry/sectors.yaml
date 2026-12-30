@@ -1,6 +1,7 @@
-# Datasets of the other three industries: maritime, e-commerce, food and beverage service. Mirrors migration 0021.
+# Datasets of the other three industries: maritime, e-commerce, food and beverage service. Mirrors migrations 0021 and
+# 0022.
 # Same rules as w1_export.yaml: approval is not set here, a person reads the terms and runs catalog.approve_dataset(...).
-# The figures of the four *_FIGURES datasets are in sector_figures.yaml.
+# The figures of the *_FIGURES datasets are in sector_figures.yaml.
 
 datasets:
   - dataset_code: WB_WDI_SECTORS
@@ -30,3 +31,6 @@ datasets:
   - {<<: *figures, dataset_code: VN_VPA_CONTAINER_FIGURES, source_code: VN_VPA}
   - {<<: *figures, dataset_code: VN_ECOMMERCE_FIGURES, source_code: VN_MOIT}
   - {<<: *figures, dataset_code: VN_NSO_RETAIL_FIGURES, source_code: VN_NSO, license: NSO-cite-source}
+  - {<<: *figures, dataset_code: VN_METRIC_ECOM_FIGURES, source_code: VN_METRIC}
+  - {<<: *figures, dataset_code: VN_YOUNET_ECOM_FIGURES, source_code: VN_YOUNET}
+  - {<<: *figures, dataset_code: VN_IPOS_FNB_FIGURES, source_code: VN_IPOS}

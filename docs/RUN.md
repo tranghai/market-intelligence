@@ -406,7 +406,7 @@ when MinIO or Qdrant is not running, and stop before any download when that fail
 
 ## Figures of the other industries
 
-Maritime, e-commerce and food service (migration 0021). The assistant does not answer from them yet; `query_metric` of the
+Maritime, e-commerce and food service (migrations 0021 and 0022). The assistant does not answer from them yet; `query_metric` of the
 gateway reads them, for example `metric="PORT_CONTAINER_TEU"`.
 
 | Dataset | What | From |
@@ -414,10 +414,11 @@ gateway reads them, for example `metric="PORT_CONTAINER_TEU"`.
 | `WB_WDI_SECTORS` | containers, shipping connectivity (until 2021), internet users; six ASEAN countries | World Bank API |
 | `VN_NSO_SOCIOECON_MONTHLY` | retail sales with growth, freight; month and year to date | the monthly report of week 1 |
 | `VN_PORT_FIGURES`, `VN_VPA_CONTAINER_FIGURES`, `VN_ECOMMERCE_FIGURES`, `VN_NSO_RETAIL_FIGURES` | totals that an agency gives in a sentence | `registry/sector_figures.yaml` |
+| `VN_METRIC_ECOM_FIGURES`, `VN_YOUNET_ECOM_FIGURES`, `VN_IPOS_FNB_FIGURES` | estimates of data companies: sales on four platforms, food service. Metric and YouNet ECI differ: never mix them | the same file |
 
 ```powershell
 python -m mi ingest --dataset WB_WDI_SECTORS --dataset VN_NSO_SOCIOECON_MONTHLY
-python -m mi ingest --dataset VN_PORT_FIGURES --file registry\sector_figures.yaml      # the same for the other three
+python -m mi ingest --dataset VN_PORT_FIGURES --file registry\sector_figures.yaml      # the same for the other *_FIGURES
 python -m mi golden-check --file evals\golden\sectors_w2.yaml
 ```
 
