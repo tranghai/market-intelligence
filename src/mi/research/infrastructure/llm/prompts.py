@@ -25,6 +25,8 @@ PLAN = """Bạn đọc một câu hỏi về số liệu xuất nhập khẩu c�
 Hệ thống có số theo mặt hàng và thị trường, cho từng tháng và cộng dồn từ tháng 1.
 - supported: false nếu câu hỏi cần thứ khác: theo tỉnh, theo công ty, nửa tháng, quý 2, quý 3, quý 4, số do nước khác
   công bố, dự báo; hoặc nêu một mặt hàng không có trong thẻ commodities, một nước không có trong thẻ partners.
+- Năm chưa hết vẫn ghi supported là true: hệ thống tự lấy các tháng mới nhất và ghi chú. Hỏi cùng lúc một tháng và cộng
+  dồn từ đầu năm cũng là true.
 - Câu hỏi có thể hỏi thêm về quy tắc xuất xứ, hiệp định, thông tư, hay hỏi lý do. Bỏ qua phần đó, và không vì nó mà ghi
   supported là false.
 - flow: X là xuất khẩu, M là nhập khẩu. “Nước nào mua gạo của Việt Nam” là X. “Việt Nam nhập khẩu ngô từ đâu” là M.

@@ -80,9 +80,24 @@ class AnswerFromDocumentsTest(unittest.TestCase):
         draft = [Sentence("EVFTA không có cơ chế tự chứng nhận.", (1,))]
         other = [Sentence("EVFTA không có tự chứng nhận xuất xứ.", (1,))]
         self.assertEqual(self.answer(FakeSpecialist(other, other), [NEW]).lines, [])
+        third = [Sentence("EVFTA không có chế độ tự chứng nhận xuất xứ.", (1,))]
+        self.assertEqual(self.answer(FakeSpecialist(third, third), [NEW]).lines, [])
         self.assertEqual(self.answer(FakeSpecialist(draft, draft), [NEW]).lines, [])
         says_so = legal_hit("p2", "14/2026/TT-BCT", "Không có cơ chế tự chứng nhận cho lô hàng này.")
         self.assertEqual(self.answer(FakeSpecialist(draft), [says_so]).lines, [draft[0].text])
+
+    def test_annex_in_a_file_of_its_own_is_named_to_the_model(self):
+        rule = legal_hit("p7", "03/2019/TT-BCT", "Chương 61. CC.", title="CPTPP PhuLuc7 DetMay 03-2019 TT-BCT")
+        model = FakeSpecialist([Sentence("Tra Phụ lục VII của Thông tư 03/2019/TT-BCT.", (1,))])
+        self.assertEqual(len(self.answer(model, [rule]).lines), 1)
+        self.assertIn("Phụ lục VII", model.told[0][0])
+
+    def test_points_and_split_annexes_can_be_cited_the_usual_way(self):
+        text = "Điều 4. Các phụ lục\nc) Phụ lục IIIa: Nguyên liệu.\nd) Phụ lục IIIb: Sản phẩm."
+        good = [Sentence("Phụ lục III (IIIa, IIIb) nêu ở điểm c Điều 4.", (1,))]
+        self.assertEqual(len(self.answer(FakeSpecialist(good), [legal_hit("p1", "14/2026/TT-BCT", text)]).lines), 1)
+        bad = [Sentence("Xem điểm g Điều 4.", (1,))]
+        self.assertEqual(self.answer(FakeSpecialist(bad, bad), [legal_hit("p1", "14/2026/TT-BCT", text)]).lines, [])
 
     def test_markets_come_from_the_whole_question_even_when_the_part_leaves_them_out(self):
         gateway = FakeGateway([NEW])

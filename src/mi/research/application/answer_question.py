@@ -23,6 +23,8 @@ from mi.research.domain.trade_question import (
     with_period_of,
 )
 
+_AMOUNT = re.compile(r"\d\s*(?:%|tỷ|triệu|nghìn|USD|tấn|chiếc)", re.I)
+
 
 def restated(model: QuestionModel, question: str, earlier: list[Turn]) -> str:
     """The question so that it can be read alone; as it was typed when the model adds or loses a number."""
@@ -83,6 +85,8 @@ def _ranked(gateway: GatewayTools, ranking: Ranking) -> Answer:
 def problems(draft: list[Sentence], claims: list[Claim]) -> list[str]:
     """Why the draft may not be shown, in words the model can act on; empty when it may."""
     found = [] if draft else ["Bài viết không có câu nào."]
+    if draft and claims and not any(_AMOUNT.search(s.text) for s in draft):
+        found.append("Bài viết chưa nêu trị giá, lượng hay tỷ lệ nào của các ý.")
     for sentence in draft:
         used = [claims[n - 1] for n in sentence.claims if 1 <= n <= len(claims)]
         if not used or len(used) < len(sentence.claims):

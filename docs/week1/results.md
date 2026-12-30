@@ -40,15 +40,44 @@ do chính các lần sửa. **Câu về văn bản chưa ổn định:** cùng c
 | --- | --- | --- | --- |
 | EXP-03 | 1, 2 | "thị trường nhập khẩu cà phê của Việt Nam" bị hiểu là Việt Nam nhập khẩu | **đã đạt** ở cả ba vòng 09:43 |
 | EXP-09, EXP-11 | mọi lượt | cần số do Đức ghi nhận; cần số nửa tháng | chưa hỗ trợ |
-| EXP-02 | 3, 4 | model bỏ mất phần FDI sau khi lời dặn đổi một dòng không liên quan | code tự thêm khi câu hỏi nhắc FDI, CHƯA ĐO LẠI |
-| FTA-004 | 2, 3, 4 | thiếu các quy tắc chung như cộng gộp; máy chấm cho đạt ở lượt 3, 4 | code tìm từng chương trong đúng thông tư, CHƯA ĐO LẠI |
-| FTA-007 | 1, 3, 4 | thiếu De minimis | như trên, CHƯA ĐO LẠI |
-| FTA-006 | 3 | hiểu "kiểm tra ở đâu" là cơ quan nào kiểm tra | sửa lời dặn, CHƯA ĐO LẠI |
-| FTA-009 | 2, 3 | thiếu tên mẫu EUR.1 hoặc thiếu ngưỡng 6.000 EUR | code tìm thẳng điều quy định cơ chế chứng nhận, CHƯA ĐO LẠI |
-| FTA-011 | mọi lượt, máy chấm vẫn cho đạt | lần lượt: mẫu C/O đã bị thay; nói chỉ EVFTA có ngưỡng 6.000 EUR; "dưới" thay cho "không quá"; nói CPTPP không có tự chứng nhận | code cảnh báo lỗi đầu và từ chối hai kiểu câu cuối, CHƯA ĐO LẠI |
+| EXP-02 | 3, 4 | model bỏ mất phần FDI sau khi lời dặn đổi một dòng không liên quan | code tự thêm khi câu hỏi nhắc FDI; đạt ở lượt 16:19 |
+| FTA-004 | 2, 3, 4 | thiếu các quy tắc chung như cộng gộp; máy chấm cho đạt ở lượt 3, 4 | code tìm từng chương trong đúng thông tư; đạt ở lượt 16:19 |
+| FTA-007 | 1, 3, 4 | thiếu De minimis | như trên; đạt ở lượt 16:19 |
+| FTA-006 | 3 | hiểu "kiểm tra ở đâu" là cơ quan nào kiểm tra | sửa lời dặn; hết lỗi này ở lượt 16:19 nhưng có lỗi khác, xem dưới |
+| FTA-009 | 2, 3 | thiếu tên mẫu EUR.1 hoặc thiếu ngưỡng 6.000 EUR | code tìm thẳng điều quy định cơ chế chứng nhận; đạt ở lượt 16:19 |
+| FTA-011 | mọi lượt, máy chấm vẫn cho đạt | lần lượt: mẫu C/O đã bị thay; nói chỉ EVFTA có ngưỡng 6.000 EUR; "dưới" thay cho "không quá"; nói CPTPP không có tự chứng nhận | code cảnh báo lỗi đầu và từ chối hai kiểu câu cuối; model mới lách bằng chữ "chế độ", xem dưới |
 
 EXP-12 ở lượt đầu bị máy chấm trừ vì thiếu tốc độ cả nước, là điều câu không hỏi. Dấu hiệu đó đã bỏ, nên cột đọc tay tính
 câu này đạt ở mọi lượt.
+
+### Đổi model: nemotron-3-ultra-550b, 16:19 ngày 30/12/2026, code `8722610`
+
+Từ 11:19 đến 16:19 máy chủ miễn phí chặn qwen4-35b (lỗi 429) trong mọi lần thử, nên phải tìm model khác trên cùng key.
+Trong 12 model thử, hai model dùng được:
+
+| | nemotron-3-ultra-550b-a55b | nemotron-3.5-super-vl-120b-a12b |
+| --- | --- | --- |
+| 6 câu thử, máy chấm | 6/6 | 4/6 |
+| 37 câu, máy chấm | 30/37 | không chấm |
+| **37 câu, đọc tay** | **29/37** | – |
+| Xuất khẩu / nhập khẩu / quy tắc xuất xứ, đọc tay | 13/17, 4/5, 12/15 | – |
+| Thời gian giữa / 95% dưới / lâu nhất, giây | 5,6 / 24,9 / 57,5 | – |
+
+| Câu sai khi đọc tay | Vì sao | Trạng thái |
+| --- | --- | --- |
+| EXP-09, EXP-11 | chưa hỗ trợ, như qwen | giới hạn |
+| EXP-18, IMP-01 | từ chối nhầm câu hỏi về năm chưa hết, và câu hỏi cùng lúc một tháng và cộng dồn | sửa lời dặn, CHƯA ĐO LẠI |
+| EXP-17 | nói "giảm" mà không nêu số | code đòi ít nhất một con số, CHƯA ĐO LẠI |
+| FTA-002 | báo không đủ dù đoạn đầu có đủ danh mục phụ lục. Log không ghi lý do; một khả năng là phép kiểm cũ từ chối nhầm cách ghi "Phụ lục III", "điểm e" | code nhận hai cách ghi này, CHƯA ĐO LẠI |
+| FTA-006 | dẫn Phụ lục I; hàng dệt may phải tra Phụ lục VII. Model không được cho biết đoạn đó thuộc phụ lục nào | code ghi tên phụ lục vào từng đoạn, CHƯA ĐO LẠI |
+| FTA-011 | viết CPTPP "không có chế độ tự chứng nhận" | code từ chối cách viết này, CHƯA ĐO LẠI |
+
+Trung bình 7.231 token vào và 468 token ra mỗi câu, nhiều hơn qwen (4.022 và 292), một phần vì PR 56 cho đọc thêm đoạn.
+Lượt 16:19 chỉ chạy một vòng, nên các câu ghi "đạt" ở đây mới đúng một lần. Model chấm RAGAS cùng họ nemotron với model
+này, nên điểm RAGAS của lượt dùng nemotron-ultra không còn độc lập như khi dùng qwen.
+
+FTA-004 bị máy chấm trừ vì không có chữ "chứng nhận", nhưng câu nêu đủ cộng gộp, De minimis, hàng dệt may và C/O, nên đọc
+tay tính là đạt. Dấu hiệu của FTA-006 trước đây nhận cả Phụ lục I nên đã bỏ sót lỗi trên; nay chỉ nhận Phụ lục VII.
 
 Model chấm thứ hai (nemotron) cho đúng 19/37 và 18/36. Đọc tay những câu nó chê thì phần lớn là nó nhầm: coi 14/2026 là văn
 bản của tương lai, coi số 11 tháng là số cả năm, nói Thông tư 05/2022 không có Điều 8. Vì vậy điểm báo cáo là điểm đọc tay.
