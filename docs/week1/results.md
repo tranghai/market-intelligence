@@ -20,29 +20,34 @@ Chạy thử với model thật, ngày 28/12/2026. Mỗi lượt sửa theo log 
 Đọc tay lượt 23:37 thấy **hai câu máy chấm đạt nhưng thật ra sai** (xem [operations.md](operations.md)). Vì vậy con số
 đúng của lượt đó là 9/12, và phép chấm đã được siết lại.
 
-## Đủ 37 câu golden, ngày 30/12/2026, code `65a45cd`
+## Đủ 37 câu golden, hai lượt ngày 30/12/2026
 
-| Nhóm | Máy chấm đạt | Đọc tay đạt |
+| | Lượt 08:45 (`65a45cd`) | Lượt 09:17 (`aba1344`) |
 | --- | --- | --- |
-| Xuất khẩu | 13/17 | 13/17 |
-| Nhập khẩu | 5/5 | 5/5 |
-| Quy tắc xuất xứ | 14/15 | 13/15 |
-| **Cộng** | **32/37** | **31/37** |
+| Máy chấm đạt | 32/37 | 32/37 |
+| **Đọc tay đạt** | **32/37** | **31/37** |
+| Xuất khẩu, đọc tay | 14/17 | 14/17 |
+| Nhập khẩu, đọc tay | 5/5 | 5/5 |
+| Quy tắc xuất xứ, đọc tay | 13/15 | 12/15 |
+| Thời gian giữa / 95% dưới / lâu nhất | 7,7 / 17,3 / 25,6 giây | 8,5 / 27,8 / 37,8 giây |
 
-Thời gian: giữa 7,7 giây, 95% dưới 17,3 giây, lâu nhất 25,6 giây.
+Hai lượt sai những câu khác nhau. Model không trả lời giống nhau mỗi lần, nên một lượt chạy chưa đủ để kết luận.
 
-| Câu chưa đạt | Vì sao | Trạng thái |
-| --- | --- | --- |
-| EXP-03 | "thị trường nhập khẩu cà phê của Việt Nam" bị hiểu là Việt Nam nhập khẩu | đã sửa lời dặn, CHƯA ĐO LẠI |
-| EXP-09 | cần số do phía Đức ghi nhận | chưa hỗ trợ |
-| EXP-11 | cần số nửa tháng | chưa hỗ trợ |
-| EXP-12 | hai tốc độ được hỏi đều đúng; máy chấm đòi thêm tốc độ cả nước, là điều câu không hỏi | bỏ đòi hỏi này, CHƯA ĐO LẠI |
-| FTA-007 | chỉ nêu tiêu chí xuất xứ, thiếu cộng gộp và De minimis | đã sửa lời dặn, CHƯA ĐO LẠI |
-| FTA-011 | máy chấm đạt, nhưng câu dẫn Phụ lục III của Thông tư 05/2022, đã bị Thông tư 32/2022 thay | máy chấm nay bắt lỗi này; chưa sửa cách trả lời |
+| Câu sai khi đọc tay | Lượt | Vì sao | Trạng thái |
+| --- | --- | --- | --- |
+| EXP-03 | cả hai | "thị trường nhập khẩu cà phê của Việt Nam" bị hiểu là Việt Nam nhập khẩu | code đã sửa, CHƯA ĐO LẠI |
+| EXP-09 | cả hai | cần số do phía Đức ghi nhận | chưa hỗ trợ |
+| EXP-11 | cả hai | cần số nửa tháng | chưa hỗ trợ |
+| FTA-007 | đầu | thiếu cộng gộp và De minimis | đạt ở lượt sau |
+| FTA-004 | sau | chỉ đọc phần mở đầu thông tư, thiếu hàng dệt may và chứng nhận xuất xứ | code đã sửa, CHƯA ĐO LẠI |
+| FTA-009 | sau | không nêu tên mẫu EUR.1 | code đã sửa, CHƯA ĐO LẠI |
+| FTA-011 | cả hai, máy chấm vẫn cho đạt | lượt đầu dẫn mẫu C/O đã bị thay; lượt sau viết như thể chỉ EVFTA có ngưỡng 6.000 EUR, trong khi UKVFTA cũng có | code nay báo phụ lục đã bị thay; câu so sánh mới sửa lời dặn, CHƯA ĐO LẠI |
 
-Model chấm thứ hai (nemotron) chỉ cho đúng 19/37. Đọc tay 13 câu nó chê mà máy chấm cho đạt: chỉ FTA-011 sai thật. Ví dụ
-nó coi 14/2026 là văn bản của tương lai, và coi số 11 tháng là số cả năm. Vì vậy điểm báo cáo là điểm đọc tay, không
-phải điểm của model chấm.
+EXP-12 ở lượt đầu bị máy chấm trừ vì thiếu tốc độ cả nước, là điều câu không hỏi. Dấu hiệu đó đã bỏ, nên cột đọc tay tính
+câu này đạt ở cả hai lượt.
+
+Model chấm thứ hai (nemotron) cho đúng 19/37 và 18/36. Đọc tay những câu nó chê thì phần lớn là nó nhầm: coi 14/2026 là văn
+bản của tương lai, coi số 11 tháng là số cả năm, nói Thông tư 05/2022 không có Điều 8. Vì vậy điểm báo cáo là điểm đọc tay.
 
 Tối 29/12 máy chủ model miễn phí không trả lời: 28 câu liền đều hết 3 phút. Nay lệnh dừng sau 3 câu liền không có trả lời.
 
@@ -56,16 +61,21 @@ Tối 29/12 máy chủ model miễn phí không trả lời: 28 câu liền đ�
 
 Chỉ 6 câu có ghi điều cần tìm, nên đây là dấu hiệu, chưa phải bằng chứng chắc.
 
-### RAGAS (`python -m mi ragas <file>`)
+### RAGAS (`python -m mi ragas <file>`), ngày 30/12/2026
 
-| Câu | faithfulness | context recall |
+| Câu | faithfulness, lượt đầu / lượt sau | context recall, lượt đầu / lượt sau |
 | --- | --- | --- |
-| FTA-005 | 0,80 | 0,50 |
-| FTA-010 | 1,00 | 1,00 |
-| FTA-014 | 0,60 | 1,00 |
-| FTA-009, FTA-012 | CHƯA ĐO | CHƯA ĐO |
+| FTA-005 | 0,80 / 0,12 | 0,50 / 1,00 |
+| FTA-009 | lỗi / 1,00 | lỗi / 1,00 |
+| FTA-010 | 1,00 / 1,00 | 1,00 / 1,00 |
+| FTA-012 | lỗi / 0,50 | lỗi / 1,00 |
+| FTA-014 | 0,60 / 1,00 | 1,00 / 1,00 |
+| Trung bình lượt sau (đủ 5 câu) | 0,72 | 1,00 |
 
-Hai câu cuối hỏng vì lỗi trong code gọi RAGAS, đã sửa. Điểm RAGAS do một model chấm nên là ước lượng; giữ nguyên model chấm giữa các lần chạy thì mới so được. Bộ golden nhỏ và
+FTA-005 cho thấy điểm này chưa đáng tin: hai lượt đọc cùng các đoạn, viết gần như giống nhau và đều có trong thông tư, mà
+điểm rơi từ 0,80 xuống 0,12. Dùng RAGAS để tìm câu cần đọc lại, không dùng làm điểm chất lượng.
+
+Điểm RAGAS do một model chấm nên là ước lượng; giữ nguyên model chấm giữa các lần chạy thì mới so được. Bộ golden nhỏ và
 do chính người làm đề ra, nên điểm cao không có nghĩa là mọi câu hỏi đều được trả lời đúng.
 
 ## Giới hạn
@@ -89,5 +99,5 @@ do chính người làm đề ra, nên điểm cao không có nghĩa là mọi c
 
 ## Một cải tiến ưu tiên cho tuần sau
 
-Đề xuất, chờ người làm chốt: nhận biết điều, phụ lục đã bị văn bản sau thay, để không dẫn bản cũ (FTA-011). Đây là lỗi
-duy nhất mà máy chấm bỏ sót, và dẫn nhầm mẫu C/O cũ có thể làm hồ sơ bị trả lại.
+Đề xuất, chờ người làm chốt: cho hỏi số do nước đối tác ghi nhận (EXP-09). Số UN Comtrade đã có trong database, chỉ
+thiếu bước đọc và lời giải thích vì sao hai nguồn lệch nhau (FOB và CIF, mã hàng, thời điểm).

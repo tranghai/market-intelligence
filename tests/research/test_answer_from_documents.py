@@ -31,7 +31,7 @@ class FakeGateway:
         if tool == "find_codes":
             return {"commodities": [], "partners": [{"code": "JPN"}] if "Nhật Bản" in args["text"] else []}
         self.asked.append(args)
-        return self.searches.pop(0)
+        return self.searches.pop(0) if self.searches else []
 
 
 class FakeSpecialist:
@@ -52,7 +52,7 @@ class FakeSpecialist:
 
 
 class AnswerFromDocumentsTest(unittest.TestCase):
-    def answer(self, specialist, *searches, question="C/O EVFTA có hiệu lực bao lâu?"):
+    def answer(self, specialist, *searches, question="Quy tắc EVFTA thế nào?"):
         self.gateway = FakeGateway(*searches)
         return answer_from_documents(self.gateway, specialist, question, TODAY)
 
@@ -126,6 +126,26 @@ class AnswerFromDocumentsTest(unittest.TestCase):
     def test_passages_that_do_not_answer_lead_to_one_more_search(self):
         model = FakeSpecialist([], [Sentence("Điều 5 là quy định cũ.", (2,))], after_no_answer=[("quy định khác",)])
         self.assertEqual(self.answer(model, [NEW], [NEW, OLD]).lines, ["Điều 5 là quy định cũ."])
+
+    def test_annex_replaced_by_another_text_is_named_to_the_reader(self):
+        old = legal_hit("p3", "03/2019/TT-BCT", "Phụ lục IV: Mẫu C/O.", legal_title="Quy tắc xuất xứ CPTPP",
+                        amended_by=["06/2020/TT-BCT (2020-05-08)"])
+        new = legal_hit("p6", "06/2020/TT-BCT", "4. Bãi bỏ Phụ lục IV (Mẫu C/O) ban hành kèm theo Thông tư số 03/2019/TT-BCT "
+                        "và thay thế bằng Phụ lục II ban hành kèm theo Thông tư này.", legal_title="Sửa đổi CPTPP")
+        note = "Phụ lục IV của 03/2019/TT-BCT đã được thay bằng Phụ lục II của 06/2020/TT-BCT"
+        for text, told in (("Mẫu ở Phụ lục IV của Thông tư 03/2019/TT-BCT.", True), ("Theo Thông tư 03/2019/TT-BCT.", False),
+                           ("Phụ lục IV của 03/2019/TT-BCT đã bị 06/2020/TT-BCT thay.", False)):
+            reply = self.answer(FakeSpecialist([Sentence(text, (1, 2))]), [old], [new], question="CPTPP quy định gì?")
+            self.assertEqual((reply.lines, note in reply.notes), ([text], told))
+        self.assertIn("03/2019/TT-BCT CPTPP", self.gateway.asked[1]["query"])
+
+    def test_question_about_a_whole_text_is_searched_chapter_by_chapter(self):
+        self.answer(FakeSpecialist([GOOD]), [NEW], question="Thông tư 14/2026/TT-BCT quy định những nội dung chính nào?")
+        self.assertIn("Cộng gộp 14/2026/TT-BCT", [a["query"] for a in self.gateway.asked])
+
+    def test_question_about_proof_of_origin_also_looks_for_the_name_of_the_form(self):
+        self.answer(FakeSpecialist([GOOD]), [NEW], question="C/O EVFTA có hiệu lực bao lâu?")
+        self.assertIn("Mẫu C/O", self.gateway.asked[1]["query"])
 
     def test_a_question_about_four_agreements_gets_two_passages_for_each(self):
         self.answer(FakeSpecialist([GOOD]), [NEW], question="So sánh C/O của EVFTA, CPTPP, RCEP và UKVFTA?")

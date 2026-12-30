@@ -20,7 +20,7 @@ from mi.research.infrastructure.llm.question_model import ask, tag
 from mi.shared.domain.legal import AGREEMENTS
 
 MAX_TURNS = 2                         # the first search is already made
-MAX_SEARCHES = 4
+MAX_SEARCHES = 3
 
 
 class StatementReply(BaseModel):

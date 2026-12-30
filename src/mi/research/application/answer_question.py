@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
@@ -60,10 +61,22 @@ def _codes(found: dict[str, list[dict[str, Any]]]) -> dict[str, set[str]]:
 
 
 def read_trade(gateway: GatewayTools, questions: list[TradeQuestion | Ranking]) -> Answer:
-    answers = [rank_trade(gateway, q) if isinstance(q, Ranking) else compare_trade(gateway, q) for q in questions]
+    answers = [_ranked(gateway, q) if isinstance(q, Ranking) else compare_trade(gateway, q) for q in questions]
     return Answer([c for a in answers for c in a.claims], list(dict.fromkeys(n for a in answers for n in a.notes)),
                   list(dict.fromkeys(s for a in answers for s in a.sources)),
                   any(a.is_list for a in answers))
+
+
+def _ranked(gateway: GatewayTools, ranking: Ranking) -> Answer:
+    """ "Thị trường nhập khẩu cà phê của Việt Nam" can also mean the countries that buy it from Viet Nam. When there are
+    no imports of these goods, they are listed and a note says so."""
+    answer = rank_trade(gateway, ranking)
+    if answer.claims or ranking.of != "markets" or ranking.whole.flow != "M":
+        return answer
+    buyers = rank_trade(gateway, replace(ranking, whole=replace(ranking.whole, flow="X")))
+    goods = ranking.whole.commodity_name.lower()
+    note = f"Dữ liệu không có số nhập khẩu {goods} theo thị trường; đây là các nước mua {goods} của Việt Nam."
+    return replace(buyers, notes=[note, *buyers.notes]) if buyers.claims else answer
 
 
 def problems(draft: list[Sentence], claims: list[Claim]) -> list[str]:
