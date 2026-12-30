@@ -93,9 +93,9 @@ texts:
     effective_from: 2021-07-26
     source_url: https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2021/6/33828/35995-1-2021641-64202-2021-tt-bct.pdf
   # ---------- ATIGA (C/O mẫu D) ----------
-  # The loaded file is the consolidated text 29/VBHN-BCT: 22/2016 with all the changes below already in it.
+  # 22/2016 is loaded as issued. Its annexes II and III are now those of 03/2023, VII to IX those of 10/2022.
   - doc_number: 22/2016/TT-BCT
-    title: Quy tắc xuất xứ hàng hóa trong Hiệp định Thương mại hàng hóa ASEAN (ATIGA), bản hợp nhất 29/VBHN-BCT ngày 10/12/2024
+    title: Quy tắc xuất xứ hàng hóa trong Hiệp định Thương mại hàng hóa ASEAN (ATIGA)
     agreement: ATIGA
     issuer: Bộ Công Thương
     issued_on: 2016-10-03
@@ -147,9 +147,8 @@ texts:
     effective_from: 2019-09-12
     source_url: https://trungtamwto.vn/chuyen-de/13864-thong-tu-so-122019tt-bct-quy-dinh-quy-tac-xuat-xu-hang-hoa-trong-hiep-dinh-khung-ve-hop-tac-kinh-te-toan-dien-giua-hiep-hoi-cac-quoc-gia-dong-nam-a-va-trung-quoc
   # ---------- AKFTA (C/O mẫu AK) ----------
-  # The loaded file is the consolidated text 18/VBHN-BCT.
   - doc_number: 49/2025/TT-BCT
-    title: Quy tắc xuất xứ hàng hóa trong Hiệp định ASEAN - Hàn Quốc (AKFTA), bản hợp nhất 18/VBHN-BCT ngày 13/03/2026
+    title: Quy tắc xuất xứ hàng hóa trong Hiệp định ASEAN - Hàn Quốc (AKFTA)
     agreement: AKFTA
     issuer: Bộ Công Thương
     issued_on: 2025-09-09
@@ -201,9 +200,9 @@ texts:
     source_url: https://trungtamwto.vn/chuyen-de/22493-thong-tu-so-372022tt-bct-quy-dinh-quy-tac-xuat-xu-trong-hiep-dinh-ajcep
     note: Bộ Công Thương lấy ý kiến dự thảo sửa đổi (thay Phụ lục I) trong tháng 11/2026.
   # ---------- VJEPA (C/O mẫu VJ) ----------
-  # The loaded file is the consolidated text 09/VBHN-BCT.
+  # 10/2009 is loaded as issued; 08/2024 only changes names of agencies in it.
   - doc_number: 10/2009/TT-BCT
-    title: Quy tắc xuất xứ trong Hiệp định Đối tác kinh tế Việt Nam - Nhật Bản (VJEPA), bản hợp nhất 09/VBHN-BCT ngày 06/06/2024
+    title: Quy tắc xuất xứ trong Hiệp định Đối tác kinh tế Việt Nam - Nhật Bản (VJEPA)
     agreement: VJEPA
     issuer: Bộ Công Thương
     issued_on: 2009-05-18
@@ -219,9 +218,8 @@ texts:
     relations:
       - {relation: amends, to_doc: 10/2009/TT-BCT}
   # ---------- CEPA Viet Nam - UAE (C/O mẫu UAE-VN) ----------
-  # The loaded file is the consolidated text 49/VBHN-BCT.
   - doc_number: 24/2026/TT-BCT
-    title: Quy tắc xuất xứ hàng hóa trong Hiệp định Đối tác kinh tế toàn diện Việt Nam - UAE (CEPA), bản hợp nhất 49/VBHN-BCT ngày 04/06/2026
+    title: Quy tắc xuất xứ hàng hóa trong Hiệp định Đối tác kinh tế toàn diện Việt Nam - UAE (CEPA)
     agreement: CEPA
     issuer: Bộ Công Thương
     issued_on: 2026-05-05
@@ -236,3 +234,28 @@ texts:
     source_url: https://thuvienphapluat.vn/documents/law.aspx?id=A%3DpBMk56STTn
     relations:
       - {relation: amends, to_doc: 24/2026/TT-BCT}
+  # ---------- AANZFTA (C/O mẫu AANZ) ----------
+  - doc_number: 44/2025/TT-BCT
+    title: Quy tắc xuất xứ hàng hóa trong Hiệp định ASEAN - Úc - Niu Di-lân (AANZFTA)
+    agreement: AANZFTA
+    issuer: Bộ Công Thương
+    issued_on: 2025-07-07
+    effective_from: 2025-08-22
+    source_url: https://trungtamwto.vn/chuyen-de/33717-thong-tu-so-442025tt-bct-quy-dinh-quy-tac-xuat-xu-hang-hoa-trong-aanzfta
+    note: Hàng hóa với In-đô-nê-xi-a và Phi-líp-pin áp dụng quy định chuyển tiếp ở khoản 2 Điều 36 (công văn 11/XNK-XXHH ngày 06/01/2026).
+  # ---------- Quy định chung về xuất xứ hàng hóa ----------
+  - doc_number: 31/2018/NĐ-CP
+    title: Quy định chi tiết Luật Quản lý ngoại thương về xuất xứ hàng hóa
+    issuer: Chính phủ
+    issued_on: 2018-03-08
+    effective_from: 2018-03-08
+    source_url: https://thuvienphapluat.vn/van-ban/Thuong-mai/Nghi-dinh-31-2018-ND-CP-huong-dan-Luat-Quan-ly-ngoai-thuong-ve-xuat-xu-hang-hoa-376559.aspx
+  - doc_number: 449/2026/NĐ-CP
+    title: Quy định chi tiết và biện pháp hướng dẫn thi hành Luật Quản lý ngoại thương về xuất xứ hàng hóa
+    issuer: Chính phủ
+    issued_on: 2026-12-22
+    effective_from: 2027-07-01
+    source_url: https://vasep.com.vn/van-ban/chinh-phu/nghi-dinh-449-2026-nd-cp-quy-dinh-chi-tiet-mot-so-dieu-va-bien-phap-de-to-chuc-huong-dan-thi-hanh-luat-quan-ly-ngoai-thuong-ve-xuat-xu-hang-hoa-3728.html
+    note: Riêng khoản 3 và khoản 4 Điều 26 có hiệu lực từ 22/12/2026.
+    relations:
+      - {relation: repeals, to_doc: 31/2018/NĐ-CP}

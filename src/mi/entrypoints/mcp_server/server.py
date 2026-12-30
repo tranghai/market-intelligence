@@ -55,9 +55,9 @@ def build_server(gateway: Gateway) -> FastMCP:
         Legal texts come with doc_number and legal_status on the day as_of (YYYY-MM-DD, default today):
         in_force, not_yet, expired, or unknown. Repealed texts are left out unless include_expired;
         say which text applies on which date, and name repealed_by / amended_by when they matter.
-        agreement: EVFTA, CPTPP, RCEP, UKVFTA, ATIGA, ACFTA, AKFTA, VKFTA, AJCEP, VJEPA or CEPA (Viet Nam - UAE)
-        keeps the search to its texts; a question that names
-        agreements is searched one agreement at a time without it.
+        agreement: EVFTA, CPTPP, RCEP, UKVFTA, ATIGA, ACFTA, AKFTA, VKFTA, AJCEP, VJEPA, AANZFTA or CEPA
+        (Viet Nam - UAE) keeps the search to its texts; a question that names agreements is searched one agreement at a
+        time without it.
         document: a number like 14/2026/TT-BCT keeps the search to that text.
         markets: ISO3 codes from find_codes; leaves out texts that are only about other countries.
         Up to 2 extra hits have related set: texts that amend or are amended by a hit; read them before

@@ -16,9 +16,10 @@ _NUMBER_IN_NAME = re.compile(
     r"(?<!\d)(\d{1,4})[-_.](\d{4})[-_.]?((?:TT|NĐ|ND|QĐ|QD|TTLT)[-_][A-ZĐ]{2,}(?:[-_][A-ZĐ]{2,})*)", re.IGNORECASE)
 _NUMBER_IN_QUESTION = re.compile(r"\b(\d{1,4})/(\d{4})/([A-ZĐ]{2,}(?:-[A-ZĐ]{2,})+)")
 # The agreements with texts in the register, and the certificate of origin that belongs to one agreement alone.
-AGREEMENTS = ("EVFTA", "CPTPP", "RCEP", "UKVFTA", "ATIGA", "ACFTA", "AKFTA", "VKFTA", "AJCEP", "VJEPA", "CEPA")
+AGREEMENTS = ("EVFTA", "CPTPP", "RCEP", "UKVFTA", "ATIGA", "ACFTA", "AKFTA", "VKFTA", "AJCEP", "VJEPA", "CEPA",
+              "AANZFTA")
 _FORMS = {"D": "ATIGA", "E": "ACFTA", "AK": "AKFTA", "VK": "VKFTA", "KV": "VKFTA", "AJ": "AJCEP", "VJ": "VJEPA",
-          "UAE-VN": "CEPA"}
+          "UAE-VN": "CEPA", "AANZ": "AANZFTA"}
 _NAMED = re.compile(rf"\b(?:(?P<name>{'|'.join(AGREEMENTS)})|(?:mẫu|form)\s+(?P<form>{'|'.join(_FORMS)}))\b",
                     re.IGNORECASE)
 
