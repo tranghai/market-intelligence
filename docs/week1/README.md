@@ -1,6 +1,6 @@
 # Hồ sơ Weekly Review 1
 
-Trợ lý trả lời câu hỏi về xuất nhập khẩu Việt Nam 2024–2026 và quy tắc xuất xứ trong các hiệp định thương mại tự do
+Trợ lý trả lời câu hỏi về xuất nhập khẩu Việt Nam từ 2024 đến tháng 11/2026 và quy tắc xuất xứ trong các hiệp định thương mại tự do
 (FTA). Mỗi con số có nguồn; thiếu dữ liệu thì nói là thiếu. Review ngày 01/01/2027, một người thực hiện.
 
 Chỗ nào ghi **CHƯA ĐO** là chưa có kết quả thật, không phải kết quả bằng 0.
@@ -14,7 +14,7 @@ Chỗ nào ghi **CHƯA ĐO** là chưa có kết quả thật, không phải k�
 | 2.2 Chain, agent, router, subagent, handoff, skill, custom workflow | [patterns.md](patterns.md) | `question_graph.py` |
 | 2.2 Vận hành với LangSmith | [operations.md](operations.md) | trace của một câu, lỗi thật đã sửa |
 | 2.2 Chi phí và ROI | [cost.md](cost.md) | `python -m mi cost` |
-| 2.3 Demo | [demo.md](demo.md) | `python -m mi chat`, bản quay dự phòng |
+| 2.3 Demo | [demo.md](demo.md) | năm câu hỏi, bản quay dự phòng |
 | 2.4 Kiểm thử, giới hạn, rủi ro, cải tiến | [results.md](results.md) | bảng kết quả |
 | 3. Giải thích code | [demo.md](demo.md), mục "Đọc code theo thứ tự này" | code trên GitHub |
 | 3.4 Phần đóng góp | [team.md](team.md) | lịch sử pull request |
