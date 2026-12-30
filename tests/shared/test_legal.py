@@ -19,6 +19,7 @@ class LegalTest(unittest.TestCase):
 
     def test_certificate_names_its_agreement(self):
         self.assertEqual(agreements_in("C/O mẫu E và form AK có thời hạn bao lâu?"), ["ACFTA", "AKFTA"])
+        self.assertEqual(agreements_in("C/O mẫu AANZ đi Úc"), ["AANZFTA"])
         self.assertEqual(agreements_in("mẫu đơn xin cấp C/O mẫu EUR.1"), [])
 
     def test_relation_seen_from_each_side(self):
