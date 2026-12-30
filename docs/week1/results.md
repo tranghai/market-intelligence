@@ -66,11 +66,11 @@ Trong 12 model thử, hai model dùng được:
 | Câu sai khi đọc tay | Vì sao | Trạng thái |
 | --- | --- | --- |
 | EXP-09, EXP-11 | chưa hỗ trợ, như qwen | giới hạn |
-| EXP-18, IMP-01 | từ chối nhầm câu hỏi về năm chưa hết, và câu hỏi cùng lúc một tháng và cộng dồn | sửa lời dặn, CHƯA ĐO LẠI |
-| EXP-17 | nói "giảm" mà không nêu số | code đòi ít nhất một con số, CHƯA ĐO LẠI |
-| FTA-002 | báo không đủ dù đoạn đầu có đủ danh mục phụ lục. Log không ghi lý do; một khả năng là phép kiểm cũ từ chối nhầm cách ghi "Phụ lục III", "điểm e" | code nhận hai cách ghi này, CHƯA ĐO LẠI |
-| FTA-006 | dẫn Phụ lục I; hàng dệt may phải tra Phụ lục VII. Model không được cho biết đoạn đó thuộc phụ lục nào | code ghi tên phụ lục vào từng đoạn, CHƯA ĐO LẠI |
-| FTA-011 | viết CPTPP "không có chế độ tự chứng nhận" | code từ chối cách viết này, CHƯA ĐO LẠI |
+| EXP-18, IMP-01 | từ chối nhầm câu hỏi về năm chưa hết, và câu hỏi cùng lúc một tháng và cộng dồn | sửa lời dặn, **không hiệu quả**: vẫn từ chối ở lượt 17:06 |
+| EXP-17 | nói "giảm" mà không nêu số | code đòi ít nhất một con số; đạt 2/2 vòng ở lượt 17:06 |
+| FTA-002 | báo không đủ dù đoạn đầu có đủ danh mục phụ lục. Log không ghi lý do; một khả năng là phép kiểm cũ từ chối nhầm cách ghi "Phụ lục III", "điểm e" | code nhận hai cách ghi này; vẫn báo không đủ ở lượt 17:06, nên nguyên nhân là chuyện khác |
+| FTA-006 | dẫn Phụ lục I; hàng dệt may phải tra Phụ lục VII. Model không được cho biết đoạn đó thuộc phụ lục nào | code ghi tên phụ lục vào từng đoạn; dẫn đúng Phụ lục VII ở lượt 17:06 (vòng 2 model không trả lời) |
+| FTA-011 | viết CPTPP "không có chế độ tự chứng nhận" | code từ chối cách viết này; model lại đổi cách nói, xem dưới |
 
 Trung bình 7.231 token vào và 468 token ra mỗi câu, nhiều hơn qwen (4.022 và 292), một phần vì PR 56 cho đọc thêm đoạn.
 Lượt 16:19 chỉ chạy một vòng, nên các câu ghi "đạt" ở đây mới đúng một lần. Model chấm RAGAS cùng họ nemotron với model
@@ -78,6 +78,33 @@ này, nên điểm RAGAS của lượt dùng nemotron-ultra không còn độc l
 
 FTA-004 bị máy chấm trừ vì không có chữ "chứng nhận", nhưng câu nêu đủ cộng gộp, De minimis, hàng dệt may và C/O, nên đọc
 tay tính là đạt. Dấu hiệu của FTA-006 trước đây nhận cả Phụ lục I nên đã bỏ sót lỗi trên; nay chỉ nhận Phụ lục VII.
+
+### Kết quả với model đang dùng: nemotron-3-ultra, 17:06 ngày 30/12/2026, code `c50cbac`
+
+| | Vòng 1 | Vòng 2 |
+| --- | --- | --- |
+| Câu model có trả lời | 37 | 33 (4 câu bị máy chủ chặn, lỗi 429) |
+| Máy chấm đạt | 31/37 | 27/33 |
+| **Đọc tay đạt** | **30/37** | **26/33** |
+| Xuất khẩu, đọc tay | 14/17 | 13/17 |
+| Nhập khẩu, đọc tay | 4/5 | 4/5 |
+| Quy tắc xuất xứ, đọc tay | 12/15 | 9/11 |
+| Thời gian giữa / lâu nhất, giây | 4,4 / 52,6 | 4,6 / 56,1 |
+
+| Câu sai khi đọc tay | Vòng | Sai thế nào |
+| --- | --- | --- |
+| EXP-09, EXP-11 | cả hai | chưa hỗ trợ |
+| EXP-18, IMP-01 | cả hai | từ chối dù có số. Hai câu gần giống ngoài bộ golden thì trả lời đúng, nên chưa rõ model vướng ở chữ nào |
+| FTA-002 | cả hai | báo không đủ dù đoạn đầu có đủ bảy phụ lục |
+| EXP-14 | 2 | chỉ liệt kê 2 trong 5 nhóm, nên thiếu nhóm gần như không tăng |
+| FTA-009 | 1 | chỉ nói chứng từ phía Anh, thiếu phía Việt Nam và ngưỡng 6.000 EUR |
+| FTA-011 | cả hai, máy chấm vẫn cho đạt | nói CPTPP không quy định tự chứng nhận, là điều các đoạn không ghi; vòng 1 còn tự mâu thuẫn |
+
+Một câu hỏi thêm ngoài bộ golden cũng sai mà máy chấm cho đạt: hỏi Thông tư 14/2026 kèm những phụ lục nào thì trả lời "4 phụ
+lục", trong khi Điều 4 ghi bảy (I, II, IIIa, IIIb, IV, V, VI).
+
+**Đọc kết quả này:** phần lớn câu sai là từ chối hoặc trả lời thiếu. FTA-011 và câu "4 phụ lục" thì nặng hơn: khẳng định sai mà
+nghe chắc chắn. Chặn từng cách nói bằng mẫu chữ không theo kịp model, nên câu so sánh nhiều hiệp định vẫn cần người đọc lại.
 
 Model chấm thứ hai (nemotron) cho đúng 19/37 và 18/36. Đọc tay những câu nó chê thì phần lớn là nó nhầm: coi 14/2026 là văn
 bản của tương lai, coi số 11 tháng là số cả năm, nói Thông tư 05/2022 không có Điều 8. Vì vậy điểm báo cáo là điểm đọc tay.
@@ -116,7 +143,9 @@ do chính người làm đề ra, nên điểm cao không có nghĩa là mọi c
 
 - Số 2026 là số sơ bộ. Chưa có số theo tỉnh, theo nửa tháng, riêng quý 2 đến 4.
 - EXP-09 cần số nhập khẩu do phía Đức ghi nhận và EXP-11 cần số nửa tháng: dự kiến không đạt.
+- Câu so sánh nhiều hiệp định (FTA-011) và câu liệt kê đủ phụ lục của một thông tư chưa đáng tin; phải mở nguồn đọc lại.
 - Chưa có thuế suất. Quy tắc cho một mã HS cụ thể chưa có với ACFTA, AJCEP, VKFTA.
+- Máy chủ miễn phí chặn khi gọi nhiều: qwen từ 11:19 ngày 30/12, nemotron-ultra ở cuối vòng chấm thứ hai.
 - Tốc độ phụ thuộc máy chủ model miễn phí: 7,7 đến 18,1 giây một câu trong buổi sáng 30/12, 67,5 giây
   ngày 28/12, không trả lời tối 29/12. Buổi trình bày cần video dự phòng hoặc một model trả phí.
 - ATIGA, AKFTA, CEPA Việt Nam – UAE: file tải được là bản quét, không có chữ, nên chưa nạp được.
@@ -134,5 +163,6 @@ do chính người làm đề ra, nên điểm cao không có nghĩa là mọi c
 
 ## Một cải tiến ưu tiên cho tuần sau
 
-Đề xuất, chờ người làm chốt: cho hỏi số do nước đối tác ghi nhận (EXP-09). Số UN Comtrade đã có trong database, chỉ
+Đề xuất, chờ người làm chốt: tự chuyển sang model dự phòng khi model chính bị chặn (429) hay hết giờ. Ngày 30/12 việc này
+làm mất gần cả ngày. Tiếp theo là cho hỏi số do nước đối tác ghi nhận (EXP-09): số UN Comtrade đã có trong database, chỉ
 thiếu bước đọc và lời giải thích vì sao hai nguồn lệch nhau (FOB và CIF, mã hàng, thời điểm).

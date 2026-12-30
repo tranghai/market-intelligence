@@ -41,5 +41,6 @@ Lượt chạy 28/12/2026 lúc 23:37. Câu hỏi: *Xuất khẩu dệt may sang 
 | Dấu hiệu | Làm gì |
 | --- | --- |
 | Model không trả lời hoặc quá chậm | hết 3 phút hệ thống tự dừng; `python scripts/llm_check.py` xem model nào còn sống; đổi model trong `.env` |
+| Lỗi 429, máy chủ chặn | dừng mọi lệnh chấm; đổi `NIM_AGENT_MODEL` và `NIM_WORKER_MODEL` sang model còn lại (`qwen/qwen4-35b-a3b` hoặc `nvidia/nemotron-3-ultra-550b-a55b`), thử lại bằng `python scripts/llm_check.py` |
 | Không thấy trace | câu trả lời vẫn có; xem `/lichsu` trong chat |
 | Câu trả lời sai | mở trace, tìm bước sai đầu tiên, viết test tái hiện, rồi mới sửa |
