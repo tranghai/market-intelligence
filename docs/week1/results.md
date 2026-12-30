@@ -6,7 +6,8 @@
 | --- | --- | --- |
 | Test tự động, chạy trong CI ở mỗi pull request | đạt | mỗi lần đẩy code |
 | Đối chiếu số trong database với bộ golden | 72/72 | 27/12/2026 |
-| Tìm văn bản cho 15 câu FTA | 13 đạt, 1 đạt một phần (thiếu Thông tư 41/2022/TT-BCT), 1 phải tự đọc | 27/12/2026 |
+| Tìm văn bản cho 15 câu FTA | 13 đạt, 1 đạt một phần (thiếu Thông tư 41/2022/TT-BCT), 1 phải tự đọc | 27/12/2026; vẫn vậy sau khi nạp thêm bốn văn bản tối 30/12 |
+| Văn bản trong Qdrant | 21 file, 2.479 đoạn, đủ so với PostgreSQL | 30/12/2026 |
 
 Chạy thử với model thật, ngày 28/12/2026. Mỗi lượt sửa theo log của lượt trước; bộ câu của lượt đầu khác ba lượt sau.
 
@@ -112,6 +113,24 @@ bản của tương lai, coi số 11 tháng là số cả năm, nói Thông tư 
 Máy chủ model miễn phí là điểm yếu nhất: tối 29/12 có 28 câu liền hết 3 phút; sáng 30/12 lúc 09:43 có 3 trong 5 câu hỏi
 thử hết 3 phút. Lệnh chấm nay nghỉ một phút sau mỗi câu không có trả lời và dừng sau 3 câu liền.
 
+### Năm câu demo, tối 30/12/2026
+
+Chạy từng câu với model thật, đọc tay từng câu trả lời và so với dòng trong database, đoạn trong văn bản.
+
+| Câu | Số lần chạy | Đúng | Thời gian, giây | Sai thế nào |
+| --- | --- | --- | --- | --- |
+| 5 thị trường lớn nhất năm 2025 | 3 | 3 | 5,0–5,3 | |
+| Cà phê sang Đức và EVFTA | 5 | 4 | 12,4–20,5 | một lượt viết quy tắc áp dụng "từ" thay vì "vào" tháng 12/2026 |
+| Thời hạn chứng từ UKVFTA | 4 | 3 | 19,2–30,5 | một lượt bỏ chữ "có thể" và thêm hạn 02 năm của hàng nhập khẩu vào Việt Nam mà không nói rõ |
+| EVFTA, chỉ dựa vào Thông tư 11/2020? | 4 | 4 | 17,1–63,9 | |
+| VIFTA | 3 | 3 | 9,8–20,3 | |
+
+Hai lượt sai đều do qwen4-35b viết, sau khi nemotron-ultra bị chặn; số lần chạy quá ít để kết luận model nào tốt hơn. Phép kiểm
+bằng từ khóa đã cho đạt cả hai lượt này, đọc tay mới thấy sai.
+
+Câu về dệt may sang Nhật Bản và CPTPP bị bỏ khỏi demo. Chạy lại tối 30/12, một lượt mất hẳn phần văn bản vì lỗi 429; một lượt
+dẫn đúng Phụ lục VII nhưng gộp quy tắc của nhiều chương thành một "quy tắc chung", trong khi mỗi mã HS có quy tắc riêng.
+
 ### Ba cách tìm văn bản (`python -m mi compare-search`)
 
 | Cách tìm | Đủ văn bản | Đúng điều | Điều đúng đứng đầu |
@@ -120,7 +139,7 @@ thử hết 3 phút. Lệnh chấm nay nghỉ một phút sau mỗi câu không 
 | Theo từ | 13/14 | 6/6 | 3/6 |
 | **Kết hợp** (đang dùng) | 13/14 | 6/6 | 4/6 |
 
-Chỉ 6 câu có ghi điều cần tìm, nên đây là dấu hiệu, chưa phải bằng chứng chắc.
+Chỉ 6 câu có ghi điều cần tìm, nên đây là dấu hiệu, chưa phải bằng chứng chắc. Đo trước khi nạp thêm bốn văn bản tối 30/12.
 
 ### RAGAS (`python -m mi ragas <file>`), ngày 30/12/2026
 
@@ -141,14 +160,20 @@ do chính người làm đề ra, nên điểm cao không có nghĩa là mọi c
 
 ## Giới hạn
 
-- Số 2026 là số sơ bộ. Chưa có số theo tỉnh, theo nửa tháng, riêng quý 2 đến 4.
+- Phạm vi dữ liệu chốt ở năm 2025 đến hết tháng 11/2026; số 2024 giữ làm gốc so sánh. Số 2026 là số sơ bộ. Chưa có số theo
+  tỉnh, theo nửa tháng, riêng quý 2 đến 4.
 - EXP-09 cần số nhập khẩu do phía Đức ghi nhận và EXP-11 cần số nửa tháng: dự kiến không đạt.
 - Câu so sánh nhiều hiệp định (FTA-011) và câu liệt kê đủ phụ lục của một thông tư chưa đáng tin; phải mở nguồn đọc lại.
-- Chưa có thuế suất. Quy tắc cho một mã HS cụ thể chưa có với ACFTA, AJCEP, VKFTA.
+- Chưa có thuế suất. Quy tắc cho một mã HS cụ thể chưa có với ACFTA, AJCEP.
+- Với hàng dệt may theo CPTPP, câu trả lời chỉ đúng văn bản cần tra; điều kiện phải tra theo mã HS trong Phụ lục VII.
+- Phép kiểm so số, điều khoản, ngày, không so ý. Model có thể bỏ chữ "có thể" hay gộp nhiều quy tắc làm một mà vẫn qua.
+- Nguồn dưới câu trả lời là trang có nội dung được dẫn. Ngày hiệu lực lấy từ danh mục văn bản, chưa kèm địa chỉ của danh mục.
 - Máy chủ miễn phí chặn khi gọi nhiều: qwen từ 11:19 ngày 30/12, nemotron-ultra ở cuối vòng chấm thứ hai.
 - Tốc độ phụ thuộc máy chủ model miễn phí: 7,7 đến 18,1 giây một câu trong buổi sáng 30/12, 67,5 giây
   ngày 28/12, không trả lời tối 29/12. Buổi trình bày cần video dự phòng hoặc một model trả phí.
-- ATIGA, AKFTA, CEPA Việt Nam – UAE: file tải được là bản quét, không có chữ, nên chưa nạp được.
+- Đã nạp thêm tối 30/12: AKFTA (49/2025), CEPA Việt Nam – UAE (24/2026), quy tắc mặt hàng VKFTA (09/2022), Nghị định 31/2018.
+  Chưa nạp: ATIGA, AANZFTA, phụ lục VJEPA, Thông tư 26/2026 sửa đổi CEPA, Nghị định 449/2026 (thay 31/2018 từ 01/07/2027).
+- Bốn file vừa nạp còn dính phần "Bài viết liên quan" của trang web ở đoạn cuối: 4 trong 2.479 đoạn.
 - Danh mục hiệu lực văn bản do người cập nhật tay; có thông tư mới mà chưa thêm vào thì hệ thống không biết.
 
 ## Rủi ro
