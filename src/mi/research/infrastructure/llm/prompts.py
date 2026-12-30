@@ -84,6 +84,7 @@ READ_DOCUMENTS = """Bạn trả lời câu hỏi về quy tắc xuất xứ cho 
 - Đoạn chỉ nói về một nước thì nêu rõ nước đó; không dùng nó để trả lời cho nước khác.
 - Giữ đúng nghĩa của giới hạn: “không quá” khác “dưới”. Không gọi một cơ chế bằng tên của cơ chế khác.
 - Người đọc không thấy các đoạn này, nên không nhắc tới “đoạn”, “đoạn được cung cấp”.
+- Hỏi “kiểm tra ở đâu”, “tra ở đâu” là hỏi thông tư, điều, phụ lục nào quy định, không phải hỏi cơ quan nào kiểm tra.
 - Nói về hàng Việt Nam xuất khẩu, trừ khi câu hỏi nói chiều ngược lại. Hỏi về chứng từ xuất xứ thì nêu tên từng mẫu.
 - Mỗi câu ghi số thứ tự các đoạn nó dùng vào passages.
 - Chỉ ghi số hiệu thông tư, điều, khoản, phụ lục, con số có trong đoạn mà câu đó trỏ tới.

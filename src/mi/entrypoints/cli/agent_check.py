@@ -7,12 +7,13 @@
 
 ĐẠT: every expected number and name is there. CHƯA CÓ: the agent says the data is missing although an answer was
 expected. SAI: something is wrong or not said. LỖI: the model did not answer; --resume asks those again. After
-MAX_SILENT of them in a row the run stops: the endpoint is down, and every question would wait its three minutes.
+each the run waits PAUSE_S, because a free endpoint limits the calls in a minute; after MAX_SILENT in a row it stops.
 Exit code 0 when no answer is wrong and the run was not stopped."""
 from __future__ import annotations
 
 import argparse
 import json
+import time
 from collections import Counter
 from dataclasses import asdict
 from datetime import date, datetime
@@ -26,6 +27,7 @@ from mi.research.application.check_agent import CheckedAnswer, GoldenQuestion, c
 
 FILES = ("export_w1.yaml", "import_w1.yaml", "fta_w1.yaml")
 MAX_SILENT = 3
+PAUSE_S = 60
 MARKS = {"pass": "ĐẠT", "refused": "CHƯA CÓ", "wrong": "SAI", "failed": "LỖI"}
 
 
@@ -56,6 +58,8 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
             if silent == MAX_SILENT:
                 print(f"DỪNG: model không trả lời {MAX_SILENT} câu liền. Xem: python scripts/llm_check.py")
                 break
+            if silent:
+                time.sleep(PAUSE_S)
     _summary(kept)
     print(f"Câu trả lời ở: {keep}")
     return 1 if silent == MAX_SILENT or any(a.outcome == "wrong" for a in kept) else 0

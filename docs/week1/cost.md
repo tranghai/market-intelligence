@@ -13,7 +13,7 @@ thử miễn phí, nên giá của qwen là giá tham khảo ở nhà cung cấp
 | So bốn hiệp định (FTA-011) | 24.085 / 1.095 | 0,00184 USD | 0,00296 USD | 0,05912 USD |
 | Từ chối ngay (FTA-015) | 388 / 20 | 0,00003 USD | 0,00005 USD | 0,00098 USD |
 
-Trung bình trên 37 câu golden, đo ngày 30/12/2026 lúc 08:45. Lượt 09:17 là 4.422 / 307, cao hơn khoảng 10%:
+Trung bình trên 37 câu golden, đo ngày 30/12/2026 lúc 08:45. Hai lượt sau là 4.422 / 307 và 4.345 / 277:
 
 | Nhóm câu | Token vào / ra | qwen4-35b-a3b | gpt-6-luna | gpt-6.1-sol |
 | --- | --- | --- | --- | --- |
@@ -47,9 +47,9 @@ gấp đôi giá giờ công.
 | Số | Trạng thái |
 | --- | --- |
 | Token trung bình | **đo được**, bảng trên |
-| Tỷ lệ câu dùng được | **đo được**: 86% theo máy chấm (32/37), 86% và 84% khi đọc tay (32/37, 31/37) |
+| Tỷ lệ câu dùng được | **đo được**: 84% đến 89% theo máy chấm, 78% đến 86% khi đọc tay (29 đến 32/37) |
 | Số phút làm tay, số câu mỗi tháng | **giả định** 25 phút và 300 câu; thay bằng số phỏng vấn |
 | Giá giờ công, máy chủ, giờ xây dựng | **giả định** |
 
-Với các giả định đó và 86%, lệnh `cost` ra ROI năm đầu 96% (qwen, luna) và 92% (gpt-6.1-sol), hòa vốn khi một câu làm
-tay tốn 15,6 đến 15,8 phút. Con số 96% đứng trên giả định 25 phút, nên khi trình bày hãy nói mức hòa vốn trước.
+Với các giả định đó và model qwen, ROI năm đầu là 72% khi 78% câu dùng được và 96% khi 86% câu dùng được; hòa vốn khi một
+câu làm tay tốn 17,2 hay 15,6 phút. ROI đứng trên giả định 25 phút, nên khi trình bày hãy nói mức hòa vốn trước.

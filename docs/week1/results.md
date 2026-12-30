@@ -20,36 +20,41 @@ Chạy thử với model thật, ngày 28/12/2026. Mỗi lượt sửa theo log 
 Đọc tay lượt 23:37 thấy **hai câu máy chấm đạt nhưng thật ra sai** (xem [operations.md](operations.md)). Vì vậy con số
 đúng của lượt đó là 9/12, và phép chấm đã được siết lại.
 
-## Đủ 37 câu golden, hai lượt ngày 30/12/2026
+## Đủ 37 câu golden, bốn lượt ngày 30/12/2026
 
-| | Lượt 08:45 (`65a45cd`) | Lượt 09:17 (`aba1344`) |
-| --- | --- | --- |
-| Máy chấm đạt | 32/37 | 32/37 |
-| **Đọc tay đạt** | **32/37** | **31/37** |
-| Xuất khẩu, đọc tay | 14/17 | 14/17 |
-| Nhập khẩu, đọc tay | 5/5 | 5/5 |
-| Quy tắc xuất xứ, đọc tay | 13/15 | 12/15 |
-| Thời gian giữa / 95% dưới / lâu nhất | 7,7 / 17,3 / 25,6 giây | 8,5 / 27,8 / 37,8 giây |
+| | 08:45 `65a45cd` | 09:17 `aba1344` | 09:43 `3ceeb84`, vòng 1 | cùng code, vòng 2 |
+| --- | --- | --- | --- | --- |
+| Máy chấm đạt | 32/37 | 32/37 | 31/37 | 33/37 |
+| **Đọc tay đạt** | **32/37** | **31/37** | **29/37** | **31/37** |
+| Xuất khẩu, đọc tay | 14/17 | 14/17 | 14/17 | 14/17 |
+| Nhập khẩu, đọc tay | 5/5 | 5/5 | 5/5 | 5/5 |
+| Quy tắc xuất xứ, đọc tay | 13/15 | 12/15 | 10/15 | 12/15 |
+| Thời gian giữa / lâu nhất, giây | 7,7 / 25,6 | 8,5 / 37,8 | 18,1 / 122,0 | 12,2 / 55,3 |
 
-Hai lượt sai những câu khác nhau. Model không trả lời giống nhau mỗi lần, nên một lượt chạy chưa đủ để kết luận.
+Vòng 3 dừng sau 24 câu trả lời được, vì máy chủ miễn phí chặn do gọi quá nhiều (`RateLimitError`); không tính điểm vòng này.
 
-| Câu sai khi đọc tay | Lượt | Vì sao | Trạng thái |
+**Số liệu ổn định:** 20 trong 22 câu xuất, nhập khẩu cho cùng kết quả ở mọi lượt; hai câu thay đổi là EXP-02 và EXP-03,
+do chính các lần sửa. **Câu về văn bản chưa ổn định:** cùng code, cùng câu hỏi mà vòng này đúng vòng kia sai.
+
+| Câu sai khi đọc tay | Lượt sai | Vì sao | Trạng thái |
 | --- | --- | --- | --- |
-| EXP-03 | cả hai | "thị trường nhập khẩu cà phê của Việt Nam" bị hiểu là Việt Nam nhập khẩu | code đã sửa, CHƯA ĐO LẠI |
-| EXP-09 | cả hai | cần số do phía Đức ghi nhận | chưa hỗ trợ |
-| EXP-11 | cả hai | cần số nửa tháng | chưa hỗ trợ |
-| FTA-007 | đầu | thiếu cộng gộp và De minimis | đạt ở lượt sau |
-| FTA-004 | sau | chỉ đọc phần mở đầu thông tư, thiếu hàng dệt may và chứng nhận xuất xứ | code đã sửa, CHƯA ĐO LẠI |
-| FTA-009 | sau | không nêu tên mẫu EUR.1 | code đã sửa, CHƯA ĐO LẠI |
-| FTA-011 | cả hai, máy chấm vẫn cho đạt | lượt đầu dẫn mẫu C/O đã bị thay; lượt sau viết như thể chỉ EVFTA có ngưỡng 6.000 EUR, trong khi UKVFTA cũng có | code nay báo phụ lục đã bị thay; câu so sánh mới sửa lời dặn, CHƯA ĐO LẠI |
+| EXP-03 | 1, 2 | "thị trường nhập khẩu cà phê của Việt Nam" bị hiểu là Việt Nam nhập khẩu | **đã đạt** ở cả ba vòng 09:43 |
+| EXP-09, EXP-11 | mọi lượt | cần số do Đức ghi nhận; cần số nửa tháng | chưa hỗ trợ |
+| EXP-02 | 3, 4 | model bỏ mất phần FDI sau khi lời dặn đổi một dòng không liên quan | code tự thêm khi câu hỏi nhắc FDI, CHƯA ĐO LẠI |
+| FTA-004 | 2, 3, 4 | thiếu các quy tắc chung như cộng gộp; máy chấm cho đạt ở lượt 3, 4 | code tìm từng chương trong đúng thông tư, CHƯA ĐO LẠI |
+| FTA-007 | 1, 3, 4 | thiếu De minimis | như trên, CHƯA ĐO LẠI |
+| FTA-006 | 3 | hiểu "kiểm tra ở đâu" là cơ quan nào kiểm tra | sửa lời dặn, CHƯA ĐO LẠI |
+| FTA-009 | 2, 3 | thiếu tên mẫu EUR.1 hoặc thiếu ngưỡng 6.000 EUR | code tìm thẳng điều quy định cơ chế chứng nhận, CHƯA ĐO LẠI |
+| FTA-011 | mọi lượt, máy chấm vẫn cho đạt | lần lượt: mẫu C/O đã bị thay; nói chỉ EVFTA có ngưỡng 6.000 EUR; "dưới" thay cho "không quá"; nói CPTPP không có tự chứng nhận | code cảnh báo lỗi đầu và từ chối hai kiểu câu cuối, CHƯA ĐO LẠI |
 
 EXP-12 ở lượt đầu bị máy chấm trừ vì thiếu tốc độ cả nước, là điều câu không hỏi. Dấu hiệu đó đã bỏ, nên cột đọc tay tính
-câu này đạt ở cả hai lượt.
+câu này đạt ở mọi lượt.
 
 Model chấm thứ hai (nemotron) cho đúng 19/37 và 18/36. Đọc tay những câu nó chê thì phần lớn là nó nhầm: coi 14/2026 là văn
 bản của tương lai, coi số 11 tháng là số cả năm, nói Thông tư 05/2022 không có Điều 8. Vì vậy điểm báo cáo là điểm đọc tay.
 
-Tối 29/12 máy chủ model miễn phí không trả lời: 28 câu liền đều hết 3 phút. Nay lệnh dừng sau 3 câu liền không có trả lời.
+Máy chủ model miễn phí là điểm yếu nhất: tối 29/12 có 28 câu liền hết 3 phút; sáng 30/12 lúc 09:43 có 3 trong 5 câu hỏi
+thử hết 3 phút. Lệnh chấm nay nghỉ một phút sau mỗi câu không có trả lời và dừng sau 3 câu liền.
 
 ### Ba cách tìm văn bản (`python -m mi compare-search`)
 
@@ -63,17 +68,17 @@ Chỉ 6 câu có ghi điều cần tìm, nên đây là dấu hiệu, chưa ph�
 
 ### RAGAS (`python -m mi ragas <file>`), ngày 30/12/2026
 
-| Câu | faithfulness, lượt đầu / lượt sau | context recall, lượt đầu / lượt sau |
+| Câu | faithfulness, ba lượt | context recall, ba lượt |
 | --- | --- | --- |
-| FTA-005 | 0,80 / 0,12 | 0,50 / 1,00 |
-| FTA-009 | lỗi / 1,00 | lỗi / 1,00 |
-| FTA-010 | 1,00 / 1,00 | 1,00 / 1,00 |
-| FTA-012 | lỗi / 0,50 | lỗi / 1,00 |
-| FTA-014 | 0,60 / 1,00 | 1,00 / 1,00 |
-| Trung bình lượt sau (đủ 5 câu) | 0,72 | 1,00 |
+| FTA-005 | 0,80 / 0,12 / 0,83 | 0,50 / 1,00 / 1,00 |
+| FTA-009 | lỗi / 1,00 / 0,67 | lỗi / 1,00 / 1,00 |
+| FTA-010 | 1,00 / 1,00 / 1,00 | 1,00 / 1,00 / 1,00 |
+| FTA-012 | lỗi / 0,50 / 0,40 | lỗi / 1,00 / 1,00 |
+| FTA-014 | 0,60 / 1,00 / 1,00 | 1,00 / 1,00 / 0,67 |
+| Trung bình đủ 5 câu | – / 0,72 / 0,78 | – / 1,00 / 0,93 |
 
-FTA-005 cho thấy điểm này chưa đáng tin: hai lượt đọc cùng các đoạn, viết gần như giống nhau và đều có trong thông tư, mà
-điểm rơi từ 0,80 xuống 0,12. Dùng RAGAS để tìm câu cần đọc lại, không dùng làm điểm chất lượng.
+FTA-005 cho thấy điểm này chưa đáng tin: ba lượt đọc cùng các đoạn, viết gần như giống nhau và đều có trong thông tư, mà
+điểm là 0,80, rồi 0,12, rồi 0,83. Dùng RAGAS để tìm câu cần đọc lại, không dùng làm điểm chất lượng.
 
 Điểm RAGAS do một model chấm nên là ước lượng; giữ nguyên model chấm giữa các lần chạy thì mới so được. Bộ golden nhỏ và
 do chính người làm đề ra, nên điểm cao không có nghĩa là mọi câu hỏi đều được trả lời đúng.
@@ -83,7 +88,8 @@ do chính người làm đề ra, nên điểm cao không có nghĩa là mọi c
 - Số 2026 là số sơ bộ. Chưa có số theo tỉnh, theo nửa tháng, riêng quý 2 đến 4.
 - EXP-09 cần số nhập khẩu do phía Đức ghi nhận và EXP-11 cần số nửa tháng: dự kiến không đạt.
 - Chưa có thuế suất. Quy tắc cho một mã HS cụ thể chưa có với ACFTA, AJCEP, VKFTA.
-- Tốc độ phụ thuộc máy chủ model miễn phí: 7,7 giây một câu sáng 30/12, 67,5 giây ngày 28/12, không trả lời tối 29/12.
+- Tốc độ phụ thuộc máy chủ model miễn phí: 7,7 đến 18,1 giây một câu trong buổi sáng 30/12, 67,5 giây
+  ngày 28/12, không trả lời tối 29/12. Buổi trình bày cần video dự phòng hoặc một model trả phí.
 - ATIGA, AKFTA, CEPA Việt Nam – UAE: file tải được là bản quét, không có chữ, nên chưa nạp được.
 - Danh mục hiệu lực văn bản do người cập nhật tay; có thông tư mới mà chưa thêm vào thì hệ thống không biết.
 

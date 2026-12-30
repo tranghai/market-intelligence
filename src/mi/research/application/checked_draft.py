@@ -4,7 +4,14 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from mi.research.domain.claims import Sentence
-from mi.research.domain.passages import Passage, agreements_not_in, denials_not_in, describe_status, not_written
+from mi.research.domain.passages import (
+    Passage,
+    agreements_not_in,
+    denials_not_in,
+    describe_status,
+    loosened_limits,
+    not_written,
+)
 
 MAX_DRAFTS = 2
 
@@ -47,5 +54,5 @@ def _problem(sentence: Sentence, given: str, passages: list[Passage]) -> str | N
         return "không trỏ tới đúng số thứ tự của đoạn văn bản."
     cited = [passages[n - 1] for n in sentence.claims]
     absent = [*not_written(sentence.text, cited, given), *agreements_not_in(sentence.text, cited),
-              *denials_not_in(sentence.text, cited)]
+              *denials_not_in(sentence.text, cited), *loosened_limits(sentence.text, cited)]
     return f"có chi tiết không nằm trong đoạn nó trỏ tới: {', '.join(absent)}." if absent else None

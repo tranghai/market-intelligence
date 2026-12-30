@@ -49,7 +49,7 @@ def build_server(gateway: Gateway) -> FastMCP:
     @mcp.tool()
     def search_documents(query: str, k: int = 5, dataset: str | None = None, as_of: str | None = None,
                          include_expired: bool = False, agreement: str | None = None,
-                         markets: list[str] | None = None) -> list[dict[str, Any]]:
+                         markets: list[str] | None = None, document: str | None = None) -> list[dict[str, Any]]:
         """Passages from approved documents (FTA texts, rules of origin, news excerpts) for a question, with
         title, pages, section, url and evidence_id. Quote a passage only where may_quote is true.
         Legal texts come with doc_number and legal_status on the day as_of (YYYY-MM-DD, default today):
@@ -58,11 +58,12 @@ def build_server(gateway: Gateway) -> FastMCP:
         agreement: EVFTA, CPTPP, RCEP, UKVFTA, ATIGA, ACFTA, AKFTA, VKFTA, AJCEP, VJEPA or CEPA (Viet Nam - UAE)
         keeps the search to its texts; a question that names
         agreements is searched one agreement at a time without it.
+        document: a number like 14/2026/TT-BCT keeps the search to that text.
         markets: ISO3 codes from find_codes; leaves out texts that are only about other countries.
         Up to 2 extra hits have related set: texts that amend or are amended by a hit; read them before
         stating the rule."""
         return gateway.call("search_documents", query=query, k=k, dataset=dataset, as_of=as_of,
-                            include_expired=include_expired, agreement=agreement, markets=markets)
+                            include_expired=include_expired, agreement=agreement, markets=markets, document=document)
 
     @mcp.tool()
     def get_evidence(evidence_id: str) -> dict[str, Any] | None:
