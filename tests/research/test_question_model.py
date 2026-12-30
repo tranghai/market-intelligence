@@ -127,6 +127,10 @@ class DocumentSpecialistTest(ServerTest):
         self.assertEqual((len(server.asked), len(searched)), (2, 2))
         self.assertEqual([t["function"]["name"] for t in server.asked[0]["tools"]], ["search_documents"])
 
+    def test_marks_of_layout_are_left_out(self):
+        server = self.server('{"answered":true,"statements":[{"text":"Theo **Phụ lục II**.","passages":[1]}]}')
+        self.assertEqual(server.specialist().write("?", "[1] a", []), [Sentence("Theo Phụ lục II.", (1,))])
+
     def test_passages_that_do_not_answer_give_no_sentences(self):
         server = self.server('{"answered":false,"statements":[{"text":"A.","passages":[1]}]}')
         self.assertEqual(server.specialist().write("?", "[1] a", []), [])

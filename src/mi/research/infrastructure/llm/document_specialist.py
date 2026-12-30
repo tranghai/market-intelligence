@@ -20,7 +20,7 @@ from mi.research.infrastructure.llm.question_model import ask, tag
 from mi.shared.domain.legal import AGREEMENTS
 
 MAX_TURNS = 2                         # the first search is already made
-MAX_SEARCHES = 3
+MAX_SEARCHES = 4
 
 
 class StatementReply(BaseModel):
@@ -68,4 +68,5 @@ class LangChainDocumentSpecialist:
         if problems:
             parts.append(tag("problems", "\n".join(problems)))
         reply = ask(self._chat, DocumentReply, instructions, "\n".join(parts))
-        return [Sentence(s.text, tuple(s.passages)) for s in reply.statements] if reply.answered else []
+        statements = reply.statements if reply.answered else []
+        return [Sentence(s.text.replace("**", ""), tuple(s.passages)) for s in statements]

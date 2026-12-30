@@ -5,7 +5,7 @@ from contextlib import contextmanager, redirect_stdout
 from datetime import UTC, datetime
 from unittest import mock
 
-from mi.entrypoints.cli.chat import Chat
+from mi.entrypoints.cli.chat import Chat, _read
 from mi.entrypoints.settings import Settings
 from mi.research.application.ports import OutOfTime
 from mi.research.application.reply import Reply
@@ -67,6 +67,10 @@ class ChatTest(unittest.TestCase):
     def test_question_that_runs_out_of_time_is_said_and_kept(self):
         self.assertIn("3 phút", self.said(self.chat.ask, "lâu"))
         self.assertEqual(self.store.runs[0].stopped, "chưa trả lời xong trong 3 phút")
+
+    def test_mark_that_powershell_adds_is_not_part_of_the_question(self):
+        with mock.patch("builtins.input", return_value="\ufeffcà phê? "):
+            self.assertEqual(_read(), "cà phê?")
 
     def test_history(self):
         self.said(self.chat.ask, "một")

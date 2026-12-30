@@ -25,9 +25,9 @@ Một câu trả lời ngắn, mở lại được nguồn của từng số, v�
 
 | Chỉ số | Mức cần đạt | Đo bằng | Kết quả |
 | --- | --- | --- | --- |
-| Câu có số đối chiếu trả lời đúng | 17/19 | `agent-check`, nhóm EXP và IMP | CHƯA ĐO |
-| Câu FTA dẫn đúng văn bản còn hiệu lực | 12/14 | `agent-check`, nhóm FTA | CHƯA ĐO |
-| Từ chối khi không có dữ liệu | mọi câu | EXP-06, FTA-015 | CHƯA ĐO |
+| Câu có số đối chiếu trả lời đúng | 17/19 | `agent-check`, nhóm EXP và IMP | 15/19 (30/12/2026) |
+| Câu FTA dẫn đúng văn bản còn hiệu lực | 12/14 | `agent-check`, nhóm FTA | 12/14, sau khi đọc tay (30/12/2026) |
+| Từ chối khi không có dữ liệu | mọi câu | EXP-06, FTA-015 | 2/2 (30/12/2026) |
 | Thời gian làm tay một câu | chốt sau phỏng vấn | phỏng vấn | CHƯA ĐO |
 
 ## Ngoài phạm vi

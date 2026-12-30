@@ -1,12 +1,18 @@
 """Grading and costs. The answers and prices are made up; the golden files are the real ones."""
+import argparse
+import io
 import re
+import tempfile
 import unittest
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import Path
+from unittest import mock
 
-from mi.entrypoints.cli.agent_check import golden_questions
-from mi.research.application.check_agent import GoldenQuestion, Verdict, check_agent
+from mi.entrypoints.cli.agent_check import golden_questions, run
+from mi.entrypoints.settings import Settings
+from mi.research.application.check_agent import CheckedAnswer, GoldenQuestion, Verdict, check_agent
 from mi.research.application.ports import OutOfTime
 from mi.research.application.reply import Reply
 from mi.research.application.run_record import Step, ToolUse
@@ -70,6 +76,16 @@ class CheckAgentTest(unittest.TestCase):
     def test_model_that_does_not_answer_is_neither_right_nor_wrong(self):
         got = self.check(OutOfTime("chưa trả lời xong trong 3 phút"), lambda q, text: self.fail("nothing to judge"))
         self.assertEqual((got.outcome, got.shown), ("failed", "chưa trả lời xong trong 3 phút"))
+
+    def test_run_stops_when_the_model_is_down_and_keeps_what_it_has(self):
+        silent = CheckedAnswer("FTA-1", "?", "a", "chưa trả lời", [], "failed", [], [], 180, {}, [], None, "")
+        with tempfile.TemporaryDirectory() as folder, \
+             mock.patch("mi.entrypoints.bootstrap.search_parts"), redirect_stdout(io.StringIO()) as out, \
+             mock.patch("mi.entrypoints.cli.agent_check.check_agent", return_value=iter([silent] * 10)):
+            keep = Path(folder) / "a.jsonl"
+            code = run(argparse.Namespace(keep=keep, resume=False, only=None, judge=False), Settings.from_env({}))
+            self.assertEqual((code, len(keep.read_text(encoding="utf-8").splitlines())), (1, 3))
+        self.assertIn("DỪNG", out.getvalue())
 
 
 class CostTest(unittest.TestCase):
