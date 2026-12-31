@@ -28,6 +28,7 @@ from __future__ import annotations
 import calendar
 import html as htmllib
 import re
+import unicodedata
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -62,9 +63,10 @@ NUM = r"(\d{1,3}(?:\.\d{3})*(?:,\d+)?)"
 
 
 def to_text(fragment: str) -> str:
-    """HTML to one line of plain text: tags out, entities decoded, spaces collapsed."""
+    """HTML to one line of plain text: tags out, entities decoded, spaces collapsed. NSO writes some accents as marks of
+    their own ("ả" in two characters); they are joined, or no Vietnamese word would match."""
     text = _TAG.sub(" ", fragment)
-    return _SPACE.sub(" ", htmllib.unescape(text)).strip()
+    return _SPACE.sub(" ", unicodedata.normalize("NFC", htmllib.unescape(text))).strip()
 
 
 def vn_number(s: str) -> Decimal:
@@ -189,7 +191,8 @@ def parse_report(page_html: str, *,  # noqa: C901 - to be split
         if not part:
             skipped.append({"reason": "paragraph_not_found", "flow": flow})
             continue
-        mm = re.match(rf"(?:Kim ngạch {word}|{word[0].upper()}{word[1:]}) hàng hóa\s+(?:tháng [^,.]*?\s+)?"
+        title = f"{word[0].upper()}{word[1:]} hàng hóa"
+        mm = re.match(rf"(?:{title}\s*[:+]\s*)?(?:Kim ngạch {word} hàng hóa|{title})\s+(?:tháng [^,.]*?\s+)?"
                       rf"(?:ước\s+)?(?:tính\s+)?đạt\s+(?:khoảng\s+)?{NUM} tỷ USD", part)
         if mm:
             add(flow, WORLD, mm.group(1), first, {}, part, mm.start(), f"{word} tháng")
@@ -207,7 +210,7 @@ def parse_report(page_html: str, *,  # noqa: C901 - to be split
                 if o:
                     add(flow, WORLD, o.group(1), ytd_start, {"ytd_months": month, "ownership": owner},
                         part, o.start(), f"{word} cộng dồn, khu vực {owner}")
-        else:
+        elif month > 1:
             skipped.append({"reason": "figure_not_found", "flow": flow, "figure": "ytd"})
 
     markets = sec[ki:] if ki >= 0 else ""
@@ -225,25 +228,27 @@ def parse_report(page_html: str, *,  # noqa: C901 - to be split
     return points, skipped
 
 
-_RETAIL = r"[Tt]ổng mức bán lẻ hàng hóa và doanh thu dịch vụ tiêu dùng theo giá hiện hành"
-_GROWTH = r"[^.]*?tăng (\d+(?:,\d+)?)% so với cùng kỳ năm trước"
+_RETAIL = r"[Tt]ổng mức bán lẻ hàng hóa và doanh thu dịch vụ tiêu dùng(?: theo giá hiện hành)?"
+_GROWTH = r"[^.]*?tăng (\d+(?:,\d+)?)% so với (?:cùng kỳ )?năm (?:trước|\d{4})"
 # (indicator, what one printed unit is, sentence of the month, sentence of the year to date)
 SERVICES = [
     ("RETAIL_SERVICES_REVENUE", 1000, _RETAIL + rf" tháng [^.]*?đạt {NUM} nghìn tỷ đồng",
      rf"Tính chung [^.]*?, {_RETAIL}[^.]*? đạt {NUM} nghìn tỷ đồng"),
     ("RETAIL_SERVICES_GROWTH", 1, _RETAIL + rf" tháng [^.]*?đạt [\d.,]+ nghìn tỷ đồng{_GROWTH}",
      rf"Tính chung [^.]*?, {_RETAIL}[^.]*? đạt [\d.,]+ nghìn tỷ đồng{_GROWTH}"),
-    ("FREIGHT_TONNES", 10**6, rf"Vận tải hàng hóa tháng [^.]*? đạt {NUM} triệu tấn hàng hóa vận chuyển",
-     rf"Tính chung [^.]*?, vận tải hàng hóa [^.]*?đạt {NUM} triệu tấn hàng hóa vận chuyển"),
+    ("FREIGHT_TONNES", 10**6, rf"Vận tải hàng hóa tháng [^.]*? đạt {NUM} triệu tấn",
+     rf"Tính chung [^.]*?, vận tải hàng hóa [^.]*?đạt {NUM} triệu tấn"),
 ]
 
 
 def parse_services(page_html: str, *, year: int, month: int) -> tuple[list[IndicatorPoint], list[dict[str, Any]]]:
-    """Retail sales and freight of the month and of the year to date. In January the two are one."""
+    """Retail sales and freight of the month and of the year to date; in January the two are one. In December, NSO gives
+    freight for the quarter only."""
     text, points, skipped = to_text(page_html), [], []
     last = date(year, month, calendar.monthrange(year, month)[1])
     for code, times, *sentences in SERVICES:
-        for start, sentence in zip((date(year, month, 1), date(year, 1, 1)), sentences, strict=True):
+        starts = [date(year, month, 1), date(year, 1, 1)][:1 if month == 1 else 2]
+        for start, sentence in zip(starts, sentences, strict=False):
             if not (m := re.search(sentence, text)):
                 skipped.append({"reason": "figure_not_found", "indicator": code, "from": start.isoformat()})
                 continue

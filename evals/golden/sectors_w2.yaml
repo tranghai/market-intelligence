@@ -1,6 +1,6 @@
 # Golden set nháp cho hàng hải, thương mại điện tử và F&B: kiểm dữ liệu đã nạp, chưa hỏi agent.
 #   python -m mi golden-check --file evals/golden/sectors_w2.yaml
-# Đáp án do Claude đọc trên trang nguồn ngày 29/12/2026. Chủ dự án chưa duyệt.
+# Đáp án do Claude đọc trên trang nguồn ngày 29 và 30/12/2026. Chủ dự án chưa duyệt.
 version: 0.1
 status: draft
 questions:
@@ -27,6 +27,14 @@ questions:
       - {dataset: WB_WDI_SECTORS, indicator: LINER_CONNECTIVITY, start: 2021-01-01, end: 2021-12-31, value: 77.4735}
       - {dataset: WB_WDI_SECTORS, indicator: LINER_CONNECTIVITY, geo: THA, start: 2021-01-01, end: 2021-12-31, value: 68.9472}
       - {dataset: WB_WDI_SECTORS, indicator: LINER_CONNECTIVITY, geo: MYS, start: 2021-01-01, end: 2021-12-31, value: 98.6806}
+  - id: MAR-03
+    sector: MARITIME
+    question: "Hàng hóa và container qua cảng năm 2025 và 9 tháng năm 2026?"
+    answer: "Theo Cục Hàng hải và Đường thủy: năm 2025 khoảng 1,17 tỷ tấn (cả cảng thủy nội địa), 34,36 triệu TEU, tăng 11%; 9 tháng năm 2026 ước 944,18 triệu tấn, tăng 18%, và 27,54 triệu TEU, tăng khoảng 9%."
+    checks:
+      - {dataset: VN_PORT_FIGURES, indicator: PORT_CONTAINER_TEU, start: 2025-01-01, end: 2025-12-31, value: 34360000}
+      - {dataset: VN_PORT_FIGURES, indicator: ALL_PORTS_CARGO_TONNES, start: 2025-01-01, end: 2025-12-31, value: 1170000000}
+      - {dataset: VN_PORT_FIGURES, indicator: ALL_PORTS_CARGO_TONNES, start: 2026-01-01, end: 2026-09-30, value: 944180000}
   - id: ECO-01
     sector: ECOMMERCE
     question: "Doanh thu thương mại điện tử bán lẻ Việt Nam năm 2025 và 2026?"
@@ -35,6 +43,21 @@ questions:
       - {dataset: VN_ECOMMERCE_FIGURES, indicator: ECOM_B2C_REVENUE, start: 2025-01-01, end: 2025-12-31, value: 31000000000}
       - {dataset: VN_ECOMMERCE_FIGURES, indicator: ECOM_B2C_REVENUE, start: 2026-01-01, end: 2026-12-31, value: 37000000000}
       - {dataset: VN_ECOMMERCE_FIGURES, indicator: ECOM_B2C_GROWTH, start: 2026-01-01, end: 2026-12-31, value: 21}
+  - id: ECO-02
+    sector: ECOMMERCE
+    question: "Doanh số trên bốn sàn Shopee, TikTok Shop, Lazada, Tiki 9 tháng năm 2026?"
+    answer: "Metric: 442 nghìn tỷ đồng, tăng 44,47%. YouNet ECI: 411,7 nghìn tỷ đồng. Hai công ty đo khác nhau, phải nêu tên nguồn và không trộn."
+    checks:
+      - {dataset: VN_METRIC_ECOM_FIGURES, indicator: ECOM_PLATFORM_SALES, start: 2026-01-01, end: 2026-09-30, value: 442000}
+      - {dataset: VN_METRIC_ECOM_FIGURES, indicator: ECOM_PLATFORM_GROWTH, start: 2026-01-01, end: 2026-09-30, value: 44.47}
+      - {dataset: VN_YOUNET_ECOM_FIGURES, indicator: ECOM_PLATFORM_SALES, start: 2026-01-01, end: 2026-09-30, value: 411700}
+  - id: ECO-03
+    sector: ECOMMERCE
+    question: "Doanh số bốn sàn thương mại điện tử năm 2025?"
+    answer: "Metric: 429,7 nghìn tỷ đồng, tăng 34,75%. YouNet ECI: 458,16 nghìn tỷ đồng, tăng 26%."
+    checks:
+      - {dataset: VN_METRIC_ECOM_FIGURES, indicator: ECOM_PLATFORM_SALES, start: 2025-01-01, end: 2025-12-31, value: 429700}
+      - {dataset: VN_YOUNET_ECOM_FIGURES, indicator: ECOM_PLATFORM_SALES, start: 2025-01-01, end: 2025-12-31, value: 458160}
   - id: ECO-04
     sector: ECOMMERCE
     question: "Thương mại điện tử chiếm bao nhiêu phần trăm tổng mức bán lẻ năm 2025?"
@@ -48,6 +71,14 @@ questions:
     checks:
       - {dataset: VN_NSO_RETAIL_FIGURES, indicator: LODGING_FOOD_REVENUE, start: 2026-01-01, end: 2026-11-30, value: 938000}
       - {dataset: VN_NSO_RETAIL_FIGURES, indicator: LODGING_FOOD_GROWTH, start: 2026-01-01, end: 2026-11-30, value: 17.3}
+  - id: FNB-02
+    sector: FNB
+    question: "Doanh thu ngành F&B Việt Nam năm 2025 và 6 tháng đầu năm 2026?"
+    answer: "iPOS.vn: khoảng 726.500 tỷ đồng năm 2025, tăng 5,5%; ước 432.700 tỷ đồng 6 tháng đầu năm 2026, tăng 6,55%. Đây là số ước tính từ khảo sát, khác với doanh thu lưu trú, ăn uống của Cục Thống kê."
+    checks:
+      - {dataset: VN_IPOS_FNB_FIGURES, indicator: FNB_REVENUE, start: 2025-01-01, end: 2025-12-31, value: 726500}
+      - {dataset: VN_IPOS_FNB_FIGURES, indicator: FNB_REVENUE, start: 2026-01-01, end: 2026-06-30, value: 432700}
+      - {dataset: VN_IPOS_FNB_FIGURES, indicator: FNB_REVENUE_GROWTH, start: 2026-01-01, end: 2026-06-30, value: 6.55}
   - id: FNB-05
     sector: [FNB, ECOMMERCE]
     question: "Tổng mức bán lẻ hàng hóa và doanh thu dịch vụ tiêu dùng 11 tháng năm 2026?"

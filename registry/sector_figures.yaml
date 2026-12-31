@@ -2,7 +2,7 @@
 # One entry per page. written: the number as the sentence prints it (Vietnamese form); times: what one printed unit is.
 # published is left out where the page did not show it to me: the release then has the day of loading.
 # period: "2025", "2026-11" or "2026-01..2026-11". note: what a reader must know before comparing.
-# Read by Claude on 29/12/2026. APPROVE by opening each page: the figures count only after a person has checked them.
+# Read by Claude on 29 and 30/12/2026. APPROVE by opening each page: the figures count only after a person has checked them.
 
 VN_PORT_FIGURES:
   - url: https://vneconomy.vn/techconnect/nganh-hang-hai-tang-truong-manh-me-huong-toi-muc-tieu-moi.htm
@@ -18,7 +18,6 @@ VN_PORT_FIGURES:
     figures:
       - {indicator: PORT_CARGO_TONNES, period: 2025, written: "960", times: 1000000, quote: "cảng biển đạt khoảng 960 triệu tấn", note: Số làm tròn. Chỉ cảng biển.}
       - {indicator: PORT_CARGO_GROWTH, period: 2025, written: "11,1", quote: "tăng 11,1% so với năm trước"}
-      - {indicator: PORT_CONTAINER_TEU, period: 2025, written: "34", times: 1000000, quote: "trong đó container khoảng 34 triệu TEU", note: "Số làm tròn; nguồn khác ghi 34,36."}
   - url: https://markettimes.vn/tong-khoi-luong-hang-hoa-thong-qua-he-thong-cang-dat-hon-1-14-ty-tan-hai-cum-cang-nuoc-sau-dan-dat-tang-truong-134981.html
     printed_by: Nhịp sống thị trường
     published: 2026-11-30
@@ -38,6 +37,25 @@ VN_PORT_FIGURES:
       - {indicator: INLAND_PORT_CARGO_TONNES, period: 2026, written: "172,95", times: 1000000, quote: "ước đạt 172,95 triệu tấn", note: Số ước tính. Không gồm cảng do các Sở Xây dựng quản lý.}
       - {indicator: INLAND_PORT_CARGO_GROWTH, period: 2026, written: "43", quote: "tăng 43% so với cùng kỳ năm 2025"}
       - {indicator: VESSEL_CALLS, period: 2026, written: "128.000", quote: "ước đạt 128.000 lượt", note: Số ước tính. Lượt tàu biển qua cảng biển.}
+  - url: https://www.vietnamplus.vn/nganh-cang-bien-viet-nam-truoc-co-hoi-tang-truong-va-thach-trhuc-moi-post1099669.vnp
+    printed_by: "VietnamPlus, theo Cục Hàng hải và Đường thủy Việt Nam"
+    figures:
+      - {indicator: ALL_PORTS_CARGO_TONNES, period: 2025, written: "1,17", times: 1000000000, quote: "ước đạt khoảng 1,17 tỷ tấn, tăng 12% so với năm trước", note: "Bài ghi là hệ thống cảng; lớn hơn 960 triệu tấn của riêng cảng biển."}
+      - {indicator: ALL_PORTS_CARGO_GROWTH, period: 2025, written: "12", quote: "ước đạt khoảng 1,17 tỷ tấn, tăng 12% so với năm trước"}
+      - {indicator: PORT_CONTAINER_TEU, period: 2025, written: "34,36", times: 1000000, quote: "sản lượng container đạt khoảng 34,36 triệu TEU, tăng 11%", note: "Trang của VIMC ghi tròn 34."}
+      - {indicator: PORT_CONTAINER_GROWTH, period: 2025, written: "11", quote: "sản lượng container đạt khoảng 34,36 triệu TEU, tăng 11%"}
+  - url: https://vneconomy.vn/hang-hoa-qua-cang-bien-tang-cao-nho-day-manh-cai-cach-thu-tuc-hanh-chinh.htm
+    printed_by: "VnEconomy, theo Cục Hàng hải và Đường thủy Việt Nam"
+    figures:
+      - {indicator: ALL_PORTS_CARGO_TONNES, period: 2026-01..2026-05, written: "546", times: 1000000, quote: "ước đạt hơn 546 triệu tấn, tăng 15% so với cùng kỳ năm 2025", note: "Số ước tính."}
+      - {indicator: ALL_PORTS_CARGO_GROWTH, period: 2026-01..2026-05, written: "15", quote: "ước đạt hơn 546 triệu tấn, tăng 15% so với cùng kỳ năm 2025"}
+  - url: https://thoibaotaichinhvietnam.vn/doanh-nghiep-logistics-don-song-loi-nhuan-tang-204732-204732.html
+    printed_by: "Thời báo Tài chính Việt Nam, theo Cục Hàng hải và Đường thủy Việt Nam"
+    figures:
+      - {indicator: ALL_PORTS_CARGO_TONNES, period: 2026-01..2026-09, written: "944,18", times: 1000000, quote: "trong 9 tháng ước đạt 944,18 triệu tấn, tăng 18%", note: "Số ước tính."}
+      - {indicator: ALL_PORTS_CARGO_GROWTH, period: 2026-01..2026-09, written: "18", quote: "trong 9 tháng ước đạt 944,18 triệu tấn, tăng 18%"}
+      - {indicator: PORT_CONTAINER_TEU, period: 2026-01..2026-09, written: "27,54", times: 1000000, quote: "Sản lượng container đạt 27,54 triệu TEU, tăng khoảng 9%", note: "Số ước tính."}
+      - {indicator: PORT_CONTAINER_GROWTH, period: 2026-01..2026-09, written: "9", quote: "Sản lượng container đạt 27,54 triệu TEU, tăng khoảng 9%"}
 
 VN_VPA_CONTAINER_FIGURES:
   - url: https://www.vpa.org.vn/vn/san-luong-container-thang-11-2026-dat-268-trieu-teu-tang-171-so-voi-cung-ky/
@@ -114,3 +132,133 @@ VN_NSO_RETAIL_FIGURES:
       - {indicator: RETAIL_GOODS_GROWTH, period: 2026-01..2026-11, written: "13,2", quote: "Doanh thu bán lẻ hàng hóa tăng 13,2%"}
       - {indicator: LODGING_FOOD_REVENUE, period: 2026-01..2026-11, written: "938", times: 1000, quote: "11 tháng năm 2026 ước đạt 938 nghìn tỷ đồng"}
       - {indicator: LODGING_FOOD_GROWTH, period: 2026-01..2026-11, written: "17,3", quote: "doanh thu dịch vụ lưu trú, ăn uống tăng 17,3%"}
+  - url: https://nhandan.vn/ocop/ban-le-hang-hoa-va-doanh-thu-dich-vu-tieu-dung-thang-72026-duy-tri-da-tang-truong-du-lich-tiep-tuc-la-diem-sang-post979459.html
+    printed_by: "Báo Nhân Dân, theo Cục Thống kê"
+    figures:
+      - {indicator: LODGING_FOOD_REVENUE, period: 2026-01..2026-07, written: "580,6", times: 1000, quote: "bảy tháng năm 2026 ước đạt 580,6 nghìn tỷ đồng, chiếm 12,7% tổng mức và tăng 15,9% so với cùng kỳ"}
+      - {indicator: LODGING_FOOD_GROWTH, period: 2026-01..2026-07, written: "15,9", quote: "bảy tháng năm 2026 ước đạt 580,6 nghìn tỷ đồng, chiếm 12,7% tổng mức và tăng 15,9% so với cùng kỳ"}
+  - url: https://www.vietnamplus.vn/tam-thang-cua-nam-2026-tong-muc-ban-le-hang-hoa-va-doanh-thu-duy-tri-da-tang-truong-2-con-so-post1134073.vnp
+    printed_by: "VietnamPlus, theo Cục Thống kê"
+    figures:
+      - {indicator: LODGING_FOOD_REVENUE, period: 2026-01..2026-08, written: "670,3", times: 1000, quote: "8 tháng ước đạt 670,3 nghìn tỷ đồng, chiếm 12,8% tổng mức và tăng 16,4% so với cùng kỳ"}
+      - {indicator: LODGING_FOOD_GROWTH, period: 2026-01..2026-08, written: "16,4", quote: "8 tháng ước đạt 670,3 nghìn tỷ đồng, chiếm 12,8% tổng mức và tăng 16,4% so với cùng kỳ"}
+  - url: https://vov.vn/kinh-te/8-thang-nguoi-viet-chi-hon-52-trieu-ty-dong-cho-mua-sam-dich-vu-post1329619.vov
+    printed_by: "VOV, theo Cục Thống kê"
+    figures:
+      - {indicator: RETAIL_GOODS_REVENUE, period: 2026-01..2026-08, written: "3.947,6", times: 1000, quote: "8 tháng năm 2026 ước đạt 3.947,6 nghìn tỷ đồng, chiếm 75,4% tổng mức và tăng 12,8% so với cùng kỳ"}
+      - {indicator: RETAIL_GOODS_GROWTH, period: 2026-01..2026-08, written: "12,8", quote: "8 tháng năm 2026 ước đạt 3.947,6 nghìn tỷ đồng, chiếm 75,4% tổng mức và tăng 12,8% so với cùng kỳ"}
+  - url: https://www.vietnamplus.vn/nguoi-tieu-dung-viet-manh-tay-chi-tieu-hon-5925-nghin-ty-dong-trong-9-thang-post1139808.vnp
+    printed_by: "VietnamPlus, theo Cục Thống kê"
+    figures:
+      - {indicator: RETAIL_GOODS_REVENUE, period: 2026-01..2026-09, written: "4.463,6", times: 1000, quote: "đạt 4.463,6 nghìn tỷ đồng, chiếm 75,3% quy mô thị trường và tăng 12,8%"}
+      - {indicator: RETAIL_GOODS_GROWTH, period: 2026-01..2026-09, written: "12,8", quote: "đạt 4.463,6 nghìn tỷ đồng, chiếm 75,3% quy mô thị trường và tăng 12,8%"}
+      - {indicator: LODGING_FOOD_REVENUE, period: 2026-01..2026-09, written: "758,6", times: 1000, quote: "tăng 16,7%, đạt 758,6 nghìn tỷ đồng"}
+      - {indicator: LODGING_FOOD_GROWTH, period: 2026-01..2026-09, written: "16,7", quote: "tăng 16,7%, đạt 758,6 nghìn tỷ đồng"}
+
+VN_METRIC_ECOM_FIGURES:
+  - url: https://baodautu.vn/nguoi-viet-chi-dam-mua-hang-online-d342268.html
+    printed_by: "Báo Đầu tư, theo Metric"
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2025-01..2025-06, written: "202.300", quote: "đã đạt 202.300 tỷ đồng"}
+  - url: https://vneconomy.vn/doanh-thu-thuong-mai-dien-tu-viet-nam-quy-4-co-the-dat-gan-4-ty-usd.htm
+    printed_by: "VnEconomy, theo Metric"
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2025-07..2025-09, written: "103,6", times: 1000, quote: "đạt 103,6 nghìn tỷ đồng, tăng nhẹ 2,6% so với quý 2"}
+      - {indicator: ECOM_PLATFORM_SALES, period: 2025-01..2025-09, written: "305,9", times: 1000, quote: "đạt 305,9 nghìn tỷ đồng, tăng 34,35% so với cùng kỳ năm 2024"}
+      - {indicator: ECOM_PLATFORM_GROWTH, period: 2025-01..2025-09, written: "34,35", quote: "đạt 305,9 nghìn tỷ đồng, tăng 34,35% so với cùng kỳ năm 2024"}
+  - url: https://www.brandsvietnam.com/congdong/topic/metric-bao-cao-thi-truong-san-thuong-mai-dien-tu-viet-nam-quy-3-2025
+    printed_by: "Brands Vietnam, theo Metric"
+    figures:
+      - {indicator: ECOM_PLATFORM_GROWTH, period: 2025-07..2025-09, written: "22,25", quote: "tăng trưởng 22,25% so với cùng kỳ 2024"}
+  - url: https://vneconomy.vn/bon-ong-lon-thuong-mai-dien-tu-co-doanh-thu-nam-2025-uoc-dat-42966-nghin-ty.htm
+    printed_by: "VnEconomy, theo Metric"
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2025-10..2025-12, written: "123,73", times: 1000, quote: "doanh thu 123,73 nghìn tỷ đồng, tăng 35,74% so với cùng kỳ"}
+      - {indicator: ECOM_PLATFORM_GROWTH, period: 2025-10..2025-12, written: "35,74", quote: "doanh thu 123,73 nghìn tỷ đồng, tăng 35,74% so với cùng kỳ"}
+  - url: https://www.brandsvietnam.com/congdong/topic/metric-chinh-thuc-cong-bo-bao-cao-thi-truong-thuong-mai-dien-tu-viet-nam-2025
+    printed_by: "Brands Vietnam, theo Metric"
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2025, written: "429,7", times: 1000, quote: "đạt 429,7 nghìn tỷ đồng, tăng 34,75% so với năm 2024"}
+      - {indicator: ECOM_PLATFORM_GROWTH, period: 2025, written: "34,75", quote: "đạt 429,7 nghìn tỷ đồng, tăng 34,75% so với năm 2024"}
+      - {indicator: ECOM_ACTIVE_SHOPS, period: 2025, written: "601.780", quote: "Năm 2025 ghi nhận 601.780 shop có phát sinh đơn hàng", note: "Shop có đơn trong kỳ: không cộng, không so các kỳ dài ngắn khác nhau."}
+  - url: https://daibieunhandan.vn/thuong-mai-dien-tu-viet-nam-2025-lazada-va-tiki-tut-doc-chia-nhau-3-thi-phan-10405406.html
+    printed_by: "Đại biểu Nhân dân, theo Metric"
+    figures:
+      - {indicator: ECOM_UNITS_SOLD, period: 2025, written: "3.941", times: 1000000, quote: "Hơn 3.941 triệu sản phẩm được giao thành công"}
+  - url: https://www.brandsvietnam.com/congdong/topic/bao-cao-thuong-mai-dien-tu-viet-nam-quy-1-nam-2026-duoi-goc-nhin-cac-san-1
+    printed_by: "Brands Vietnam, theo Metric"
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2026-01..2026-03, written: "148,6", times: 1000, quote: "đạt 148,6 nghìn tỷ đồng, tăng 46,60% so với cùng kỳ năm 2025"}
+      - {indicator: ECOM_PLATFORM_GROWTH, period: 2026-01..2026-03, written: "46,60", quote: "đạt 148,6 nghìn tỷ đồng, tăng 46,60% so với cùng kỳ năm 2025"}
+      - {indicator: ECOM_UNITS_SOLD, period: 2026-01..2026-03, written: "1.138,6", times: 1000000, quote: "sản lượng giao dịch đạt 1.138,6"}
+      - {indicator: ECOM_ACTIVE_SHOPS, period: 2026-01..2026-03, written: "490.000", quote: "hơn 490.000 shop thực sự phát sinh đơn hàng", note: "Shop có đơn trong kỳ: không cộng, không so các kỳ dài ngắn khác nhau."}
+  - url: https://nguoiquansat.vn/nguoi-viet-mua-online-hon-1-ty-san-pham-trong-3-thang-327273.html
+    printed_by: "Người Quan Sát, theo Metric"
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2026-04..2026-06, written: "143,01", times: 1000, quote: "quý II đạt 143,01 nghìn tỷ"}
+  - url: https://www.brandsvietnam.com/congdong/topic/metric-bao-cao-thuong-mai-dien-tu-viet-nam-6-thang-dau-nam-2026-duoi-goc-nhin-cac-san
+    printed_by: "Brands Vietnam, theo Metric"
+    published: 2026-07-30
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2026-01..2026-06, written: "291,6", times: 1000, quote: "doanh số đạt 291,6 nghìn tỷ đồng, tăng trưởng 44,11%"}
+      - {indicator: ECOM_PLATFORM_GROWTH, period: 2026-01..2026-06, written: "44,11", quote: "doanh số đạt 291,6 nghìn tỷ đồng, tăng trưởng 44,11%"}
+      - {indicator: ECOM_UNITS_SOLD, period: 2026-01..2026-06, written: "2.186,7", times: 1000000, quote: "2.186,7 triệu sản phẩm (tăng 13,67%)"}
+      - {indicator: ECOM_ACTIVE_SHOPS, period: 2026-01..2026-06, written: "613,8", times: 1000, quote: "613,8 nghìn shop có phát sinh đơn hàng", note: "Shop có đơn trong kỳ: không cộng, không so các kỳ dài ngắn khác nhau."}
+  - url: https://vnbusiness.vn/thuong-mai-dien-tu-tang-truong-45-vi-sao-hang-chuc-nghin-shop-van-hut-don.html
+    printed_by: "VnBusiness, theo Metric"
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2026-07..2026-09, written: "150.380", quote: "đạt khoảng 150.380 tỷ đồng, tăng 45,16% so với cùng kỳ năm 2025"}
+      - {indicator: ECOM_PLATFORM_GROWTH, period: 2026-07..2026-09, written: "45,16", quote: "đạt khoảng 150.380 tỷ đồng, tăng 45,16% so với cùng kỳ năm 2025"}
+  - url: https://www.brandsvietnam.com/congdong/topic/metric-bao-cao-toan-canh-thi-truong-san-ban-le-truc-tuyen-quy-iii-2026-du-bao-quy-iv-2026
+    printed_by: "Brands Vietnam, theo Metric"
+    published: 2026-10-29
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2026-01..2026-09, written: "442", times: 1000, quote: "tổng doanh số chạm mốc 442 nghìn tỷ đồng, tăng trưởng 44,47% so với cùng kỳ 2025"}
+      - {indicator: ECOM_PLATFORM_GROWTH, period: 2026-01..2026-09, written: "44,47", quote: "tổng doanh số chạm mốc 442 nghìn tỷ đồng, tăng trưởng 44,47% so với cùng kỳ 2025"}
+      - {indicator: ECOM_UNITS_SOLD, period: 2026-01..2026-09, written: "3.275,8", times: 1000000, quote: "3.275,8 triệu sản phẩm"}
+      - {indicator: ECOM_UNITS_SOLD, period: 2026-07..2026-09, written: "1.089,1", times: 1000000, quote: "1.089,1 triệu sản phẩm"}
+      - {indicator: ECOM_ACTIVE_SHOPS, period: 2026-01..2026-09, written: "661,2", times: 1000, quote: "661,2 nghìn shop", note: "Shop có đơn trong kỳ: không cộng, không so các kỳ dài ngắn khác nhau."}
+      - {indicator: ECOM_ACTIVE_SHOPS, period: 2026-07..2026-09, written: "470,3", times: 1000, quote: "470,3 nghìn shop", note: "Shop có đơn trong kỳ: không cộng, không so các kỳ dài ngắn khác nhau."}
+
+VN_YOUNET_ECOM_FIGURES:
+  - url: https://www.brandsvietnam.com/congdong/topic/bao-cao-thuong-mai-dien-tu-viet-nam-5-thuc-te-ve-tuong-lai-e-commerce-viet-nam
+    printed_by: "Brands Vietnam, theo YouNet ECI"
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2025, written: "458,16", times: 1000, quote: "Tổng GMV của 4 sàn lớn đạt 458,16 nghìn tỷ đồng - tăng 26% so với năm 2024"}
+      - {indicator: ECOM_PLATFORM_GROWTH, period: 2025, written: "26", quote: "Tổng GMV của 4 sàn lớn đạt 458,16 nghìn tỷ đồng - tăng 26% so với năm 2024"}
+      - {indicator: ECOM_UNITS_SOLD, period: 2025, written: "3,7", times: 1000000000, quote: "Tổng số sản phẩm bán ra: 3,7 tỷ items"}
+      - {indicator: ECOM_ACTIVE_SHOPS, period: 2025, written: "672.000", quote: "Hơn 672.000 gian hàng", note: "Shop có đơn trong kỳ: không cộng, không so các kỳ dài ngắn khác nhau."}
+  - url: https://www.vietnamplus.vn/doanh-thu-thi-truong-thuong-mai-dien-tu-viet-nam-ra-sao-trong-thoi-gian-qua-post1129441.vnp
+    printed_by: "VietnamPlus, theo YouNet ECI"
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2026-01..2026-06, written: "264,8", times: 1000, quote: "đạt 264,8 nghìn tỷ đồng"}
+  - url: https://vnbusiness.vn/nguoi-viet-chi-gan-412-nghin-ty-dong-mua-hang-tren-tmdt-nha-ban-hang-ruc-rich-quay-tro-lai.html
+    printed_by: "VnBusiness, theo YouNet ECI"
+    figures:
+      - {indicator: ECOM_PLATFORM_SALES, period: 2026-01..2026-09, written: "411,7", times: 1000, quote: "đạt 411,7 nghìn tỷ đồng, tương đương khoảng 15,8 tỷ USD"}
+      - {indicator: ECOM_UNITS_SOLD, period: 2026-01..2026-09, written: "2,6", times: 1000000000, quote: "2,6 tỷ sản phẩm được bán ra"}
+      - {indicator: ECOM_ACTIVE_SHOPS, period: 2026-01..2026-09, written: "436.000", quote: "hơn 436.000 gian hàng phát sinh doanh thu", note: "Shop có đơn trong kỳ: không cộng, không so các kỳ dài ngắn khác nhau."}
+
+VN_IPOS_FNB_FIGURES:
+  - url: https://thesaigontimes.vn/saigontimes/gan-60-cua-hang-am-thuc-giam-doanh-thu-trong-nam-2024/
+    printed_by: "KTSG Online, theo iPOS.vn"
+    figures:
+      - {indicator: FNB_REVENUE, period: 2024, written: "688,8", times: 1000, quote: "mang về 688,8 nghìn tỉ đồng trong năm 2024"}
+      - {indicator: FNB_STORE_COUNT, period: 2024, written: "323.010", quote: "đạt 323.010 cửa hàng, tăng 1,8% so với cùng kỳ năm trước", note: "Số cuối năm."}
+  - url: https://www.sggp.org.vn/hon-50000-cua-hang-an-uong-dong-cua-o-viet-nam-post818148.html
+    printed_by: "Sài Gòn Giải Phóng, theo iPOS.vn"
+    figures:
+      - {indicator: FNB_REVENUE, period: 2025-01..2025-06, written: "406.100", quote: "doanh thu thị trường F&B Việt Nam ước đạt 406.100 tỷ đồng"}
+  - url: https://theleader.vn/ap-luc-chi-phi-tai-dinh-hinh-cuoc-choi-nganh-fb-d45302.html
+    printed_by: "TheLEADER, theo iPOS.vn và Nestlé Professional"
+    figures:
+      - {indicator: FNB_REVENUE, period: 2025, written: "726.500", quote: "đạt khoảng 726.500 tỷ đồng, tăng 5,5% so với năm 2024"}
+      - {indicator: FNB_REVENUE_GROWTH, period: 2025, written: "5,5", quote: "đạt khoảng 726.500 tỷ đồng, tăng 5,5% so với năm 2024"}
+  - url: https://baodautu.vn/doanh-thu-fb-dat-432700-ty-dong-chu-quan-van-chua-het-kho-d697230.html
+    printed_by: "Báo Đầu tư, theo iPOS.vn và Nestlé Professional"
+    published: 2026-09-10
+    figures:
+      - {indicator: FNB_REVENUE, period: 2026-01..2026-06, written: "432.700", quote: "ước đạt 432.700 tỷ đồng, tăng 6,55% so với mức 406.100 tỷ đồng"}
+      - {indicator: FNB_REVENUE_GROWTH, period: 2026-01..2026-06, written: "6,55", quote: "ước đạt 432.700 tỷ đồng, tăng 6,55% so với mức 406.100 tỷ đồng"}
+      - {indicator: FNB_STORE_COUNT, period: 2026-01..2026-06, written: "329.200", quote: "cả nước có khoảng 329.200 cửa hàng dịch vụ ẩm thực", note: "Số cuối tháng 6."}
+      - {indicator: FNB_STORE_COUNT, period: 2025-01..2025-06, written: "299.900", quote: "khoảng 299.900 cửa hàng vào cuối quý II", note: "Số cuối tháng 6."}
