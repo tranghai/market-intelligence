@@ -17,13 +17,14 @@ import time
 from collections import Counter
 from dataclasses import asdict
 from datetime import date, datetime
+from functools import partial
 from pathlib import Path
 from statistics import median
 
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import GOLDEN_DIR, LOGS_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
-from mi.research.application.check_agent import CheckedAnswer, GoldenQuestion, check_agent, golden_question
+from mi.evaluation.application.check_agent import CheckedAnswer, GoldenQuestion, check_agent, golden_question
 
 FILES = ("export_w1.yaml", "import_w1.yaml", "fta_w1.yaml")
 MAX_SILENT = 3
@@ -44,7 +45,8 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
     questions = [q for q in golden_questions(date.today())
                  if (not args.only or q.id in args.only) and q.id not in {a.id for a in kept}]
     search = bootstrap.search_parts(settings)
-    answers = check_agent(questions, lambda: bootstrap.question_graph(settings, web=False, search=search),
+    agent = partial(bootstrap.question_graph, settings, web=False, search=search, one_model=True)
+    answers = check_agent(questions, agent,
                           bootstrap.answer_judge(settings) if args.judge else None)
     keep.parent.mkdir(parents=True, exist_ok=True)
     silent = 0

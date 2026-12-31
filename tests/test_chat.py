@@ -7,9 +7,9 @@ from unittest import mock
 
 from mi.entrypoints.cli.chat import Chat, _read
 from mi.entrypoints.settings import Settings
-from mi.research.application.ports import OutOfTime
-from mi.research.application.reply import Reply
-from mi.research.application.run_record import PastRun
+from mi.harness.application.ports import OutOfTime
+from mi.harness.application.reply import Reply
+from mi.harness.application.run_record import PastRun
 
 
 class FakeStore:

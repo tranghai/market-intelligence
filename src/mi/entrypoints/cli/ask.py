@@ -13,8 +13,8 @@ from datetime import date
 
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import Settings
-from mi.research.application.ports import ModelUnavailable
-from mi.research.application.reply import bullets, shown
+from mi.harness.application.ports import ModelUnavailable
+from mi.harness.application.reply import bullets, shown
 from mi.shared.infrastructure.llm.roles import LLMConfigError
 
 

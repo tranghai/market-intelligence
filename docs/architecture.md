@@ -88,12 +88,14 @@ One package, `mi`, split first by what a part is for, then by layer.
 | --- | --- | --- | --- |
 | `mi.data_pipeline` | prepares the data: fetch, keep the original, parse, check, load, index | by hand or each month, before any question | `shared` |
 | `mi.retrieval` | reads the prepared data: the tools of the gateway, and the golden check of what they return | while someone asks | `shared` |
-| `mi.research` | answers a question: calculates, writes statements, refuses a number without a source | while someone asks | `shared`; data only through the gateway |
+| `mi.harness` | runs the agents, whichever they are: order of the steps, time limit, allowed tools, log, trace, history of the chat | while someone asks | `shared` |
+| `mi.agents` | one package for each agent, with its steps, prompts and checks; `evidence` holds the checks they share | while someone asks | `harness`, `shared`; data only through the gateway |
+| `mi.evaluation` | how good the answers are: golden questions, grades, cost, RAGAS | by hand | `harness`, `shared` |
 | `mi.shared` | what both must agree on: document and legal rules, the embedding model, the vector index, chat models | | nothing |
 | `mi.entrypoints` | the commands (`python -m mi ...`), the MCP server, `settings.py` (the only reader of `.env`), `bootstrap.py` (the only place that opens connections and picks adapters) | | all blocks |
 
-`data_pipeline`, `retrieval` and `research` do not import each other. The first two meet in PostgreSQL and Qdrant,
-the last two at the gateway:
+`data_pipeline`, `retrieval`, `agents` and `evaluation` do not import each other, and `harness` imports none of them.
+Loading and reading meet in PostgreSQL and Qdrant, reading and answering at the gateway:
 
 ```mermaid
 flowchart LR
@@ -101,7 +103,8 @@ flowchart LR
   pipeline --> stores[(PostgreSQL, Qdrant)]
   stores --> retrieval[retrieval]
   retrieval --> gateway[Gateway, MCP]
-  gateway --> research[research]
+  gateway --> agents[agents]
+  harness[harness] -->|runs| agents
 ```
 
 ### Layers in a block
@@ -128,19 +131,20 @@ the table above.
 | `retrieval.application.tools` | the tools agents read with | `NameReader`, `MetricReader`, `PassageReader`, `EvidenceReader`, `VectorIndex`, `Embedder` |
 | `retrieval.application.golden_check` | expected answers against what an agent can read | the gateway's tools |
 | `retrieval.application.compare_searches` | what one way of searching finds of the texts and articles an answer rests on | the gateway's tools |
-| `research.application.compare_trade` | one commodity or market in a period, alone or against another year, its share, and the part of foreign-invested companies, in checked statements | `GatewayTools` |
-| `research.application.rank_trade` | the largest markets or groups of goods, those that grew most or fell, as a checked list | `GatewayTools` |
-| `research.application.answer_question` | from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `QuestionModel` |
-| `research.application.answer_from_documents` | from a question to statements found in the legal texts, with their status | `GatewayTools`, `DocumentSpecialist` |
-| `research.application.check_agent` | the golden questions put to the agent, each answer graded and kept | `Agent`, a judge model |
-| `research.application.run_record` | what a question leaves behind: steps, tool calls, sentences with evidence, tokens | `RunStore` |
-| `research.application.answer_from_web` | for a part without an answer: statements found on reviewed official sites, shown apart | `GatewayTools`, `WebWriter` |
+| `agents.trade.application.compare_trade` | one commodity or market in a period, alone or against another year, its share, and the part of foreign-invested companies, in checked statements | `GatewayTools` |
+| `agents.trade.application.rank_trade` | the largest markets or groups of goods, those that grew most or fell, as a checked list | `GatewayTools` |
+| `agents.trade.application.trade_agent` | the steps of the agent for figures; `answer_from_figures` has what they do: from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `TradeModel` |
+| `agents.origin_rules.application.answer_from_documents` | from a question to statements found in the legal texts, with their status | `GatewayTools`, `DocumentSpecialist` |
+| `evaluation.application.check_agent` | the golden questions put to the assistant, each answer graded and kept | `Assistant`, a judge model |
+| `harness.application.run_record` | what a question leaves behind: steps, tool calls, sentences with evidence, tokens | `RunStore` |
+| `agents.official_web.application.answer_from_web` | for a part without an answer: statements found on reviewed official sites, shown apart | `GatewayTools`, `WebWriter` |
 | `retrieval.application.web` | one web search, as the catalog allows it; the address and fingerprint of each page become evidence | `WebSearcher`, `WebEvidence` |
 
 ### A question, step by step
 
-`research.infrastructure.orchestration.question_graph` runs the steps with LangGraph. A model does the steps with a
-rounded box; code does the others. A question that needs both specialists runs them side by side.
+`harness.infrastructure.orchestration.question_graph` runs the steps with LangGraph. It knows no agent: `bootstrap.py`
+gives it `trade` (figures), `origin_rules` (texts) and, as the way out, `official_web`. A model does the steps with a
+rounded box; code does the others. A question that needs both agents runs them side by side.
 
 ```mermaid
 flowchart LR
@@ -176,6 +180,9 @@ flowchart LR
   legal texts, except that details from the question do not count as proof. The answer says first that the loaded data
   has none, and shows the web part apart. The text of the pages is not stored, nor sent to the trace. The FTA specialist
   cannot search the web.
+- **models**: `harness.infrastructure.llm.model_chain` asks the model in `.env` first and those in `config/models.yaml`
+  after it. Each step keeps which models it asked and why one failed (`research.agent_steps.summary`); a line under the
+  answer says when one stood in for another. Evaluation runs with one model.
 - One question may make 60 tool calls through the gateway and take 3 minutes. The two specialists do not wait for each
   other; when the time is over, what one of them has ready is shown.
 
@@ -195,8 +202,10 @@ Not built yet: OCR (scanned PDFs are reported as `no_text`), a reranker and a sc
 - **A gateway tool:** a use case in `retrieval/application`, a method on `RetrievalTools`, and its description for the
   model in `entrypoints/mcp_server/server.py`.
 - **A command:** a module in `entrypoints/cli`, listed in `COMMANDS`.
-- **The agents:** a block of their own, `mi.research`, with the same layers. They reach data only through the gateway, so
-  the block imports neither `data_pipeline` nor `retrieval`.
+- **An agent:** a package in `agents` whose steps make an `Agent` (`harness/application/agent.py`); a file in
+  `config/agents` with its tools and the role of its model; a line in `AGENTS` of `bootstrap.py`; and when to choose it,
+  in `agents/intake` (the prompt `ROUTE`, and `AGENTS` in `question_reader.py`). Nothing in `harness` changes. Run the
+  golden questions before and after, because the prompt that chooses the agent changes.
 - **Something two blocks need:** `shared`, once the second block really needs it.
 
 ## Rules

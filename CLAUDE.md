@@ -20,7 +20,9 @@ Read the skill that fits, in `.claude/skills/`:
 
 ## Rules that always hold
 
-- `data_pipeline` prepares data, `retrieval` reads it, `shared` holds what both need. The first two never import each other.
+- `data_pipeline` prepares data, `retrieval` reads it, `agents` answer from it through the gateway, `harness` runs the
+  agents, `evaluation` grades them, `shared` holds what they need in common. `harness` never imports an agent, and no
+  agent imports another.
 - Inside a block imports go one way: `infrastructure -> application -> domain`. `entrypoints` may use every block.
 - SQL only in the `infrastructure/postgres` folders and `db/`. Environment variables only in `entrypoints/settings.py`.
   Adapters are chosen only in `entrypoints/bootstrap.py`.

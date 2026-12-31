@@ -17,6 +17,10 @@ you, so CI refuses it.
 | --- | --- |
 | runs before anyone asks: fetch, parse, check, load, index | `data_pipeline` |
 | reads prepared data for a question | `retrieval` |
+| is about one field: its steps, prompts, checks | `agents/<name>` |
+| checks a sentence of any agent against its proof | `agents/evidence` |
+| would be the same for an agent of any field: order of steps, limits, log, trace, history | `harness` |
+| measures how good answers are | `evaluation` |
 | is needed by two blocks today | `shared` |
 | is a command, a protocol server, settings or wiring | `entrypoints` |
 
@@ -49,8 +53,10 @@ If two answers fit, the function does two things: split it.
 - **Rows stop at the adapter.** Return a dataclass or plain values, never a cursor, a driver type or a framework object.
 - **Framework types stay in `infrastructure` and `entrypoints`.** LangChain, LangGraph, MCP and psycopg names never
   appear in `domain` or `application`.
-- **Agents read data only through the gateway.** They get a block of their own, `research`, which imports neither
-  `data_pipeline` nor `retrieval`.
+- **Agents read data only through the gateway**, and only with the tools their file in `config/agents` names. They import
+  neither `data_pipeline` nor `retrieval`.
+- **The harness imports no agent, and no agent imports another.** If adding an agent seems to need a change in `harness`,
+  the contract in `harness/application/agent.py` is missing something: say so before changing it.
 - **What stays in the database, stays there:** tenant isolation, `catalog.can_fetch`, licence limits,
   `doc.legal_status`. Ask the database; do not write a second version in Python.
 
@@ -62,6 +68,7 @@ If two answers fit, the function does two things: split it.
 | a use case | port, use case, test with a fake port, adapter, wiring in `bootstrap.py`, command or tool |
 | a data source | class in `data_pipeline/infrastructure/sources`, its name in `CONNECTORS`, `registry/`, a migration |
 | a gateway tool | use case in `retrieval/application`, method on `RetrievalTools`, description in `mcp_server/server.py` |
+| an agent | package in `agents`, `config/agents/<name>.yaml`, `AGENTS` in `bootstrap.py`, `ROUTE` and `AGENTS` in `agents/intake` |
 | a command | module in `entrypoints/cli` with `add_arguments` and `run`, listed in `COMMANDS` |
 
 Copy the shape of the nearest example: `application/evidence.py` with `infrastructure/postgres/evidence.py`, both in

@@ -15,10 +15,10 @@ from uuid import uuid4
 
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import Settings
-from mi.research.application.ports import ModelUnavailable, RunStore
-from mi.research.application.reply import Reply, as_text, shown
-from mi.research.application.run_record import FinishedRun
-from mi.research.domain.follow_up import Turn
+from mi.harness.application.ports import ModelUnavailable, RunStore
+from mi.harness.application.reply import Reply, as_text, shown
+from mi.harness.application.run_record import FinishedRun
+from mi.harness.domain.follow_up import Turn
 from mi.shared.infrastructure.llm.roles import LLMConfigError
 
 HISTORY = 10
@@ -105,4 +105,4 @@ class Chat:
 
 
 def _tell(step: str) -> None:
-    print(f"  … {STEPS[step]}", flush=True)
+    print(f"  … {STEPS.get(step, step)}", flush=True)

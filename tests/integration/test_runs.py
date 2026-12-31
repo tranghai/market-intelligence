@@ -5,9 +5,9 @@ from datetime import UTC, datetime, timedelta
 import psycopg
 
 from integration import DB_READY, gateway_connection
-from mi.research.application.reply import Reply
-from mi.research.application.run_record import FinishedRun, Step, ToolUse
-from mi.research.infrastructure.postgres.runs import PostgresRuns
+from mi.harness.application.reply import Reply
+from mi.harness.application.run_record import FinishedRun, ModelUse, Step, ToolUse
+from mi.harness.infrastructure.postgres.runs import PostgresRuns
 
 NOW = datetime(2026, 12, 29, 9, 0, tzinfo=UTC)
 
@@ -31,7 +31,8 @@ class RunsTest(unittest.TestCase):
         return PostgresRuns(conn, str(user), provider="nim", code_version="abc", traced=False)
 
     def finished(self, question, **changes):
-        steps = [Step("read", NOW, 20, [ToolUse("get_evidence", {"evidence_id": self.evidence}, 5, (self.evidence,))])]
+        steps = [Step("read", NOW, 20, [ToolUse("get_evidence", {"evidence_id": self.evidence}, 5, (self.evidence,))],
+                      [ModelUse("a", None, "RateLimitError"), ModelUse("b", "a")])]
         reply = Reply(["Cà phê giảm 5,3%."], ["Số sơ bộ."], ["Hải quan"], evidence={"Cà phê giảm 5,3%.": (self.evidence,)})
         return FinishedRun(**{"conversation": "c1", "question": question, "reply": reply, "stopped": None, "steps": steps,
                               "tokens": {"m": (10, 5)}, "started_at": NOW, "finished_at": NOW + timedelta(seconds=42)} | changes)
@@ -43,13 +44,13 @@ class RunsTest(unittest.TestCase):
         self.assertEqual((latest.question, latest.seconds), ("Cà phê tăng hay giảm?", 42))
         self.assertIn("Lưu ý:\n- Số sơ bộ.", latest.answer)
         kept = self.admin.execute("""
-            SELECT c.text, c.final_support::text, s.node_name, t.tool_name, u.input_tokens
+            SELECT c.text, c.final_support::text, s.node_name, s.summary, t.tool_name, u.input_tokens
             FROM research.research_runs r JOIN research.claims c USING (run_id)
             JOIN research.claim_evidence e USING (claim_id) JOIN research.research_tasks k ON k.run_id = r.run_id
             JOIN research.agent_steps s ON s.task_id = k.task_id JOIN research.tool_calls t USING (step_id)
             JOIN ops.llm_usage u ON u.run_id = r.run_id
             WHERE r.question = 'Cà phê tăng hay giảm?' ORDER BY r.created_at DESC LIMIT 1""").fetchone()
-        self.assertEqual(kept, ("Cà phê giảm 5,3%.", "supported", "read", "get_evidence", 10))
+        self.assertEqual(kept, ("Cà phê giảm 5,3%.", "supported", "read", "a: RateLimitError; b instead of a", "get_evidence", 10))
 
     def test_question_without_an_answer_is_kept_with_the_reason(self):
         store = self.runs("history-b")

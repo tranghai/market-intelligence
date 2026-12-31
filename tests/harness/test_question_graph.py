@@ -1,0 +1,142 @@
+"""The harness with agents made up here. That they run at all shows that a new agent needs no change in mi.harness."""
+import time
+import unittest
+from datetime import date
+
+from mi.harness.application.agent import Agent
+from mi.harness.application.allowed_tools import AllowedTools, ToolRefused
+from mi.harness.application.ports import ModelUnavailable, OutOfTime
+from mi.harness.application.reply import Reply
+from mi.harness.domain.manifest import AgentManifest
+from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
+from mi.harness.infrastructure.orchestration.step_log import LoggedTools, note_model
+
+TODAY = date(2026, 12, 31)
+
+
+class FakeReader:
+    out_of_scope = "ngoài phạm vi"
+
+    def __init__(self, **parts):
+        self.parts = parts
+
+    def restate(self, question, earlier):
+        return question
+
+    def route(self, question, today):
+        return self.parts
+
+
+class FakeGateway:
+    def call(self, tool, **args):
+        return [{"evidence_id": "e1", "text": "Cảng Cát Lái"}]
+
+
+def part_of(question, proposed):
+    return proposed or question
+
+
+def answering(line, **changes):
+    """An agent of one step."""
+    def look_up(task, _):
+        return Reply([f"{line}: {task.part}"], [], [], **changes)
+    return Agent((look_up,), part_of)
+
+
+def ports_agent(tools):
+    """An agent of three steps that writes again until its second draft."""
+    def read(task, _):
+        return tools.call("query_metric", port=task.part)[0]["text"], 0
+
+    def write(_, so_far):
+        name, drafts = so_far
+        return name, drafts + 1
+
+    def check(_, so_far):
+        name, drafts = so_far
+        return Reply([f"{name} sau {drafts} bản viết"], [], []) if drafts == 2 else so_far
+    return Agent((read, write, check), part_of, again="write")
+
+
+class QuestionGraphTest(unittest.TestCase):
+    def graph(self, reader, fallback=None, on_step=None, **agents):
+        return QuestionGraph(reader, agents, fallback, [], on_step)
+
+    def test_a_new_agent_goes_through_its_own_steps(self):
+        told = []
+        graph = self.graph(FakeReader(maritime=""), on_step=told.append, maritime=ports_agent(LoggedTools(FakeGateway())))
+        self.assertEqual(graph.answer("cảng nào?", TODAY).lines, ["Cảng Cát Lái sau 2 bản viết"])
+        self.assertEqual(told, ["route", "read", "write", "check", "write", "check"])
+        self.assertEqual([(t.tool, t.arguments, t.evidence_ids) for t in graph.steps[1].tools],
+                         [("query_metric", {"port": "cảng nào?"}, ("e1",))])
+
+    def test_replies_keep_the_order_of_the_agents_whichever_ends_first(self):
+        def slow(task, _):
+            time.sleep(0.2)
+            return Reply([f"một: {task.part}"], [], [])
+        graph = self.graph(FakeReader(third="c", first="a"), first=Agent((slow,), part_of), second=answering("hai"),
+                           third=answering("ba"))
+        self.assertEqual(graph.answer("?", TODAY).lines, ["một: a", "ba: c"])
+
+    def test_no_agent_for_the_question_is_said(self):
+        self.assertEqual(self.graph(FakeReader(), first=answering("một")).answer("?", TODAY).notes, ["ngoài phạm vi"])
+
+    def test_the_fallback_gets_only_the_parts_without_loaded_data(self):
+        def web(part):
+            return Reply([], [], [], from_web=[f"web: {part}"])
+        graph = self.graph(FakeReader(first="a", second="b"), web, first=answering("một"),
+                           second=answering("hai", not_loaded=True))
+        self.assertEqual(graph.answer("?", TODAY).from_web, ["web: b"])
+        self.assertEqual(sorted(s.name for s in graph.steps), ["look_up", "look_up", "route", "web"])
+
+    def test_one_agent_that_fails_does_not_stop_the_other(self):
+        def broken(task, _):
+            time.sleep(0.2)
+            raise ModelUnavailable("model x không trả lời")
+        graph = self.graph(FakeReader(first="", second=""), first=answering("một"), second=Agent((broken,), part_of))
+        reply = graph.answer("?", TODAY)
+        self.assertEqual(reply.lines, ["một: ?"])
+        self.assertIn("model x không trả lời", reply.notes[0])
+
+    def test_a_model_that_stood_in_is_named_under_the_answer(self):
+        def look_up(task, _):
+            note_model("a", None, "RateLimitError")
+            note_model("b", "a")
+            note_model("b", "a")
+            note_model("b", "c")
+            return Reply(["một"], ["sơ bộ"], [])
+        graph = self.graph(FakeReader(first=""), first=Agent((look_up,), part_of))
+        self.assertEqual(graph.answer("?", TODAY).notes, ["sơ bộ", "Model a không trả lời được; b làm thay.",
+                                                              "Model c không trả lời được; b làm thay."])
+        self.assertEqual([(u.model, u.error) for u in graph.steps[1].models][:2], [("a", "RateLimitError"), ("b", None)])
+
+    def test_a_preferred_model_that_answers_later_is_no_stand_in(self):
+        def look_up(task, _):
+            note_model("a", None, "RateLimitError")
+            note_model("a", None)
+            return Reply(["một"], [], [])
+        self.assertEqual(self.graph(FakeReader(first=""), first=Agent((look_up,), part_of)).answer("?", TODAY).notes, [])
+
+    def test_nothing_ready_in_time_is_an_error(self):
+        def slow(task, _):
+            time.sleep(0.5)
+        with self.assertRaises(OutOfTime):
+            self.graph(FakeReader(first=""), first=Agent((slow,), part_of)).answer("?", TODAY, limit_s=0.1)
+
+    def test_an_agent_that_ends_without_a_reply_is_an_error(self):
+        def forgets(task, _):
+            return "chưa xong"
+        with self.assertRaisesRegex(KeyError, "first"):
+            self.graph(FakeReader(first=""), first=Agent((forgets,), part_of)).answer("?", TODAY)
+
+
+class AllowedToolsTest(unittest.TestCase):
+    def test_a_tool_that_is_not_in_the_manifest_is_refused(self):
+        tools = AllowedTools(FakeGateway(), AgentManifest("maritime", "worker", ["query_metric"]))
+        self.assertEqual(tools.call("query_metric")[0]["evidence_id"], "e1")
+        with self.assertRaisesRegex(ToolRefused, "maritime may not call search_web"):
+            tools.call("search_web", query="?")
+
+
+if __name__ == "__main__":
+    unittest.main()

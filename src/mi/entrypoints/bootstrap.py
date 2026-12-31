@@ -5,10 +5,14 @@ import subprocess
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
+from functools import cache, partial
 from typing import TYPE_CHECKING, Any
 
 from psycopg import Connection
 
+from mi.agents.official_web.application.answer_from_web import web_search
+from mi.agents.origin_rules.application.answer_from_documents import origin_rules_agent
+from mi.agents.trade.application.trade_agent import trade_agent
 from mi.data_pipeline.application.ports.storage import ObjectStore
 from mi.data_pipeline.application.run_dataset import DatasetRunner
 from mi.data_pipeline.domain.access import AccessPolicy
@@ -16,9 +20,14 @@ from mi.data_pipeline.infrastructure.http.polite_fetcher import PoliteFetcher
 from mi.data_pipeline.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
 from mi.data_pipeline.infrastructure.sources import connector_for
 from mi.data_pipeline.infrastructure.storage.local import LocalStore
-from mi.entrypoints.settings import REPO_ROOT, RawStoreSettings, Settings
-from mi.research.application.ports import RunStore
-from mi.research.infrastructure.postgres.runs import PostgresRuns
+from mi.entrypoints.settings import AGENTS_DIR, MODELS_FILE, REPO_ROOT, RawStoreSettings, Settings
+from mi.entrypoints.yaml_files import read_yaml
+from mi.harness.application.agent import Agent
+from mi.harness.application.allowed_tools import AllowedTools
+from mi.harness.application.ports import GatewayTools, RunStore
+from mi.harness.application.reply import Reply
+from mi.harness.domain.manifest import AgentManifest
+from mi.harness.infrastructure.postgres.runs import PostgresRuns
 from mi.retrieval.application.ports import WebSearcher
 from mi.retrieval.application.tools import RetrievalTools
 from mi.retrieval.infrastructure.postgres.connection import connect_gateway
@@ -32,13 +41,16 @@ from mi.shared.application.ports.embedding import Embedder
 from mi.shared.application.ports.vector_index import VectorIndex
 from mi.shared.infrastructure.embedding.bge_m3 import BgeM3Embedder
 from mi.shared.infrastructure.embedding.hashing import HashEmbedder
-from mi.shared.infrastructure.llm.roles import settings_for
+from mi.shared.infrastructure.llm.roles import RoleSettings, settings_for
 from mi.shared.infrastructure.qdrant.vector_index import BOTH, QdrantIndex
 
 if TYPE_CHECKING:
-    from mi.research.infrastructure.evaluation.ragas_scores import RagasJudge
-    from mi.research.infrastructure.llm.answer_judge import LangChainJudge
-    from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
+    from mi.evaluation.infrastructure.answer_judge import LangChainJudge
+    from mi.evaluation.infrastructure.ragas_scores import RagasJudge
+    from mi.harness.infrastructure.llm.model_chain import ModelChain, RestingModels
+    from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
+
+Models = Callable[..., "ModelChain"]    # of one role; think: whether they reason before they answer
 
 # Figures: find_codes twice, and a list of 15 lines against another year, with its sources: 34 more. Texts: find_codes,
 # 7 searches, 5 sources. Web, for a part without an answer: one search and 5 sources.
@@ -126,32 +138,82 @@ def web_searcher(settings: Settings) -> WebSearcher | None:
 
 @contextmanager
 def question_graph(settings: Settings, web: bool, search: SearchParts | None = None,
-                   on_step: Callable[[str], None] | None = None) -> Iterator[QuestionGraph]:
+                   on_step: Callable[[str], None] | None = None, *, one_model: bool = False) -> Iterator[QuestionGraph]:
     """The agent for one question, with its own budget of tool calls. Its trace is sent when the block ends.
-    search: from search_parts, to load the embedding model once for many questions. on_step: told each step's name."""
-    # Imported here: LangChain takes seconds to load, and the other commands do not need it.
+    search: from search_parts, to load the embedding model once for many questions. on_step: told each step's name.
+    one_model: no other model takes over, so that an evaluation knows which one it measures."""
+    # Imported here, as in the functions below: LangChain takes seconds to load, and the other commands do not need it.
+    from mi.agents.intake.infrastructure.question_reader import LangChainQuestionReader
     from mi.entrypoints.mcp_server.gateway import Gateway
-    from mi.research.infrastructure.llm.document_specialist import LangChainDocumentSpecialist
-    from mi.research.infrastructure.llm.question_model import LangChainQuestionModel, chat_model
-    from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
-    from mi.research.infrastructure.tracing import langsmith_trace
-    role = settings_for("agent", settings.env)
-    model = LangChainQuestionModel(careful=chat_model(role, think=True), quick=chat_model(role, think=False))
-    specialist = LangChainDocumentSpecialist(chat_model(settings_for("worker", settings.env), think=False))
+    from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
+    from mi.harness.infrastructure.orchestration.step_log import LoggedTools
+    from mi.harness.infrastructure.tracing import TracedTools, langsmith_trace
+    models = partial(_models, settings, one_model)
+    reader = LangChainQuestionReader(models("agent", think=False))
     gateway = Gateway(replace(settings, gateway_max_calls=QUESTION_MAX_CALLS), search=search)
+    tools = LoggedTools(TracedTools(gateway))
+
+    def built[Part](name: str, build: Callable[[GatewayTools, Models], Part]) -> Part:
+        manifest = agent_manifest(name)
+        return build(AllowedTools(tools, manifest), partial(models, manifest.model_role))
+    agents = {name: built(name, build) for name, build in AGENTS.items()}
+    fallback = built("official_web", _official_web) if web else None
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
-        yield QuestionGraph(gateway, model, specialist, specialist if web else None, callbacks, on_step)
+        yield QuestionGraph(reader, agents, fallback, callbacks, on_step)
+
+
+def models_in_turn(settings: Settings, role: str) -> list[RoleSettings]:
+    """The model in .env, then those that may take over."""
+    first = settings_for(role, settings.env)
+    others = read_yaml(MODELS_FILE).get(first.provider, {}).get(role, [])
+    return [first, *(replace(first, model=m) for m in others if m != first.model)]
+
+
+@cache
+def _resting_models() -> RestingModels:
+    """One for the process: in a chat the next question remembers which model failed."""
+    from mi.harness.infrastructure.llm.model_chain import RestingModels
+    return RestingModels()
+
+
+def _models(settings: Settings, one_model: bool, role: str, *, think: bool) -> ModelChain:
+    from mi.harness.infrastructure.llm.model_chain import ModelChain
+    from mi.harness.infrastructure.llm.structured_chat import chat_model
+    turn = models_in_turn(settings, role)[:1 if one_model else None]
+    return ModelChain([chat_model(s, think=think, last=s is turn[-1]) for s in turn], _resting_models())
+
+
+def agent_manifest(name: str) -> AgentManifest:
+    return AgentManifest(name, **read_yaml(AGENTS_DIR / f"{name}.yaml"))
+
+
+def _trade(tools: GatewayTools, models: Models) -> Agent:
+    from mi.agents.trade.infrastructure.trade_model import LangChainTradeModel
+    return trade_agent(tools, LangChainTradeModel(models(think=True), models(think=False)))
+
+
+def _origin_rules(tools: GatewayTools, models: Models) -> Agent:
+    from mi.agents.origin_rules.infrastructure.document_specialist import LangChainDocumentSpecialist
+    return origin_rules_agent(tools, LangChainDocumentSpecialist(models(think=False)))
+
+
+def _official_web(tools: GatewayTools, models: Models) -> Callable[[str], Reply]:
+    from mi.agents.official_web.infrastructure.web_writer import LangChainWebWriter
+    return web_search(tools, LangChainWebWriter(models(think=False)))
+
+
+# By name, in the order their replies are shown. Each has a manifest in config/agents.
+AGENTS: dict[str, Callable[[GatewayTools, Models], Agent]] = {"trade": _trade, "origin_rules": _origin_rules}
 
 
 def answer_judge(settings: Settings) -> LangChainJudge:
-    from mi.research.infrastructure.llm.answer_judge import LangChainJudge
-    from mi.research.infrastructure.llm.question_model import chat_model
-    return LangChainJudge(chat_model(settings_for("judge", settings.env), think=False))
+    from mi.evaluation.infrastructure.answer_judge import LangChainJudge
+    return LangChainJudge(_models(settings, True, "judge", think=False))
 
 
 def ragas_judge(settings: Settings) -> RagasJudge:
     """Raises ModuleNotFoundError without the eval extra."""
-    from mi.research.infrastructure.evaluation.ragas_scores import RagasJudge
+    from mi.evaluation.infrastructure.ragas_scores import RagasJudge
     return RagasJudge(settings_for("judge", settings.env))
 
 

@@ -1,0 +1,3 @@
+# Export and import figures
+model_role: agent
+tools: [find_codes, query_metric, get_evidence]
