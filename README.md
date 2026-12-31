@@ -65,7 +65,7 @@ src/mi/            the Python package (docs/architecture.md); each block has the
   shared/            what both need: document and legal rules, embedding, vector index, chat models
   entrypoints/       commands, MCP server, settings, wiring
 tests/             one folder per block; tests/integration needs a built database
-config/agents/     what each agent may use: its tools and its model
+config/            agents/: what each agent may use; models.yaml: which model takes over when one does not answer
 evals/golden/      golden questions (YAML): export_w1, import_w1, fta_w1, pilot_draft (weeks 2 to 4)
 registry/          reviewed sources, Customs table addresses, FTA texts and legal register
 db/                migrations (forward only), seeds, reference data, roles, checks, build scripts
