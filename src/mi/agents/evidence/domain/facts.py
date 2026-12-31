@@ -6,7 +6,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-Unit = Literal["USD", "kg", "piece", "USD/tonne", "%", "share"]      # %: growth; share: percent of a whole
+# %: growth; share: percent of a whole. as published: in the unit of its indicator, never calculated with.
+Unit = Literal["USD", "kg", "piece", "USD/tonne", "%", "share", "as published"]
 
 
 class NotComparable(ValueError):
@@ -25,6 +26,10 @@ class Period:
     def __str__(self) -> str:
         if self.months == 1:
             return f"tháng {self.start.month}/{self.start.year}"
+        if self.start.month > 1 and self.months == 3 and self.end.month % 3 == 0:
+            return f"quý {self.end.month // 3}/{self.start.year}"
+        if self.start.month > 1:
+            return f"từ tháng {self.start.month} đến tháng {self.end.month}/{self.end.year}"
         return f"năm {self.start.year}" if self.months == 12 else f"{self.months} tháng đầu năm {self.start.year}"
 
 

@@ -1,6 +1,6 @@
 # Target architecture: an agent harness
 
-Status, 31 December 2026: steps 1 to 3 are built; the rest is proposed. What runs today is in
+Status, 31 December 2026: steps 1 to 3 and the first part of step 5 (the industries) are built; the rest is proposed. What runs today is in
 [architecture.md](architecture.md).
 
 The reference is *Enterprise Multi-Agent Framework, Harness Architecture* (10 pages, vendor-neutral). It says itself that
@@ -8,7 +8,7 @@ its folder tree is "not a requirement to create every folder". So we take its bo
 module when it has code and a test.
 
 **The test of success is the one of the reference:** a new agent is added by a manifest, its tools and its prompts, without
-a change to the engine. The three agents for maritime, e-commerce and food service are that test.
+a change to the engine. Another industry is less than that: a label in the manifest of the agent for figures.
 
 ## The five planes, today and later
 
@@ -40,9 +40,9 @@ src/mi/
 │       └── time_limit.py, tracing.py
 ├── agents/
 │   ├── intake/                   reads the question: restate, route
-│   ├── figures/  origin_rules/  official_web/
+│   ├── figures/                  export and import, maritime, e-commerce, food service
+│   ├── origin_rules/  official_web/      step 5: one agent for texts, with the web in two tiers
 │   ├── evidence/                 checks that agents share
-│   ├── maritime/  ecommerce/  food_service/                 step 5
 │   └── report/                   step 6: supervisor and writer of a brief
 ├── evaluation/                   golden sets, grading, cost, RAGAS; step 7: adversarial sets
 ├── retrieval/  data_pipeline/  shared/
@@ -63,17 +63,20 @@ them. `import-linter` checks this, as it does today.
 A manifest, for example:
 
 ```yaml
-name: ecommerce
-answers: doanh số, tăng trưởng, số shop của thương mại điện tử Việt Nam
-tools: [find_codes, query_metric, get_evidence]
-model_role: worker
-budget: {steps: 4, tool_calls: 20, tokens: 15000, seconds: 60}
-checks: [numbers_in_evidence, source_named]
+model_role: agent
+tools: [find_codes, find_indicators, query_metric, get_evidence]
+max_tool_calls: 80
+max_tokens: 20000
+labels:
+  MARITIME:
+    name: Hàng hải
+    covers: cảng biển, container (TEU), hàng hóa qua cảng, lượt tàu ...
 ```
 
-Today a manifest has `tools`, `model_role`, `max_tool_calls` and `max_tokens`; the name is that of the file. `answers` and
-`checks` come with step 5, which reads them. There is no limit in USD: the models in use are free, and the limits in tokens
-put a ceiling on the price of a question (120,000 tokens, at most 0.06 USD with gpt-6-luna).
+The first reading of a question takes the industries from `labels`. What each agent is for is still written by hand in
+`agents/intake`; the last part of step 5 takes it from the manifests too. There is no limit in USD: the models in use are
+free, and the limits in tokens put a ceiling on the price of a question (120,000 tokens, at most 0.06 USD with
+gpt-6-luna).
 
 ## Against the reference
 
@@ -111,7 +114,7 @@ lowers the score is not merged.
 | 2. Model gateway | fallback order, waiting after 429, circuit breaker | with the first model refused, a question is answered by the next, and the run says which model wrote it |
 | 3. Policy and budget | tools allowed for each agent, limit of tool calls and tokens for a question | an agent that asks for another tool is refused and `ops.security_events` has a row; a question over budget stops with what is ready |
 | 4. Recovery | checkpoint in PostgreSQL, resume, cancel | a run stopped halfway continues without paying again for finished steps |
-| 5. Three industries | agents for maritime, e-commerce, food service | three manifests and their checks, no change in `harness`; golden sets of the industries pass |
+| 5. Three industries | maritime, e-commerce and food service in the agent for figures, with a label for each; one agent for texts with reviewed sites and then the open web; what is out of scope | a question about several industries is answered from each; `route-check` and the golden sets of the industries pass |
 | 6. Product | HTTP API with streaming, sign-in, a brief written by a supervisor, approval before it is published | two users of two tenants cannot see each other's runs; no brief is published without an approval |
 | 7. Assurance | adversarial set, security and resilience tests, metrics, threat model, decision records | a prompt hidden in a document cannot make an agent call a tool or drop a source |
 

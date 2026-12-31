@@ -34,7 +34,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 def run(args: argparse.Namespace, settings: Settings) -> int:
     store = bootstrap.run_store(settings)
-    print("Hỏi về xuất nhập khẩu và quy tắc xuất xứ. Lệnh: /lichsu, /xem 2, /moi, /thoat")
+    covered = ", ".join(i.name.lower() for i in bootstrap.industries().values())
+    print(f"Hỏi về {covered} và quy tắc xuất xứ. Lệnh: /lichsu, /xem 2, /moi, /thoat")
     if store is None:
         print("Chưa lưu lịch sử: thiếu MI_TENANT_ID và MI_USER_ID trong .env (scripts/windows/setup_chat.ps1).")
     chat = Chat(settings, store, web=not args.no_web)
@@ -84,6 +85,8 @@ class Chat:
     def _show(self, question: str, reply: Reply) -> None:
         if reply.understood and reply.understood != question:
             print(f"\nHiểu là: {reply.understood}")
+        if reply.labels:
+            print(f"\nNgành: {', '.join(bootstrap.industries()[label].name for label in reply.labels)}")
         print("\n" + shown(reply))
         self._turns.append(Turn(reply.understood or question, as_text(reply.lines)))
 

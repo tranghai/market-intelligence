@@ -29,6 +29,12 @@ def build_server(gateway: Gateway) -> FastMCP:
         return gateway.call("find_codes", text=text)
 
     @mcp.tool()
+    def find_indicators(sectors: list[str]) -> list[dict[str, Any]]:
+        """Indicators of the industries MARITIME, ECOMMERCE and FNB that have figures: code for query_metric, name,
+        unit, what it counts, countries (geos) and period covered. growth: the code of its published growth, if any."""
+        return gateway.call("find_indicators", sectors=sectors)
+
+    @mcp.tool()
     def query_metric(metric: str = "trade", partner: list[str] | None = None, commodity: list[str] | None = None,
                      flow: str = "X", period_from: str | None = None, period_to: str | None = None,
                      frequency: str | None = None, dataset: str | None = None, dimensions: Any = None,
@@ -41,7 +47,8 @@ def build_server(gateway: Gateway) -> FastMCP:
         HS codes, or TOTAL; flow X or M; frequency Y, M or H; period_from/period_to as YYYY-MM-DD.
         dimensions: omit for plain values, {"ytd_months": n} for year to date,
         {"ownership": "fdi"} for the FDI share, "any" for all. Any other metric is an indicator code
-        (e.g. MERCH_EXPORT_VALUE_WDI) for geo (default VNM). At most 200 rows."""
+        (find_indicators lists those of an industry) for geo (default VNM); two publishers of one indicator count
+        differently, so name the publisher and never mix them. At most 200 rows."""
         return gateway.call("query_metric", metric=metric, partner=partner, commodity=commodity, flow=flow,
                             period_from=period_from, period_to=period_to, frequency=frequency, dataset=dataset,
                             dimensions=dimensions, geo=geo, limit=limit, reporter=reporter)

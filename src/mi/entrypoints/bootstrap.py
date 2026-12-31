@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import replace
 from functools import cache, partial
@@ -26,7 +26,7 @@ from mi.harness.application.agent import Agent
 from mi.harness.application.policy import AllowedTools, Policy
 from mi.harness.application.ports import GatewayTools, RunStore
 from mi.harness.application.reply import Reply
-from mi.harness.domain.manifest import AgentManifest
+from mi.harness.domain.manifest import AgentManifest, Label
 from mi.harness.infrastructure.postgres.runs import PostgresRuns
 from mi.harness.infrastructure.postgres.security_events import record_security_event
 from mi.retrieval.application.ports import WebSearcher
@@ -46,6 +46,7 @@ from mi.shared.infrastructure.llm.roles import RoleSettings, settings_for
 from mi.shared.infrastructure.qdrant.vector_index import BOTH, QdrantIndex
 
 if TYPE_CHECKING:
+    from mi.agents.intake.infrastructure.question_reader import LangChainQuestionReader
     from mi.evaluation.infrastructure.answer_judge import LangChainJudge
     from mi.evaluation.infrastructure.ragas_scores import RagasJudge
     from mi.harness.infrastructure.llm.model_chain import ModelChain, RestingModels
@@ -140,14 +141,12 @@ def question_graph(settings: Settings, web: bool, search: SearchParts | None = N
     search: from search_parts, to load the embedding model once for many questions. on_step: told each step's name.
     one_model: no other model takes over, so that an evaluation knows which one it measures."""
     # Imported here, as in the functions below: LangChain takes seconds to load, and the other commands do not need it.
-    from mi.agents.intake.infrastructure.question_reader import LangChainQuestionReader
     from mi.entrypoints.mcp_server.gateway import Gateway
     from mi.harness.infrastructure.llm.policy_guard import PolicyGuard
     from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
     from mi.harness.infrastructure.orchestration.step_log import LoggedTools
     from mi.harness.infrastructure.tracing import TracedTools, langsmith_trace
     models = partial(_models, settings, one_model)
-    reader = LangChainQuestionReader(models("agent", think=False))
     manifests = {name: agent_manifest(name) for name in (*AGENTS, WEB_AGENT)}
     most_calls = sum(m.max_tool_calls for m in manifests.values())
     tools = TracedTools(Gateway(replace(settings, gateway_max_calls=most_calls), search=search))
@@ -159,7 +158,17 @@ def question_graph(settings: Settings, web: bool, search: SearchParts | None = N
     agents = {name: built(name, build) for name, build in AGENTS.items()}
     fallback = built(WEB_AGENT, _official_web) if web else None
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
-        yield QuestionGraph(reader, agents, fallback, callbacks, on_step)
+        yield QuestionGraph(question_reader(settings, one_model=one_model), agents, fallback, callbacks, on_step)
+
+
+def question_reader(settings: Settings, *, one_model: bool = False) -> LangChainQuestionReader:
+    from mi.agents.intake.infrastructure.question_reader import LangChainQuestionReader
+    return LangChainQuestionReader(_models(settings, one_model, "agent", think=False), industries())
+
+
+def industries() -> Mapping[str, Label]:
+    """What the agent for figures covers, by code."""
+    return agent_manifest("figures").labels
 
 
 def _report_breach(settings: Settings, kind: str, detail: dict[str, Any]) -> None:
@@ -189,7 +198,9 @@ def _models(settings: Settings, one_model: bool, role: str, *, think: bool, guar
 
 
 def agent_manifest(name: str) -> AgentManifest:
-    return AgentManifest(name, **read_yaml(AGENTS_DIR / f"{name}.yaml"))
+    raw = read_yaml(AGENTS_DIR / f"{name}.yaml")
+    labels = {code: Label(**label) for code, label in raw.pop("labels", {}).items()}
+    return AgentManifest(name, **raw, labels=labels)
 
 
 def _figures(tools: GatewayTools, models: Models) -> Agent:

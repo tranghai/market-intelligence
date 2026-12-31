@@ -1,7 +1,7 @@
 """Put the golden questions to the agent, grade every answer and keep it. The web is left out.
 
-  python -m mi agent-check                                  # all 37 questions, about 40 minutes on the free endpoint
-  python -m mi agent-check --only EXP-03 --only FTA-012
+  python -m mi agent-check                                  # all 50 questions, about an hour on the free endpoint
+  python -m mi agent-check --only EXP-03 --only MIX        # one question, and a whole group
   python -m mi agent-check --judge                          # a second model also reads each answer
   python -m mi agent-check --keep logs/answers.jsonl --resume      # go on after a stop
 
@@ -26,14 +26,15 @@ from mi.entrypoints.settings import GOLDEN_DIR, LOGS_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
 from mi.evaluation.application.check_agent import CheckedAnswer, GoldenQuestion, check_agent, golden_question
 
-FILES = ("export_w1.yaml", "import_w1.yaml", "fta_w1.yaml")
+FILES = ("export_w1.yaml", "import_w1.yaml", "fta_w1.yaml", "sectors_w2.yaml")
+GROUPS = ("EXP", "IMP", "FTA", "MAR", "ECO", "FNB", "MIX")
 MAX_SILENT = 3
 PAUSE_S = 60
 MARKS = {"pass": "ĐẠT", "refused": "CHƯA CÓ", "wrong": "SAI", "failed": "LỖI"}
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--only", action="append", help="question id, e.g. EXP-03 (repeatable)")
+    parser.add_argument("--only", action="append", help="question id or group, e.g. EXP-03 or MAR (repeatable)")
     parser.add_argument("--judge", action="store_true", help="also ask the judge model of .env")
     parser.add_argument("--keep", type=Path, help="file for the answers (default: logs/agent_check_<time>.jsonl)")
     parser.add_argument("--resume", action="store_true", help="skip the questions that --keep already has an answer to")
@@ -42,8 +43,9 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 def run(args: argparse.Namespace, settings: Settings) -> int:
     keep = args.keep or LOGS_DIR / f"agent_check_{datetime.now():%Y%m%d_%H%M}.jsonl"
     kept = [a for a in read_answers(keep) if a.outcome != "failed"] if args.resume and keep.exists() else []
+    only, done = set(args.only or ()), {a.id for a in kept}
     questions = [q for q in golden_questions(date.today())
-                 if (not args.only or q.id in args.only) and q.id not in {a.id for a in kept}]
+                 if (not only or {q.id, q.id.partition("-")[0]} & only) and q.id not in done]
     search = bootstrap.search_parts(settings)
     agent = partial(bootstrap.question_graph, settings, web=False, search=search, one_model=True)
     answers = check_agent(questions, agent,
@@ -95,7 +97,7 @@ def _summary(answers: list[CheckedAnswer]) -> None:
     counts = Counter(a.outcome for a in answers)
     seconds = sorted(a.seconds for a in answers)
     print("\n" + ", ".join(f"{MARKS[o]} {counts[o]}" for o in MARKS if counts[o]) + f" trên {len(answers)} câu")
-    for group in ("EXP", "IMP", "FTA"):
+    for group in GROUPS:
         if mine := [a for a in answers if a.id.startswith(group)]:
             print(f"  {group}: {sum(a.outcome == 'pass' for a in mine)}/{len(mine)}")
     if judged := [a for a in answers if a.judged_correct is not None]:

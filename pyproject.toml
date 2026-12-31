@@ -71,7 +71,7 @@ mccabe.max-complexity = 10
 paths = ["src", "scripts", "infra"]
 ignore_decorators = ["@mcp.tool"]
 ignore_names = [
-  "list_datasets",                                         # called by name in the gateway
+  "list_datasets", "find_indicators",                      # called by name in the gateway
   "may_transform", "cite_only",                            # columns of catalog.dataset_rights
   "left",                                                  # a key of the LangGraph state
   "search_documents",                                      # called by name in the gateway, and by the model

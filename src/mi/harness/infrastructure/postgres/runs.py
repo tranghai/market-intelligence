@@ -54,7 +54,8 @@ class PostgresRuns:
 
     def save(self, run: FinishedRun) -> None:
         done = run.reply is not None
-        scope = {"conversation": run.conversation, "understood": run.reply.understood if run.reply else None}
+        scope = {"conversation": run.conversation, "understood": run.reply.understood if run.reply else None,
+                 "labels": run.reply.labels if run.reply else []}
         with self._conn.transaction():
             run_id = self._one(_RUN, self._user, run.question, json.dumps(scope), "COMPLETED" if done else "FAILED",
                                self._trace, self._version, run.started_at, run.finished_at)

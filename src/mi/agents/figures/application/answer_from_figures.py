@@ -9,7 +9,9 @@ from mi.agents.evidence.domain.claims import Claim, Sentence, causes, unbacked
 from mi.agents.figures.application.compare_trade import compare_trade
 from mi.agents.figures.application.ports import FiguresModel
 from mi.agents.figures.application.rank_trade import rank_trade
+from mi.agents.figures.application.sector_figures import HOME
 from mi.agents.figures.application.trade_figures import Answer
+from mi.agents.figures.domain.sector_question import Indicator, SectorQuestion, sector_question
 from mi.agents.figures.domain.trade_question import (
     ALL_GOODS,
     WORLD,
@@ -43,6 +45,19 @@ def plan_trade(gateway: GatewayTools, model: FiguresModel, task: Task) -> list[T
     return trade_questions(with_owners_of(with_period_of(plan, question), question), goods, markets, task.today.year)
 
 
+def plan_sectors(gateway: GatewayTools, model: FiguresModel, task: Task, sectors: list[str]) -> SectorQuestion:
+    """As plan_trade, for industries whose figures are indicators."""
+    rows = gateway.call("find_indicators", sectors=sectors)
+    offered = {r["code"]: Indicator(r["code"], r["name"], r["unit"], r["unit_name"], r["definition"] or "",
+                                    tuple(r["sectors"]), tuple(r["geos"]), r["growth"]) for r in rows}
+    plan = model.plan_sectors(task.part, offered, task.today) if offered else None
+    if plan is None:
+        raise NotLoaded("Dữ liệu ngành chưa có số liệu câu này cần.")
+    named = gateway.call("find_codes", text=task.part)["partners"]
+    countries = {HOME: "Việt Nam"} | {c["code"]: c["name"] for c in named}
+    return sector_question(plan, offered, countries, task.part, task.today.year)
+
+
 def question_about_figures(question: str, proposed: str) -> str:
     """The part of the question that a model picked out as its part about figures, if it has the same numbers."""
     return proposed if proposed.strip() and _numbers(proposed) == _numbers(question) else question
@@ -57,7 +72,10 @@ def _codes(found: dict[str, list[dict[str, Any]]]) -> dict[str, set[str]]:
 
 
 def read_trade(gateway: GatewayTools, questions: list[TradeQuestion | Ranking]) -> Answer:
-    answers = [_ranked(gateway, q) if isinstance(q, Ranking) else compare_trade(gateway, q) for q in questions]
+    return joined([_ranked(gateway, q) if isinstance(q, Ranking) else compare_trade(gateway, q) for q in questions])
+
+
+def joined(answers: list[Answer]) -> Answer:
     return Answer([c for a in answers for c in a.claims], list(dict.fromkeys(n for a in answers for n in a.notes)),
                   list(dict.fromkeys(s for a in answers for s in a.sources)),
                   any(a.is_list for a in answers))

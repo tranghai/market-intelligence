@@ -256,7 +256,7 @@ class GatewayToolsTest(unittest.TestCase):
                                                               "dataset": "VN_CUSTOMS_TRADE_MONTHLY"})
                 return names, res
         names, res = asyncio.run(go())
-        self.assertEqual(names, ["find_codes", "get_evidence", "list_datasets", "query_metric", "search_documents",
+        self.assertEqual(names, ["find_codes", "find_indicators", "get_evidence", "list_datasets", "query_metric", "search_documents",
                                  "search_web"])
         self.assertFalse(res.isError, res)
         self.assertIn("2000000", res.content[0].text)

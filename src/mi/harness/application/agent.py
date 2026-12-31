@@ -8,10 +8,18 @@ from typing import Any
 
 
 @dataclass(frozen=True)
+class Handover:
+    """What the first reading of a question gives an agent."""
+    part: str = ""                    # what the agent should answer of it, to be read alone; empty: not split
+    labels: tuple[str, ...] = ()      # what it is about, from the labels in the manifest of the agent
+
+
+@dataclass(frozen=True)
 class Task:
     question: str                     # the whole question
     part: str                         # what this agent answers of it; the question itself when it was not split
     today: date
+    labels: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

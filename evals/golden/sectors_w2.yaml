@@ -1,5 +1,6 @@
-# Golden set nháp cho hàng hải, thương mại điện tử và F&B: kiểm dữ liệu đã nạp, chưa hỏi agent.
-#   python -m mi golden-check --file evals/golden/sectors_w2.yaml
+# Golden set nháp cho hàng hải, thương mại điện tử và F&B. MIX là câu hỏi nhiều ngành cùng lúc.
+#   python -m mi golden-check --file evals/golden/sectors_w2.yaml      # dữ liệu đã nạp
+#   python -m mi agent-check --only MAR --only ECO --only FNB --only MIX   # câu trả lời của agent
 # Đáp án do Claude đọc trên trang nguồn ngày 29 và 30/12/2026. Chủ dự án chưa duyệt.
 version: 0.1
 status: draft
@@ -86,3 +87,19 @@ questions:
     checks:
       - {dataset: VN_NSO_SOCIOECON_MONTHLY, indicator: RETAIL_SERVICES_REVENUE, start: 2026-01-01, end: 2026-11-30, value: 7343000}
       - {dataset: VN_NSO_SOCIOECON_MONTHLY, indicator: RETAIL_SERVICES_GROWTH, start: 2026-01-01, end: 2026-11-30, value: 13.9}
+  - id: MIX-01
+    sector: [MARITIME, ECOMMERCE, FNB]
+    question: "Năm 2025, container qua cảng, doanh số bốn sàn thương mại điện tử và doanh thu dịch vụ ăn uống tăng bao nhiêu?"
+    answer: "Container qua cảng 34,36 triệu TEU, tăng 11% (Cục Hàng hải và Đường thủy). Bốn sàn: 429,7 nghìn tỷ đồng, tăng 34,75% theo Metric; 458,16 nghìn tỷ đồng, tăng 26% theo YouNet ECI. Dịch vụ ăn uống: 726,5 nghìn tỷ đồng, tăng 5,5% (iPOS.vn)."
+    checks:
+      - {dataset: VN_PORT_FIGURES, indicator: PORT_CONTAINER_GROWTH, start: 2025-01-01, end: 2025-12-31, value: 11}
+      - {dataset: VN_METRIC_ECOM_FIGURES, indicator: ECOM_PLATFORM_GROWTH, start: 2025-01-01, end: 2025-12-31, value: 34.75}
+      - {dataset: VN_YOUNET_ECOM_FIGURES, indicator: ECOM_PLATFORM_GROWTH, start: 2025-01-01, end: 2025-12-31, value: 26}
+      - {dataset: VN_IPOS_FNB_FIGURES, indicator: FNB_REVENUE_GROWTH, start: 2025-01-01, end: 2025-12-31, value: 5.5}
+  - id: MIX-02
+    sector: [EXPORT, MARITIME]
+    question: "11 tháng năm 2026, xuất khẩu cả nước và container qua cảng tăng bao nhiêu so với cùng kỳ?"
+    answer: "Xuất khẩu 564,68 tỷ USD, tăng 31,0% (số sơ bộ). Container qua cảng khoảng 34,03 triệu TEU, tăng 8% (Cục Hàng hải và Đường thủy, số ước tính)."
+    checks:
+      - {dataset: VN_PORT_FIGURES, indicator: PORT_CONTAINER_TEU, start: 2026-01-01, end: 2026-11-30, value: 34030000}
+      - {dataset: VN_PORT_FIGURES, indicator: PORT_CONTAINER_GROWTH, start: 2026-01-01, end: 2026-11-30, value: 8}
