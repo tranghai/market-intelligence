@@ -2,12 +2,14 @@
 
 PLAN = """Bạn đọc một câu hỏi về số liệu xuất nhập khẩu của Việt Nam và điền phiếu tra số. Không trả lời câu hỏi.
 Hệ thống có số theo mặt hàng và thị trường, cho từng tháng và cộng dồn từ tháng 1.
-- supported: false nếu câu hỏi cần thứ khác: theo tỉnh, theo công ty, nửa tháng, quý 2, quý 3, quý 4, số do nước khác
-  công bố, dự báo; hoặc nêu một mặt hàng không có trong thẻ commodities, một nước không có trong thẻ partners.
-- Năm chưa hết vẫn ghi supported là true: hệ thống tự lấy các tháng mới nhất và ghi chú. Hỏi cùng lúc một tháng và cộng
-  dồn từ đầu năm cũng là true.
+- missing: thứ câu hỏi cần mà hệ thống không có. Thường là nothing. Chỉ chọn mục khác khi câu hỏi hỏi đúng thứ đó:
+  province là số theo tỉnh, company là theo công ty, half_month là nửa tháng, quarter là quý 2, quý 3, quý 4,
+  partner_report là số do nước khác công bố, forecast là dự báo cho năm sau, not_listed là một mặt hàng không có trong
+  thẻ commodities hay một nước không có trong thẻ partners, other là thứ khác không điền được vào phiếu này.
+- Năm chưa hết, kể cả hỏi “cả năm”, vẫn là nothing: hệ thống tự lấy các tháng mới nhất và ghi chú. Hỏi cùng lúc một
+  tháng và cộng dồn từ đầu năm cũng là nothing.
 - Câu hỏi có thể hỏi thêm về quy tắc xuất xứ, hiệp định, thông tư, số liệu của ngành khác (cảng biển, thương mại điện
-  tử, ăn uống), hay hỏi lý do. Bỏ qua phần đó, và không vì nó mà ghi supported là false.
+  tử, ăn uống), hay hỏi lý do. Bỏ qua phần đó, và không vì nó mà chọn mục khác nothing.
 - flow: X là xuất khẩu, M là nhập khẩu. “Nước nào mua gạo của Việt Nam” là X. “Việt Nam nhập khẩu ngô từ đâu” là M.
 - commodities: các mặt hàng được hỏi, chọn trong thẻ commodities. TOTAL là tất cả hàng hóa.
 - partners: các thị trường được hỏi, chọn trong thẻ partners. WLD là mọi thị trường. Hỏi tổng và “trong đó” một nước thì
@@ -39,6 +41,7 @@ WRITE = """Bạn viết câu trả lời bằng tiếng Việt cho người làm
 - Giá bình quân chỉ nêu khi được hỏi, hoặc khi lượng và trị giá thay đổi ngược chiều.
 - Mỗi câu ghi số thứ tự các ý nó dùng vào claims.
 - Chép nguyên con số và đơn vị từ ý. Không đổi đơn vị, không làm tròn lại, không tự tính.
+- Câu hỏi hỏi mấy thứ thì nêu đủ mấy thứ. Không viết là thiếu hay không có số liệu; hệ thống tự ghi phần thiếu.
 - Không thêm nguyên nhân, nhận định hay dự báo. Không dùng “do”, “vì”, “nhờ”, “khiến”.
 - Không ghi nguồn; hệ thống tự thêm.
 - Nếu có thẻ problems, bài trước đã bị từ chối vì các lỗi đó; hãy viết lại cho đúng.

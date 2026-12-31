@@ -2,7 +2,7 @@
 import unittest
 from datetime import date
 
-from agents.test_question_to_answer import GOOD, FakeModel
+from agents.test_question_to_answer import GOOD, NO_FIGURES, FakeModel
 from agents.test_question_to_answer import FakeGateway as TradeGateway
 from mi.agents.figures.application.figures_agent import figures_agent
 from mi.agents.figures.domain.sector_question import AskedPeriod, Indicator, SectorPlan, sector_question
@@ -133,7 +133,7 @@ class SeveralIndustriesTest(unittest.TestCase):
         reply, _ = reply_to("?", ("EXPORT", "MARITIME"), GOOD, gateway=FakeGateway())
         self.assertEqual(reply.lines, [GOOD[0].text])
         self.assertIn("Không có chỉ số ngành nào khớp với câu hỏi. Đang có: Container qua cảng.", reply.notes[-1])
-        reply, _ = reply_to("?", ("EXPORT", "MARITIME"), plan=None, sectors=SectorPlan((TEU,)))
+        reply, _ = reply_to("?", ("EXPORT", "MARITIME"), plan=NO_FIGURES, sectors=SectorPlan((TEU,)))
         self.assertEqual((len(reply.lines), reply.not_loaded), (2, False))
 
 
@@ -147,6 +147,12 @@ class SectorQuestionTest(unittest.TestCase):
         self.assertEqual(self.read(AskedPeriod(2026, month=9), question="9 tháng năm 2026?").periods, (AskedPeriod(2026, months=9),))
         self.assertEqual(self.read(AskedPeriod(2026, months=9), question="tháng 9/2026?").periods, (AskedPeriod(2026, month=9),))
         self.assertEqual(self.read(AskedPeriod(2025, months=12)).periods, (AskedPeriod(2025),))
+
+    def test_the_year_before_is_left_to_the_published_growth(self):
+        now, before = AskedPeriod(2026, months=11), AskedPeriod(2025, months=11)
+        self.assertEqual(self.read(now, before, question="11 tháng 2026 tăng bao nhiêu so với cùng kỳ?").periods, (now,))
+        self.assertEqual(self.read(now, before, question="11 tháng 2026 so với cùng kỳ 2025?").periods, (now, before))
+        self.assertEqual(self.read(before, question="Năm ngoái so với cùng kỳ?").periods, (before,))
 
     def test_countries_without_figures_are_left_out(self):
         self.assertEqual(self.read().countries, {"VNM": "Việt Nam"})

@@ -169,7 +169,8 @@ flowchart LR
   form offers the model, so that it cannot name another. A question about several industries comes with a question for
   each, and one that needs both agents is split in two. Code uses a part only when it keeps the names and numbers of the
   question; otherwise that agent reads the whole question.
-- **plan**: for foreign trade the model fills in a `TradePlan`; `trade_questions` refuses codes, markets and years that
+- **plan**: for foreign trade the model fills in a `TradePlan`, or names what the question needs that the data does not
+  have; code ignores a reason that the question does not give (`missing_figures`). `trade_questions` refuses codes, markets and years that
   the question does not name. For the other industries it fills in one `SectorPlan`, from the indicators of the
   industries the question was given; `sector_question` checks it. Each plan is made from the question about its industry
   alone, as long as that keeps every number. An industry that cannot be read does not stop another.

@@ -18,6 +18,7 @@ from mi.agents.figures.domain.trade_question import (
     NotLoaded,
     Ranking,
     TradeQuestion,
+    missing_figures,
     trade_questions,
     with_owners_of,
     with_period_of,
@@ -25,6 +26,7 @@ from mi.agents.figures.domain.trade_question import (
 from mi.harness.application.agent import Task
 from mi.harness.application.ports import GatewayTools
 
+_LACKING = re.compile(r"(?:không|chưa) (?:cung cấp|có (?:số|dữ liệu|thông tin))|thiếu (?:số|dữ liệu)", re.I)
 _AMOUNT = re.compile(r"\d\s*(?:%|tỷ|triệu|nghìn|USD|tấn|chiếc)", re.I)
 
 
@@ -38,10 +40,10 @@ def plan_trade(gateway: GatewayTools, model: FiguresModel, task: Task) -> list[T
     goods = {c["code"]: c["name"] for c in codes["commodities"]} or dict([ALL_GOODS])
     markets = dict([WORLD]) | {c["code"]: c["name"] for c in codes["partners"]}
     plan = model.plan_trade(question, goods, markets, task.today)
-    if plan is None:
-        raise NotLoaded("Câu này cần loại số liệu hoặc phép tính mà hệ thống chưa có. Hiện trả lời được trị giá, "
-                        "lượng, giá bình quân, xếp hạng và tỷ trọng theo mặt hàng, thị trường, cho một tháng hay "
-                        "cộng dồn từ đầu năm, so cùng kỳ, và phần của khu vực FDI.")
+    if missing := missing_figures(plan, question, task.today.year):
+        raise NotLoaded(f"Hệ thống chưa có {missing}. Hiện trả lời được trị giá, lượng, giá bình quân, xếp hạng và tỷ "
+                        "trọng theo mặt hàng, thị trường, cho một tháng hay cộng dồn từ đầu năm, so cùng kỳ, và phần "
+                        "của khu vực FDI.")
     return trade_questions(with_owners_of(with_period_of(plan, question), question), goods, markets, task.today.year)
 
 
@@ -112,6 +114,8 @@ def problems(draft: list[Sentence], claims: list[Claim]) -> list[str]:
         names = tuple(n for c in used for n in c.names)
         if wrong := unbacked(Claim(sentence.text, facts, names)):
             found.append(f"Câu “{sentence.text}” có số không khớp với ý nó trỏ tới: {', '.join(wrong)}.")
+        if _LACKING.search(sentence.text):
+            found.append(f"Câu “{sentence.text}” nói là thiếu số liệu. Hệ thống tự ghi phần thiếu; hãy viết từ các ý.")
         if why := causes(sentence.text):
             found.append(f"Câu “{sentence.text}” nêu nguyên nhân mà các ý không có: {', '.join(why)}.")
     return found

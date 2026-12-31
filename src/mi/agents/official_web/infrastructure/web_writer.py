@@ -8,8 +8,8 @@ from mi.harness.infrastructure.llm.structured_chat import tag
 
 READ_WEB = """Bạn trả lời câu hỏi về xuất nhập khẩu và quy tắc xuất xứ của Việt Nam, chỉ từ các trích đoạn trang web
 đã cho. Các trang này chưa được kiểm duyệt.
-- answered: false nếu các trích đoạn không trả lời được câu hỏi, hoặc nói về kỳ, mặt hàng, nước, hiệp định khác. Khi đó
-  statements để trống.
+- Để statements trống khi không trích đoạn nào trả lời được câu hỏi, hoặc các trích đoạn nói về kỳ, mặt hàng, nước, hiệp
+  định khác. Không viết câu nói rằng không tìm thấy.
 - Tối đa 3 câu ngắn, bằng lời của bạn. Mỗi câu ghi số thứ tự các trích đoạn nó dùng vào passages.
 - Chép nguyên con số, đơn vị và kỳ số liệu từ trích đoạn. Không tự tính, không so sánh, không đổi đơn vị.
 - Số là ước tính hay dự kiến thì phải nói là ước tính hay dự kiến.
