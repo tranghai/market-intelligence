@@ -75,7 +75,7 @@ checks: [numbers_in_evidence, source_named]
 
 Today a manifest has `tools`, `model_role`, `max_tool_calls` and `max_tokens`; the name is that of the file. `answers` and
 `checks` come with step 5, which reads them. There is no limit in USD: the models in use are free, and the limits in tokens
-put a ceiling on the price of a question (120,000 tokens, about 0.05 USD with gpt-6-luna).
+put a ceiling on the price of a question (120,000 tokens, at most 0.06 USD with gpt-6-luna).
 
 ## The rule that does not change
 
