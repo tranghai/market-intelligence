@@ -4,15 +4,15 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from mi.agents.evidence.domain.claims import Sentence
-from mi.agents.trade.application.answer_from_figures import (
+from mi.agents.figures.application.answer_from_figures import (
     plan_trade,
     problems,
     question_about_figures,
     read_trade,
 )
-from mi.agents.trade.application.ports import TradeModel
-from mi.agents.trade.application.trade_figures import Answer
-from mi.agents.trade.domain.trade_question import NotLoaded, PlanRejected, Ranking, TradeQuestion
+from mi.agents.figures.application.ports import FiguresModel
+from mi.agents.figures.application.trade_figures import Answer
+from mi.agents.figures.domain.trade_question import NotLoaded, PlanRejected, Ranking, TradeQuestion
 from mi.harness.application.agent import Agent, Task
 from mi.harness.application.ports import GatewayTools
 from mi.harness.application.reply import Reply
@@ -29,13 +29,13 @@ class Drafting:
     rejected: tuple[str, ...] = ()    # of all drafts
 
 
-def trade_agent(gateway: GatewayTools, model: TradeModel) -> Agent:
+def figures_agent(gateway: GatewayTools, model: FiguresModel) -> Agent:
     steps = _Steps(gateway, model)
     return Agent((steps.plan, steps.read, steps.write, steps.check), question_about_figures, again="write")
 
 
 class _Steps:
-    def __init__(self, gateway: GatewayTools, model: TradeModel):
+    def __init__(self, gateway: GatewayTools, model: FiguresModel):
         self._gateway, self._model = gateway, model
 
     def plan(self, task: Task, _: None) -> list[TradeQuestion | Ranking] | Reply:

@@ -6,11 +6,11 @@ from dataclasses import replace
 from typing import Any
 
 from mi.agents.evidence.domain.claims import Claim, Sentence, causes, unbacked
-from mi.agents.trade.application.compare_trade import compare_trade
-from mi.agents.trade.application.ports import TradeModel
-from mi.agents.trade.application.rank_trade import rank_trade
-from mi.agents.trade.application.trade_figures import Answer
-from mi.agents.trade.domain.trade_question import (
+from mi.agents.figures.application.compare_trade import compare_trade
+from mi.agents.figures.application.ports import FiguresModel
+from mi.agents.figures.application.rank_trade import rank_trade
+from mi.agents.figures.application.trade_figures import Answer
+from mi.agents.figures.domain.trade_question import (
     ALL_GOODS,
     WORLD,
     NotLoaded,
@@ -26,7 +26,7 @@ from mi.harness.application.ports import GatewayTools
 _AMOUNT = re.compile(r"\d\s*(?:%|tỷ|triệu|nghìn|USD|tấn|chiếc)", re.I)
 
 
-def plan_trade(gateway: GatewayTools, model: TradeModel, task: Task) -> list[TradeQuestion | Ranking]:
+def plan_trade(gateway: GatewayTools, model: FiguresModel, task: Task) -> list[TradeQuestion | Ranking]:
     """What to read for the question. Raises PlanRejected when the data cannot answer it.
     The part about figures is used if it has the same goods and markets as the question."""
     question = task.question

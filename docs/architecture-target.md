@@ -40,7 +40,7 @@ src/mi/
 │       └── time_limit.py, tracing.py
 ├── agents/
 │   ├── intake/                   reads the question: restate, route
-│   ├── trade/  origin_rules/  official_web/
+│   ├── figures/  origin_rules/  official_web/
 │   ├── evidence/                 checks that agents share
 │   ├── maritime/  ecommerce/  food_service/                 step 5
 │   └── report/                   step 6: supervisor and writer of a brief

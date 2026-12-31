@@ -13,7 +13,8 @@ from mi.harness.infrastructure.llm.structured_chat import ask, tag
 
 OUT_OF_SCOPE = "Câu hỏi nằm ngoài phạm vi: hệ thống chỉ trả lời về xuất nhập khẩu và quy tắc xuất xứ của Việt Nam."
 
-AGENTS = {"numbers": ["trade"], "documents": ["origin_rules"], "both": ["trade", "origin_rules"], "out_of_scope": []}
+AGENTS = {"numbers": ["figures"], "documents": ["origin_rules"], "both": ["figures", "origin_rules"],
+          "out_of_scope": []}
 
 
 class QuestionReply(BaseModel):
@@ -38,5 +39,5 @@ class LangChainQuestionReader:
 
     def route(self, question: str, today: date) -> dict[str, str]:
         reply = ask(self._models, RouteReply, ROUTE, f"Hôm nay: {today}\n{tag('question', question)}")
-        parts = {"trade": reply.about_figures, "origin_rules": reply.about_texts}
+        parts = {"figures": reply.about_figures, "origin_rules": reply.about_texts}
         return {agent: parts[agent] for agent in AGENTS[reply.route]}

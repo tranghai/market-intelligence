@@ -3,9 +3,9 @@ import unittest
 from dataclasses import replace
 
 from agents.test_compare_trade import FakeGateway, row
-from mi.agents.trade.application.answer_from_figures import read_trade
-from mi.agents.trade.application.rank_trade import rank_trade
-from mi.agents.trade.domain.trade_question import Ranking, TradeQuestion
+from mi.agents.figures.application.answer_from_figures import read_trade
+from mi.agents.figures.application.rank_trade import rank_trade
+from mi.agents.figures.domain.trade_question import Ranking, TradeQuestion
 
 COFFEE = TradeQuestion("COFFEE", "Cà phê", "WLD", "Thế giới", "X", 2026)
 ALL = TradeQuestion("TOTAL", "Tất cả hàng hóa", "WLD", "Thế giới", "X", 2026, 2025)

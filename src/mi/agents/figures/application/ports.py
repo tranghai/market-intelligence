@@ -6,10 +6,10 @@ from datetime import date
 from typing import Protocol
 
 from mi.agents.evidence.domain.claims import Sentence
-from mi.agents.trade.domain.trade_question import TradePlan
+from mi.agents.figures.domain.trade_question import TradePlan
 
 
-class TradeModel(Protocol):
+class FiguresModel(Protocol):
     """Every method raises ModelUnavailable."""
 
     def plan_trade(self, question: str, commodities: Mapping[str, str], partners: Mapping[str, str],

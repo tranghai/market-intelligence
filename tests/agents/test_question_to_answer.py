@@ -6,11 +6,8 @@ from datetime import date
 from agents.test_answer_from_documents import FakeSpecialist, legal_hit
 from agents.test_compare_trade import row
 from mi.agents.evidence.domain.claims import Sentence
-from mi.agents.intake.infrastructure.question_reader import AGENTS, OUT_OF_SCOPE
-from mi.agents.official_web.application.answer_from_web import web_search
-from mi.agents.origin_rules.application.answer_from_documents import origin_rules_agent
-from mi.agents.trade.application.trade_agent import trade_agent
-from mi.agents.trade.domain.trade_question import (
+from mi.agents.figures.application.figures_agent import figures_agent
+from mi.agents.figures.domain.trade_question import (
     WORLD,
     PlanRejected,
     TradePlan,
@@ -18,6 +15,9 @@ from mi.agents.trade.domain.trade_question import (
     with_owners_of,
     with_period_of,
 )
+from mi.agents.intake.infrastructure.question_reader import AGENTS, OUT_OF_SCOPE
+from mi.agents.official_web.application.answer_from_web import web_search
+from mi.agents.origin_rules.application.answer_from_documents import origin_rules_agent
 from mi.harness.application.ports import ModelUnavailable, OutOfTime
 from mi.harness.application.reply import as_text
 from mi.harness.domain.follow_up import Turn
@@ -72,7 +72,7 @@ class FakeModel:
         return self.restated or question
 
     def route(self, question, today):
-        parts = {"trade": self.about_figures, "origin_rules": self.about_texts}
+        parts = {"figures": self.about_figures, "origin_rules": self.about_texts}
         return {agent: parts[agent] for agent in AGENTS[self.route_reply]}
 
     def plan_trade(self, question, commodities, partners, today):
@@ -90,7 +90,7 @@ WRONG = [Sentence("Xuất khẩu cà phê sang Đức tăng 20,0%.", (1,))]
 
 def question_graph(gateway, model, specialist=None, web_writer=None):
     tools = LoggedTools(gateway)
-    return QuestionGraph(model, {"trade": trade_agent(tools, model), "origin_rules": origin_rules_agent(tools, specialist)},
+    return QuestionGraph(model, {"figures": figures_agent(tools, model), "origin_rules": origin_rules_agent(tools, specialist)},
                          web_writer and web_search(tools, web_writer), [])
 
 

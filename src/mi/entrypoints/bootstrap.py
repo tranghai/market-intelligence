@@ -10,9 +10,9 @@ from typing import TYPE_CHECKING, Any
 
 from psycopg import Connection
 
+from mi.agents.figures.application.figures_agent import figures_agent
 from mi.agents.official_web.application.answer_from_web import web_search
 from mi.agents.origin_rules.application.answer_from_documents import origin_rules_agent
-from mi.agents.trade.application.trade_agent import trade_agent
 from mi.data_pipeline.application.ports.storage import ObjectStore
 from mi.data_pipeline.application.run_dataset import DatasetRunner
 from mi.data_pipeline.domain.access import AccessPolicy
@@ -192,9 +192,9 @@ def agent_manifest(name: str) -> AgentManifest:
     return AgentManifest(name, **read_yaml(AGENTS_DIR / f"{name}.yaml"))
 
 
-def _trade(tools: GatewayTools, models: Models) -> Agent:
-    from mi.agents.trade.infrastructure.trade_model import LangChainTradeModel
-    return trade_agent(tools, LangChainTradeModel(models(think=True), models(think=False)))
+def _figures(tools: GatewayTools, models: Models) -> Agent:
+    from mi.agents.figures.infrastructure.figures_model import LangChainFiguresModel
+    return figures_agent(tools, LangChainFiguresModel(models(think=True), models(think=False)))
 
 
 def _origin_rules(tools: GatewayTools, models: Models) -> Agent:
@@ -208,7 +208,7 @@ def _official_web(tools: GatewayTools, models: Models) -> Callable[[str], Reply]
 
 
 # By name, in the order their replies are shown. Each has a manifest in config/agents.
-AGENTS: dict[str, Callable[[GatewayTools, Models], Agent]] = {"trade": _trade, "origin_rules": _origin_rules}
+AGENTS: dict[str, Callable[[GatewayTools, Models], Agent]] = {"figures": _figures, "origin_rules": _origin_rules}
 WEB_AGENT = "official_web"             # asked only when the others have no answer in the loaded data
 
 

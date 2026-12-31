@@ -7,11 +7,11 @@ from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from mi.agents.evidence.domain.claims import Sentence
+from mi.agents.figures.domain.trade_question import TradePlan
+from mi.agents.figures.infrastructure.figures_model import LangChainFiguresModel
 from mi.agents.intake.infrastructure.question_reader import LangChainQuestionReader
 from mi.agents.official_web.infrastructure.web_writer import LangChainWebWriter
 from mi.agents.origin_rules.infrastructure.document_specialist import LangChainDocumentSpecialist
-from mi.agents.trade.domain.trade_question import TradePlan
-from mi.agents.trade.infrastructure.trade_model import LangChainTradeModel
 from mi.harness.application.policy import OverBudget, Policy
 from mi.harness.application.ports import ModelUnavailable
 from mi.harness.domain.manifest import AgentManifest
@@ -65,7 +65,7 @@ class ModelServer:
         return ModelChain(chats, RestingModels(), wait_s=0)
 
     def model(self, provider="nim"):
-        return LangChainTradeModel(self.chain("agent", provider, think=True), self.chain("agent", provider))
+        return LangChainFiguresModel(self.chain("agent", provider, think=True), self.chain("agent", provider))
 
     def reader(self, provider="nim"):
         return LangChainQuestionReader(self.chain("agent", provider))

@@ -1,4 +1,4 @@
-"""TradeModel on a chat model."""
+"""FiguresModel on a chat model."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -8,8 +8,8 @@ from typing import Literal
 from pydantic import BaseModel, create_model
 
 from mi.agents.evidence.domain.claims import Sentence
-from mi.agents.trade.domain.trade_question import Order, Owner, TradePlan
-from mi.agents.trade.infrastructure.prompts import PLAN, WRITE
+from mi.agents.figures.domain.trade_question import Order, Owner, TradePlan
+from mi.agents.figures.infrastructure.prompts import PLAN, WRITE
 from mi.harness.infrastructure.llm.model_chain import ModelChain
 from mi.harness.infrastructure.llm.structured_chat import ask, tag
 
@@ -39,7 +39,7 @@ class AnswerReply(BaseModel):
     sentences: list[SentenceReply]
 
 
-class LangChainTradeModel:
+class LangChainFiguresModel:
     """careful reads the question into a plan; quick writes, which needs no reasoning."""
 
     def __init__(self, careful: ModelChain, quick: ModelChain):

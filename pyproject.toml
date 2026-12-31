@@ -100,7 +100,7 @@ forbidden_modules = ["mi.harness"]
 name = "Agents: none imports another; what they share is in evidence"
 type = "layers"
 containers = ["mi.agents"]
-layers = ["trade | origin_rules | official_web | intake", "evidence"]
+layers = ["figures | origin_rules | official_web | intake", "evidence"]
 
 [[tool.importlinter.contracts]]
 name = "Layers in each block: infrastructure -> application -> domain"
