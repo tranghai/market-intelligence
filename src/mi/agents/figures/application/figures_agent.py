@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 
 from mi.agents.evidence.domain.claims import Sentence
 from mi.agents.figures.application.answer_from_figures import (
+    about,
     joined,
     plan_sectors,
     plan_trade,
@@ -65,7 +66,7 @@ class _Steps:
         trade, asked, refusals = [], None, []
         try:
             if TRADE in task.labels or not sectors:
-                trade = plan_trade(self._gateway, self._model, task)
+                trade = plan_trade(self._gateway, self._model, replace(task, part=about(task, [TRADE])))
         except PlanRejected as exc:
             refusals.append(exc)
         try:
@@ -87,7 +88,8 @@ class _Steps:
 
     def write(self, task: Task, so_far: Drafting) -> Drafting:
         claims = [c.text for c in so_far.trade.claims]
-        draft = self._model.write(task.question, claims, list(so_far.problems))
+        question = about(task, [TRADE]) if len(task.labels) > 1 else task.question
+        draft = self._model.write(question, claims, list(so_far.problems))
         return replace(so_far, draft=tuple(draft), drafts=so_far.drafts + 1)
 
     def check(self, _: Task, so_far: Drafting) -> Drafting | Reply:

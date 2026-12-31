@@ -166,11 +166,13 @@ flowchart LR
 - **understand**: only in a chat, when there were questions before. The model completes a question such as "còn sang
   Đức?". Code takes the question as typed when a number was added that nobody said, or one was lost.
 - **route**: which agents, and which industries: one or more of the labels in `config/agents/figures.yaml`, which the
-  form offers the model, so that it cannot name another. A question that needs both agents is split in two. Code uses a part only when it keeps the names and numbers of the
+  form offers the model, so that it cannot name another. A question about several industries comes with a question for
+  each, and one that needs both agents is split in two. Code uses a part only when it keeps the names and numbers of the
   question; otherwise that agent reads the whole question.
 - **plan**: for foreign trade the model fills in a `TradePlan`; `trade_questions` refuses codes, markets and years that
   the question does not name. For the other industries it fills in one `SectorPlan`, from the indicators of the
-  industries the question was given; `sector_question` checks it. An industry that cannot be read does not stop another.
+  industries the question was given; `sector_question` checks it. Each plan is made from the question about its industry
+  alone, as long as that keeps every number. An industry that cannot be read does not stop another.
 - **read**: growth, shares, lists and average price are calculated here. A list goes straight to the answer: a model
   would only copy it. So do figures of the other industries: one line for each source, with its growth only where that
   source gives one (`ref.indicators.growth_of`), because agencies revise the year before and count differently.

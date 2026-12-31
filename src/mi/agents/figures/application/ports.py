@@ -18,7 +18,7 @@ class FiguresModel(Protocol):
         """What to read, chosen from the codes given. None: the question needs other figures or another calculation."""
         ...
 
-    def plan_sectors(self, question: str, indicators: Mapping[str, Indicator], today: date) -> SectorPlan | None:
+    def plan_sectors(self, question: str, indicators: Mapping[str, Indicator], today: date) -> SectorPlan:
         """As plan_trade, for the industries that are not foreign trade."""
         ...
 
