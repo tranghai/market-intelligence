@@ -76,6 +76,7 @@ ignore_names = [
   "left",                                                  # a key of the LangGraph state
   "search_documents",                                      # called by name in the gateway, and by the model
   "handle_*", "attrs",                                     # html.parser calls them
+  "on_chat_model_start", "on_llm_end", "raise_error",       # LangChain calls and reads them
   "Visible", "DisplayAlerts", "AutomationSecurity",        # settings of Word
 ]
 

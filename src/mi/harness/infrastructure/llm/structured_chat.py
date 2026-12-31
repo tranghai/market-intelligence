@@ -1,8 +1,10 @@
 """Replies in a given form from any server with the OpenAI chat API (NVIDIA NIM, OpenAI, Ollama), through LangChain."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.exceptions import OutputParserException
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, ValidationError
@@ -16,9 +18,11 @@ TAKE_OVER_S = 40                      # when another model can take over; a whol
 MAX_TOKENS = 4096                     # reasoning counts too
 
 
-def chat_model(s: RoleSettings, *, think: bool, last: bool = True) -> ChatOpenAI:
+def chat_model(s: RoleSettings, *, think: bool, last: bool = True,
+               guards: Sequence[BaseCallbackHandler] = ()) -> ChatOpenAI:
     """think: whether a NIM model reasons before it answers; other providers keep their own default.
-    last: no other model takes over, so it is worth a longer wait and a second try."""
+    last: no other model takes over, so it is worth a longer wait and a second try.
+    guards: told of every call before it is made; may refuse it."""
     if not s.base_url:
         raise LLMConfigError(f"provider {s.provider} is not connected to the agent yet; use nim, openai or ollama")
     if not s.api_key:
@@ -30,7 +34,7 @@ def chat_model(s: RoleSettings, *, think: bool, last: bool = True) -> ChatOpenAI
     if s.provider == "nim":
         own["extra_body"]["chat_template_kwargs"] = {"enable_thinking": think}
     return ChatOpenAI(model=s.model, api_key=s.api_key, base_url=s.base_url, timeout=TIMEOUT_S if last else TAKE_OVER_S,
-                      max_retries=1 if last else 0, **own)
+                      max_retries=1 if last else 0, callbacks=list(guards), **own)
 
 
 def ask[Reply: BaseModel](models: ModelChain, schema: type[Reply], instructions: str, content: str) -> Reply:

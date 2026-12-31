@@ -1,3 +1,5 @@
 # Rules of origin in free trade agreements, from the legal texts
 model_role: worker
 tools: [find_codes, search_documents, get_evidence]
+max_tool_calls: 35      # four agreements at once: find_codes, up to 19 searches, 5 sources
+max_tokens: 80000       # the largest question of the golden set took 42,300
