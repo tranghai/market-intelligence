@@ -9,6 +9,10 @@ import psycopg
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from integration import DB_READY, approve, gateway_connection, ingest_connection, memory_index, run_dataset
+from mi.agents.evidence.domain.claims import Sentence
+from mi.agents.origin_rules.application.answer_from_documents import answer_from_documents
+from mi.agents.trade.application.compare_trade import compare_trade
+from mi.agents.trade.domain.trade_question import TradeQuestion
 from mi.data_pipeline.application.index_documents import index_documents
 from mi.data_pipeline.application.legal_register import load_register
 from mi.data_pipeline.infrastructure.postgres.index_queue import PostgresIndexQueue
@@ -19,10 +23,6 @@ from mi.entrypoints.mcp_server.gateway import Gateway
 from mi.entrypoints.mcp_server.server import build_server
 from mi.entrypoints.settings import REGISTRY_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
-from mi.research.application.answer_from_documents import answer_from_documents
-from mi.research.application.compare_trade import compare_trade
-from mi.research.domain.claims import Sentence
-from mi.research.domain.trade_question import TradeQuestion
 from mi.shared.infrastructure.embedding.hashing import HashEmbedder
 
 LAW = """Chương I

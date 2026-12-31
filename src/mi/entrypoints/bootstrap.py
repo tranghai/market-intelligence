@@ -17,8 +17,8 @@ from mi.data_pipeline.infrastructure.postgres.unit_of_work import PostgresUnitOf
 from mi.data_pipeline.infrastructure.sources import connector_for
 from mi.data_pipeline.infrastructure.storage.local import LocalStore
 from mi.entrypoints.settings import REPO_ROOT, RawStoreSettings, Settings
-from mi.research.application.ports import RunStore
-from mi.research.infrastructure.postgres.runs import PostgresRuns
+from mi.harness.application.ports import RunStore
+from mi.harness.infrastructure.postgres.runs import PostgresRuns
 from mi.retrieval.application.ports import WebSearcher
 from mi.retrieval.application.tools import RetrievalTools
 from mi.retrieval.infrastructure.postgres.connection import connect_gateway
@@ -36,8 +36,8 @@ from mi.shared.infrastructure.llm.roles import settings_for
 from mi.shared.infrastructure.qdrant.vector_index import BOTH, QdrantIndex
 
 if TYPE_CHECKING:
-    from mi.research.infrastructure.evaluation.ragas_scores import RagasJudge
-    from mi.research.infrastructure.llm.answer_judge import LangChainJudge
+    from mi.evaluation.infrastructure.answer_judge import LangChainJudge
+    from mi.evaluation.infrastructure.ragas_scores import RagasJudge
     from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
 
 # Figures: find_codes twice, and a list of 15 lines against another year, with its sources: 34 more. Texts: find_codes,
@@ -130,28 +130,33 @@ def question_graph(settings: Settings, web: bool, search: SearchParts | None = N
     """The agent for one question, with its own budget of tool calls. Its trace is sent when the block ends.
     search: from search_parts, to load the embedding model once for many questions. on_step: told each step's name."""
     # Imported here: LangChain takes seconds to load, and the other commands do not need it.
+    from mi.agents.intake.infrastructure.question_reader import LangChainQuestionReader
+    from mi.agents.official_web.infrastructure.web_writer import LangChainWebWriter
+    from mi.agents.origin_rules.infrastructure.document_specialist import LangChainDocumentSpecialist
+    from mi.agents.trade.infrastructure.trade_model import LangChainTradeModel
     from mi.entrypoints.mcp_server.gateway import Gateway
-    from mi.research.infrastructure.llm.document_specialist import LangChainDocumentSpecialist
-    from mi.research.infrastructure.llm.question_model import LangChainQuestionModel, chat_model
+    from mi.harness.infrastructure.llm.structured_chat import chat_model
+    from mi.harness.infrastructure.tracing import langsmith_trace
     from mi.research.infrastructure.orchestration.question_graph import QuestionGraph
-    from mi.research.infrastructure.tracing import langsmith_trace
     role = settings_for("agent", settings.env)
-    model = LangChainQuestionModel(careful=chat_model(role, think=True), quick=chat_model(role, think=False))
-    specialist = LangChainDocumentSpecialist(chat_model(settings_for("worker", settings.env), think=False))
+    quick, worker = chat_model(role, think=False), chat_model(settings_for("worker", settings.env), think=False)
     gateway = Gateway(replace(settings, gateway_max_calls=QUESTION_MAX_CALLS), search=search)
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
-        yield QuestionGraph(gateway, model, specialist, specialist if web else None, callbacks, on_step)
+        yield QuestionGraph(gateway, LangChainQuestionReader(quick),
+                            LangChainTradeModel(chat_model(role, think=True), quick),
+                            LangChainDocumentSpecialist(worker), LangChainWebWriter(worker) if web else None,
+                            callbacks, on_step)
 
 
 def answer_judge(settings: Settings) -> LangChainJudge:
-    from mi.research.infrastructure.llm.answer_judge import LangChainJudge
-    from mi.research.infrastructure.llm.question_model import chat_model
+    from mi.evaluation.infrastructure.answer_judge import LangChainJudge
+    from mi.harness.infrastructure.llm.structured_chat import chat_model
     return LangChainJudge(chat_model(settings_for("judge", settings.env), think=False))
 
 
 def ragas_judge(settings: Settings) -> RagasJudge:
     """Raises ModuleNotFoundError without the eval extra."""
-    from mi.research.infrastructure.evaluation.ragas_scores import RagasJudge
+    from mi.evaluation.infrastructure.ragas_scores import RagasJudge
     return RagasJudge(settings_for("judge", settings.env))
 
 

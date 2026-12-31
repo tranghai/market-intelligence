@@ -5,7 +5,7 @@
                                            join -> web       only when a part has no loaded answer
 
 figures is a graph of its own, so that neither specialist waits for a step of the other. What each step decides is in
-mi.research.application; this module only connects them."""
+the agents; this module only connects them."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -16,32 +16,28 @@ from typing import Any, TypedDict
 from langchain_core.callbacks import BaseCallbackHandler, UsageMetadataCallbackHandler
 from langgraph.graph import END, START, StateGraph
 
-from mi.research.application.answer_from_documents import answer_from_documents, question_about_texts
-from mi.research.application.answer_from_web import answer_from_web
-from mi.research.application.answer_question import (
+from mi.agents.evidence.domain.claims import Sentence
+from mi.agents.intake.application.ports import QuestionReader, Route
+from mi.agents.official_web.application.answer_from_web import answer_from_web
+from mi.agents.official_web.application.ports import WebWriter
+from mi.agents.origin_rules.application.answer_from_documents import answer_from_documents, question_about_texts
+from mi.agents.origin_rules.application.ports import DocumentSpecialist
+from mi.agents.trade.application.answer_from_figures import (
     plan_trade,
     problems,
     question_about_figures,
     read_trade,
-    restated,
 )
-from mi.research.application.ports import (
-    DocumentSpecialist,
-    GatewayTools,
-    ModelUnavailable,
-    QuestionModel,
-    Route,
-    WebWriter,
-)
-from mi.research.application.reply import Reply, joined
-from mi.research.application.run_record import Step
-from mi.research.application.trade_figures import Answer
-from mi.research.domain.claims import Sentence
-from mi.research.domain.follow_up import Turn
-from mi.research.domain.trade_question import NotLoaded, PlanRejected, Ranking, TradeQuestion
-from mi.research.infrastructure.orchestration.step_log import LoggedTools, StepLog
-from mi.research.infrastructure.time_limit import within
-from mi.research.infrastructure.tracing import TracedTools
+from mi.agents.trade.application.ports import TradeModel
+from mi.agents.trade.application.trade_figures import Answer
+from mi.agents.trade.domain.trade_question import NotLoaded, PlanRejected, Ranking, TradeQuestion
+from mi.harness.application.ports import GatewayTools, ModelUnavailable
+from mi.harness.application.reply import Reply, joined
+from mi.harness.application.run_record import Step
+from mi.harness.domain.follow_up import Turn, is_faithful
+from mi.harness.infrastructure.orchestration.step_log import LoggedTools, StepLog
+from mi.harness.infrastructure.time_limit import within
+from mi.harness.infrastructure.tracing import TracedTools
 
 LIMIT_S = 180                         # for one question
 MAX_DRAFTS = 2
@@ -74,12 +70,12 @@ class FiguresUpdate(TypedDict):
 
 
 class QuestionGraph:
-    def __init__(self, gateway: GatewayTools, model: QuestionModel, specialist: DocumentSpecialist,
-                 web_writer: WebWriter | None, callbacks: list[BaseCallbackHandler],
+    def __init__(self, gateway: GatewayTools, reader: QuestionReader, model: TradeModel,
+                 specialist: DocumentSpecialist, web_writer: WebWriter | None, callbacks: list[BaseCallbackHandler],
                  on_step: Callable[[str], None] | None = None):
         """web_writer: None keeps the web out, for example when the golden questions are checked."""
-        self._gateway, self._model, self._specialist = LoggedTools(TracedTools(gateway)), model, specialist
-        self._web_writer = web_writer
+        self._gateway, self._reader = LoggedTools(TracedTools(gateway)), reader
+        self._model, self._specialist, self._web_writer = model, specialist, web_writer
         self._usage = UsageMetadataCallbackHandler()
         self._callbacks = [*callbacks, self._usage]
         self._log = StepLog(on_step)
@@ -143,11 +139,13 @@ class QuestionGraph:
         return {model: (u["input_tokens"], u["output_tokens"]) for model, u in self._usage.usage_metadata.items()}
 
     def understand(self, state: State) -> dict[str, Any]:
-        question = restated(self._model, state["question"], state["earlier"])
+        """The question so that it can be read alone; as it was typed when the model adds or loses a number."""
+        alone = self._reader.restate(state["question"], state["earlier"])
+        question = alone if is_faithful(alone, state["question"], state["earlier"]) else state["question"]
         return {"question": question, "understood": question}
 
     def route(self, state: State) -> dict[str, Any]:
-        routing = self._model.route(state["question"], state["today"])
+        routing = self._reader.route(state["question"], state["today"])
         return {"route": routing.route, "about_figures": routing.about_figures,
                 "about_texts": routing.about_texts}
 

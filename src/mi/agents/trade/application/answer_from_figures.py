@@ -1,0 +1,95 @@
+"""The steps between a model and an answer in figures: what a model may ask for, and what of its text may be shown."""
+from __future__ import annotations
+
+import re
+from dataclasses import replace
+from datetime import date
+from typing import Any
+
+from mi.agents.evidence.domain.claims import Claim, Sentence, causes, unbacked
+from mi.agents.trade.application.compare_trade import compare_trade
+from mi.agents.trade.application.ports import TradeModel
+from mi.agents.trade.application.rank_trade import rank_trade
+from mi.agents.trade.application.trade_figures import Answer
+from mi.agents.trade.domain.trade_question import (
+    ALL_GOODS,
+    WORLD,
+    NotLoaded,
+    Ranking,
+    TradeQuestion,
+    trade_questions,
+    with_owners_of,
+    with_period_of,
+)
+from mi.harness.application.ports import GatewayTools
+
+_AMOUNT = re.compile(r"\d\s*(?:%|tỷ|triệu|nghìn|USD|tấn|chiếc)", re.I)
+
+
+def plan_trade(gateway: GatewayTools, model: TradeModel, question: str, today: date,
+               about_figures: str = "") -> list[TradeQuestion | Ranking]:
+    """What to read for the question. Raises PlanRejected when the data cannot answer it.
+    about_figures: the part of the question a model picked out; used if it has the same goods, markets and numbers."""
+    codes = gateway.call("find_codes", text=question)
+    part = question_about_figures(question, about_figures)
+    if part != question and _codes(gateway.call("find_codes", text=part)) == _codes(codes):
+        question = part
+    goods = {c["code"]: c["name"] for c in codes["commodities"]} or dict([ALL_GOODS])
+    markets = dict([WORLD]) | {c["code"]: c["name"] for c in codes["partners"]}
+    plan = model.plan_trade(question, goods, markets, today)
+    if plan is None:
+        raise NotLoaded("Câu này cần loại số liệu hoặc phép tính mà hệ thống chưa có. Hiện trả lời được trị giá, "
+                        "lượng, giá bình quân, xếp hạng và tỷ trọng theo mặt hàng, thị trường, cho một tháng hay "
+                        "cộng dồn từ đầu năm, so cùng kỳ, và phần của khu vực FDI.")
+    return trade_questions(with_owners_of(with_period_of(plan, question), question), goods, markets, today.year)
+
+
+def question_about_figures(question: str, proposed: str) -> str:
+    """The part of the question that a model picked out as its part about figures, if it has the same numbers."""
+    return proposed if proposed.strip() and _numbers(proposed) == _numbers(question) else question
+
+
+def _numbers(question: str) -> set[str]:
+    return set(re.findall(r"\d+", question))
+
+
+def _codes(found: dict[str, list[dict[str, Any]]]) -> dict[str, set[str]]:
+    return {kind: {c["code"] for c in codes} for kind, codes in found.items()}
+
+
+def read_trade(gateway: GatewayTools, questions: list[TradeQuestion | Ranking]) -> Answer:
+    answers = [_ranked(gateway, q) if isinstance(q, Ranking) else compare_trade(gateway, q) for q in questions]
+    return Answer([c for a in answers for c in a.claims], list(dict.fromkeys(n for a in answers for n in a.notes)),
+                  list(dict.fromkeys(s for a in answers for s in a.sources)),
+                  any(a.is_list for a in answers))
+
+
+def _ranked(gateway: GatewayTools, ranking: Ranking) -> Answer:
+    """ "Thị trường nhập khẩu cà phê của Việt Nam" can also mean the countries that buy it from Viet Nam. When there are
+    no imports of these goods, they are listed and a note says so."""
+    answer = rank_trade(gateway, ranking)
+    if answer.claims or ranking.of != "markets" or ranking.whole.flow != "M":
+        return answer
+    buyers = rank_trade(gateway, replace(ranking, whole=replace(ranking.whole, flow="X")))
+    goods = ranking.whole.commodity_name.lower()
+    note = f"Dữ liệu không có số nhập khẩu {goods} theo thị trường; đây là các nước mua {goods} của Việt Nam."
+    return replace(buyers, notes=[note, *buyers.notes]) if buyers.claims else answer
+
+
+def problems(draft: list[Sentence], claims: list[Claim]) -> list[str]:
+    """Why the draft may not be shown, in words the model can act on; empty when it may."""
+    found = [] if draft else ["Bài viết không có câu nào."]
+    if draft and claims and not any(_AMOUNT.search(s.text) for s in draft):
+        found.append("Bài viết chưa nêu trị giá, lượng hay tỷ lệ nào của các ý.")
+    for sentence in draft:
+        used = [claims[n - 1] for n in sentence.claims if 1 <= n <= len(claims)]
+        if not used or len(used) < len(sentence.claims):
+            found.append(f"Câu “{sentence.text}” không trỏ tới đúng số thứ tự của ý đã cho.")
+            continue
+        facts = tuple(f for c in used for f in c.facts)
+        names = tuple(n for c in used for n in c.names)
+        if wrong := unbacked(Claim(sentence.text, facts, names)):
+            found.append(f"Câu “{sentence.text}” có số không khớp với ý nó trỏ tới: {', '.join(wrong)}.")
+        if why := causes(sentence.text):
+            found.append(f"Câu “{sentence.text}” nêu nguyên nhân mà các ý không có: {', '.join(why)}.")
+    return found

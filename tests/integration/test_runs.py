@@ -5,9 +5,9 @@ from datetime import UTC, datetime, timedelta
 import psycopg
 
 from integration import DB_READY, gateway_connection
-from mi.research.application.reply import Reply
-from mi.research.application.run_record import FinishedRun, Step, ToolUse
-from mi.research.infrastructure.postgres.runs import PostgresRuns
+from mi.harness.application.reply import Reply
+from mi.harness.application.run_record import FinishedRun, Step, ToolUse
+from mi.harness.infrastructure.postgres.runs import PostgresRuns
 
 NOW = datetime(2026, 12, 29, 9, 0, tzinfo=UTC)
 

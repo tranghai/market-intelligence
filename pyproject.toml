@@ -85,31 +85,43 @@ root_package = "mi"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Blocks: loading data, reading it and research do not know each other; all may use shared"
+name = "Blocks: loading data, reading it, answering and grading do not know each other; the harness knows no agent"
 type = "layers"
-layers = ["mi.entrypoints", "mi.data_pipeline | mi.retrieval | mi.research", "mi.shared"]
+layers = ["mi.entrypoints", "mi.research", "mi.data_pipeline | mi.retrieval | mi.agents | mi.evaluation", "mi.harness", "mi.shared"]
+
+[[tool.importlinter.contracts]]
+name = "Blocks: loading and reading data do not need the harness"
+type = "forbidden"
+source_modules = ["mi.data_pipeline", "mi.retrieval"]
+forbidden_modules = ["mi.harness"]
+
+[[tool.importlinter.contracts]]
+name = "Agents: none imports another; what they share is in evidence"
+type = "layers"
+containers = ["mi.agents"]
+layers = ["trade | origin_rules | official_web | intake", "evidence"]
 
 [[tool.importlinter.contracts]]
 name = "Layers in each block: infrastructure -> application -> domain"
 type = "layers"
-containers = ["mi.data_pipeline", "mi.retrieval", "mi.research", "mi.shared"]
-layers = ["(infrastructure)", "application", "(domain)"]
+containers = ["mi.data_pipeline", "mi.retrieval", "mi.harness", "mi.agents.*", "mi.evaluation", "mi.shared"]
+layers = ["(infrastructure)", "(application)", "(domain)"]
 
 [[tool.importlinter.contracts]]
 name = "Layers across blocks: application uses no infrastructure"
 type = "forbidden"
-source_modules = ["mi.*.application", "mi.*.domain"]
-forbidden_modules = ["mi.*.infrastructure"]
+source_modules = ["mi.**.application", "mi.**.domain"]
+forbidden_modules = ["mi.**.infrastructure"]
 
 [[tool.importlinter.contracts]]
 name = "Layers across blocks: domain uses only domain"
 type = "forbidden"
-source_modules = ["mi.*.domain"]
-forbidden_modules = ["mi.*.application"]
+source_modules = ["mi.**.domain"]
+forbidden_modules = ["mi.**.application"]
 
 [[tool.importlinter.contracts]]
 name = "Domain and application know no database, index, protocol, model or file library"
 type = "forbidden"
-source_modules = ["mi.*.domain", "mi.*.application"]
+source_modules = ["mi.**.domain", "mi.**.application"]
 forbidden_modules = ["psycopg", "qdrant_client", "minio", "mcp", "pdfplumber", "yaml", "langchain", "langchain_core", "langchain_openai",
                      "langgraph", "langsmith", "openai", "pydantic"]

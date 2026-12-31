@@ -23,7 +23,7 @@ from statistics import median
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import GOLDEN_DIR, LOGS_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
-from mi.research.application.check_agent import CheckedAnswer, GoldenQuestion, check_agent, golden_question
+from mi.evaluation.application.check_agent import CheckedAnswer, GoldenQuestion, check_agent, golden_question
 
 FILES = ("export_w1.yaml", "import_w1.yaml", "fta_w1.yaml")
 MAX_SILENT = 3

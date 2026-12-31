@@ -15,8 +15,8 @@ from typing import Any
 from mi.entrypoints.cli.agent_check import read_answers
 from mi.entrypoints.settings import COSTS_FILE, Settings
 from mi.entrypoints.yaml_files import read_yaml
-from mi.research.application.check_agent import CheckedAnswer
-from mi.research.domain.cost import Price, Workload, business
+from mi.evaluation.application.check_agent import CheckedAnswer
+from mi.evaluation.domain.cost import Price, Workload, business
 
 GROUPS = {"Số liệu": ("EXP", "IMP"), "Văn bản FTA": ("FTA",)}
 
