@@ -48,6 +48,7 @@ python -m mi                                                                   #
 | `python -m mi search "..."` | search the documents the way an agent does |
 | `python -m mi ask "..."` | ask one question in Vietnamese |
 | `python -m mi chat` | ask one question after another; the history is kept |
+| `python -m mi route-check` | check which agents and industries a question is read for |
 | `python -m mi agent-check`, `cost`, `ragas` | grade the assistant on the golden questions, count cost and ROI, score with RAGAS |
 | `python -m mi compare-search` | search the legal questions by meaning, by words and by both |
 | `python -m mi golden-check` | check the golden sets against the database |

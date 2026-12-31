@@ -1,7 +1,7 @@
-﻿# Chấm agent bằng 37 câu golden, tính chi phí và ROI, chấm RAGAS 5 câu văn bản. Không sửa dữ liệu.
+﻿# Chấm agent bằng 50 câu golden, tính chi phí và ROI, chấm RAGAS 5 câu văn bản. Không sửa dữ liệu.
 #   powershell -ExecutionPolicy Bypass -File .\scripts\windows\agent_check.ps1
 #   thêm -Resume "logs\agent_check_....jsonl" để chạy tiếp lần trước bị dừng; -MinutesByHand 40 khi đã phỏng vấn
-# Mất khoảng 45 đến 80 phút với máy chủ model miễn phí. Qdrant phải chạy được (script tự bật Docker).
+# Mất khoảng 60 đến 110 phút với máy chủ model miễn phí. Qdrant phải chạy được (script tự bật Docker).
 param([string]$Repo, [string]$Resume, [double]$MinutesByHand)
 if (-not $Repo) { $Repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent }
 . (Join-Path $PSScriptRoot "_common.ps1")

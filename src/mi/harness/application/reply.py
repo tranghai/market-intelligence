@@ -16,6 +16,7 @@ class Reply:
     not_loaded: bool = False                               # in scope, but the loaded data has no answer
     evidence: dict[str, tuple[str, ...]] = field(default_factory=dict)     # a sentence shown: evidence ids behind it
     understood: str | None = None                          # a follow-up question, as it was read
+    labels: tuple[str, ...] = ()                           # what the question was taken to be about
 
 
 def as_text(lines: list[str]) -> str:

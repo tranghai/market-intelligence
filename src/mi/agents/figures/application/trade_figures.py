@@ -9,7 +9,7 @@ from typing import Any
 
 from mi.agents.evidence.domain.claims import Claim, Sentence
 from mi.agents.evidence.domain.facts import Fact, Period
-from mi.agents.trade.domain.trade_question import WORLD, TradeQuestion
+from mi.agents.figures.domain.trade_question import WORLD, TradeQuestion
 from mi.harness.application.ports import GatewayTools
 
 SOURCE = "VN_CUSTOMS_TRADE_MONTHLY"

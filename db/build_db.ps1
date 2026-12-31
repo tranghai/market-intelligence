@@ -78,6 +78,7 @@ if ("$exists".Trim() -eq "1") {
     "migrations\0020_web_search.sql",             # web search: domains, quota, excerpts
     "migrations\0021_sector_data.sql",            # maritime, e-commerce, food service: indicators and datasets
     "migrations\0022_market_figures.sql",         # Metric, YouNet ECI and iPOS: platform sales and food service
+    "migrations\0023_growth_of_indicators.sql",  # which indicator is the published growth of which
     "seeds\load_reference_csv.sql",               # 34 + 63 provinces, crosswalk, HS, VSIC 2025 from db\reference\*.csv
     "roles_and_grants.sql"                         # mi_app, mi_ingest, mi_reviewer, mi_readonly
   )

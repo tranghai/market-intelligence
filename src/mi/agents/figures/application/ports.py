@@ -6,15 +6,20 @@ from datetime import date
 from typing import Protocol
 
 from mi.agents.evidence.domain.claims import Sentence
-from mi.agents.trade.domain.trade_question import TradePlan
+from mi.agents.figures.domain.sector_question import Indicator, SectorPlan
+from mi.agents.figures.domain.trade_question import TradePlan
 
 
-class TradeModel(Protocol):
+class FiguresModel(Protocol):
     """Every method raises ModelUnavailable."""
 
     def plan_trade(self, question: str, commodities: Mapping[str, str], partners: Mapping[str, str],
                    today: date) -> TradePlan | None:
         """What to read, chosen from the codes given. None: the question needs other figures or another calculation."""
+        ...
+
+    def plan_sectors(self, question: str, indicators: Mapping[str, Indicator], today: date) -> SectorPlan | None:
+        """As plan_trade, for the industries that are not foreign trade."""
         ...
 
     def write(self, question: str, claims: list[str], problems: list[str]) -> list[Sentence]:

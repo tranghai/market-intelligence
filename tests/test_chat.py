@@ -33,7 +33,8 @@ class FakeGraph:
         self.earlier.append([t.question for t in earlier])
         if question == "lâu":
             raise OutOfTime("chưa trả lời xong trong 3 phút")
-        return Reply([f"đáp {question}"], [], [], understood="câu đủ ý" if earlier else None)
+        return Reply([f"đáp {question}"], [], [], understood="câu đủ ý" if earlier else None,
+                     labels=("MARITIME", "FNB"))
 
     def tokens(self):
         return {}
@@ -55,6 +56,9 @@ class ChatTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as out:
             action(*args)
         return out.getvalue()
+
+    def test_the_industries_of_a_question_are_shown_by_name(self):
+        self.assertIn("Ngành: Hàng hải, Dịch vụ ăn uống", self.said(self.chat.ask, "một"))
 
     def test_follow_up_sees_the_turns_before_it_until_a_new_conversation(self):
         self.said(self.chat.ask, "một")

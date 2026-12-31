@@ -3,8 +3,8 @@ import unittest
 from calendar import monthrange
 from dataclasses import replace
 
-from mi.agents.trade.application.compare_trade import compare_trade
-from mi.agents.trade.domain.trade_question import TradeQuestion
+from mi.agents.figures.application.compare_trade import compare_trade
+from mi.agents.figures.domain.trade_question import TradeQuestion
 
 COFFEE = TradeQuestion("COFFEE", "Cà phê", "WLD", "Thế giới", "X", 2026, 2025)
 

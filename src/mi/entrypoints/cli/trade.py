@@ -11,8 +11,8 @@ from __future__ import annotations
 import argparse
 from datetime import date
 
-from mi.agents.trade.application.compare_trade import compare_trade
-from mi.agents.trade.domain.trade_question import ALL_GOODS, WORLD, TradeQuestion
+from mi.agents.figures.application.compare_trade import compare_trade
+from mi.agents.figures.domain.trade_question import ALL_GOODS, WORLD, TradeQuestion
 from mi.entrypoints.mcp_server.gateway import Gateway
 from mi.entrypoints.settings import Settings
 

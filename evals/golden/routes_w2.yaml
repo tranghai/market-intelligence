@@ -1,0 +1,37 @@
+# Câu hỏi mẫu để kiểm bước đọc đầu tiên: câu nào cần agent nào, và nói về ngành nào.
+#   python -m mi route-check
+# expect: tên agent và các ngành (mã trong config/agents/figures.yaml). {} là ngoài phạm vi.
+# Nháp do Claude soạn ngày 31/12/2026. Chủ dự án chưa duyệt.
+version: 0.1
+status: draft
+questions:
+  # một ngành
+  - {question: "Xuất khẩu gạo sang Philippines năm nay tăng hay giảm so với năm ngoái?", expect: {figures: [EXPORT]}}
+  - {question: "Việt Nam nhập khẩu ngô từ những nước nào nhiều nhất năm 2025?", expect: {figures: [EXPORT]}}
+  - {question: "Khu vực FDI chiếm bao nhiêu phần trăm xuất khẩu 11 tháng năm 2026?", expect: {figures: [EXPORT]}}
+  - {question: "Xuất khẩu cà phê 11 tháng năm 2026 được bao nhiêu?", expect: {figures: [EXPORT]}}
+  - {question: "Sản lượng container thông qua cảng biển 11 tháng năm 2026?", expect: {figures: [MARITIME]}}
+  - {question: "Năm 2026 có bao nhiêu lượt tàu ra vào cảng Việt Nam?", expect: {figures: [MARITIME]}}
+  - {question: "Hàng hóa qua cảng thủy nội địa tăng bao nhiêu?", expect: {figures: [MARITIME]}}
+  - {question: "Shopee, TikTok Shop, Lazada và Tiki bán được bao nhiêu trong 9 tháng năm 2026?", expect: {figures: [ECOMMERCE]}}
+  - {question: "Quy mô thương mại điện tử Việt Nam năm 2026?", expect: {figures: [ECOMMERCE]}}
+  - {question: "Có bao nhiêu shop phát sinh đơn hàng trên sàn quý 3/2026?", expect: {figures: [ECOMMERCE]}}
+  - {question: "Cả nước có bao nhiêu quán ăn, quán cà phê?", expect: {figures: [FNB]}}
+  - {question: "Doanh thu ngành F&B 6 tháng đầu năm 2026 tăng bao nhiêu?", expect: {figures: [FNB]}}
+  - {question: "Doanh thu dịch vụ lưu trú, ăn uống tháng 11/2026?", expect: {figures: [FNB]}}
+  # nhiều ngành
+  - {question: "Xuất khẩu tăng thì container qua cảng có tăng tương ứng không trong năm 2025?", expect: {figures: [EXPORT, MARITIME]}}
+  - {question: "So sánh tốc độ tăng của thương mại điện tử và dịch vụ ăn uống năm 2025.", expect: {figures: [ECOMMERCE, FNB]}}
+  - {question: "Hàng hóa qua cảng và doanh số các sàn 9 tháng năm 2026 thế nào?", expect: {figures: [MARITIME, ECOMMERCE]}}
+  - {question: "Năm 2025 ngành nào tăng nhanh hơn: xuất nhập khẩu, cảng biển, thương mại điện tử hay F&B?", expect: {figures: [EXPORT, MARITIME, ECOMMERCE, FNB]}}
+  - {question: "Năm 2025, xuất khẩu cà phê và doanh thu quán ăn, quán cà phê trong nước tăng bao nhiêu?", expect: {figures: [EXPORT, FNB]}}
+  # văn bản, và cả hai
+  - {question: "Quy tắc xuất xứ EVFTA hiện nay theo thông tư nào?", expect: {origin_rules: []}}
+  - {question: "Hàng dệt may sang Nhật Bản dùng C/O mẫu nào theo AJCEP?", expect: {origin_rules: []}}
+  - {question: "Thông tư 11/2020/TT-BCT còn hiệu lực không?", expect: {origin_rules: []}}
+  - {question: "Xuất khẩu dệt may sang EU 11 tháng năm 2026 được bao nhiêu và muốn hưởng EVFTA cần chứng từ gì?", expect: {figures: [EXPORT], origin_rules: []}}
+  - {question: "Container qua cảng năm 2025 tăng bao nhiêu, và C/O mẫu E dùng cho hiệp định nào?", expect: {figures: [MARITIME], origin_rules: []}}
+  # ngoài phạm vi
+  - {question: "Viết giúp tôi một hàm Python để đọc file CSV.", expect: {}}
+  - {question: "Ngày mai Hà Nội có mưa không?", expect: {}}
+  - {question: "Tôi có nên mua cổ phiếu của một công ty cảng không?", expect: {}}

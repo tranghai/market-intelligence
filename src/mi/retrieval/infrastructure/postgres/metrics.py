@@ -53,12 +53,14 @@ LIMIT %(lim)s"""
 _INDICATOR = """
 SELECT d.dataset_code, i.indicator_code, i.name_vi AS indicator_name, g.code AS geo,
        o.period_start, o.period_end, o.frequency, o.dimensions, o.value, o.unit_code,
-       o.is_estimate, rel.release_date, rel.is_preliminary, o.revision_no,
+       o.is_estimate, rel.release_date, rel.is_preliminary, o.revision_no, s.publisher,
+       o.source_locator->>'note' AS note,
        (SELECT e.evidence_id FROM evidence.evidence_items e
          WHERE e.kind = 'observation' AND e.target_id = o.observation_id
          ORDER BY e.created_at DESC LIMIT 1) AS evidence_id
 FROM obs.indicator_observations o
 JOIN catalog.source_datasets d ON d.dataset_id = o.dataset_id
+JOIN catalog.data_sources s ON s.source_id = d.source_id
 JOIN ref.indicators i ON i.indicator_id = o.indicator_id
 JOIN ref.geographies g ON g.geo_id = o.geo_id AND g.code = %(geo)s
 JOIN obs.dataset_releases rel ON rel.release_id = o.release_id
@@ -66,6 +68,19 @@ WHERE o.is_latest AND catalog.can_fetch(d.dataset_id)
   AND (i.indicator_code = %(ind)s OR %(ind)s IN (SELECT value FROM jsonb_each_text(i.external_codes))){where}
 ORDER BY o.period_start, d.dataset_code
 LIMIT %(lim)s"""
+
+_INDICATORS = """
+SELECT i.indicator_code AS code, i.name_vi AS name, i.definition, u.unit_code AS unit, u.name_vi AS unit_name,
+       i.sector_codes AS sectors, array_agg(DISTINCT g.code ORDER BY g.code) AS geos,
+       min(o.period_start) AS period_from, max(o.period_end) AS period_to,
+       (SELECT x.indicator_code FROM ref.indicators x WHERE x.growth_of = i.indicator_code) AS growth
+FROM ref.indicators i
+JOIN ref.units u ON u.unit_code = i.default_unit_code
+JOIN obs.indicator_observations o ON o.indicator_id = i.indicator_id AND o.is_latest
+JOIN ref.geographies g ON g.geo_id = o.geo_id
+WHERE i.sector_codes && %s::text[] AND i.growth_of IS NULL AND catalog.can_fetch(o.dataset_id)
+GROUP BY i.indicator_id, u.unit_code
+ORDER BY i.topic, i.indicator_code"""
 
 
 def _period(f: PeriodFilter, table: str) -> tuple[str, dict[str, Any]]:
@@ -104,6 +119,9 @@ class PostgresMetrics:
             where += " AND c.code = ANY(%(cmd)s)"
             params["cmd"] = query.commodities
         return fetch(self._conn, _TRADE.format(where=where), params)
+
+    def indicators(self, sectors: list[str]) -> list[Row]:
+        return fetch(self._conn, _INDICATORS, (sectors,))
 
     def indicator(self, query: IndicatorQuery) -> list[Row]:
         where, params = _period(query.period, "o")

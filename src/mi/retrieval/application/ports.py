@@ -44,6 +44,10 @@ class MetricReader(Protocol):
 
     def indicator(self, query: IndicatorQuery) -> list[Row]: ...
 
+    def indicators(self, sectors: list[str]) -> list[Row]:
+        """Those of the sectors that have figures now. A published growth is not listed alone: growth names it."""
+        ...
+
 
 class NameReader(Protocol):
     def names(self) -> dict[str, list[Row]]:

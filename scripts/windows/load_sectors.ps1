@@ -18,8 +18,8 @@ $sources = @(
 )
 $codes = ($sources | ForEach-Object { "'" + $_[0] + "'" }) -join ","
 
-Say "== 1. Migration 0021, 0022 và duyệt nguồn (database $db) ==" "Cyan"
-Migrate @("0021", "0022")
+Say "== 1. Migration 0021 đến 0023 và duyệt nguồn (database $db) ==" "Cyan"
+Migrate @("0021", "0022", "0023")
 if ((Q "SELECT count(*) FROM catalog.source_datasets WHERE dataset_code IN ($codes) AND license_status <> 'APPROVED'") -ne "0") {
     foreach ($s in $sources) { Say ("  {0,-26} {1}: {2}" -f $s[0], $s[1], $s[2]) }
     Say "Trừ World Bank, đây là số chép từ trang công khai, kèm câu gốc và link. Xem từng số: $figures" "Yellow"

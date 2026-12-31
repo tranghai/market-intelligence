@@ -3,7 +3,7 @@ import time
 import unittest
 from datetime import date
 
-from mi.harness.application.agent import Agent
+from mi.harness.application.agent import Agent, Handover
 from mi.harness.application.ports import ModelUnavailable, OutOfTime
 from mi.harness.application.reply import Reply
 from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
@@ -16,13 +16,13 @@ class FakeReader:
     out_of_scope = "ngoài phạm vi"
 
     def __init__(self, **parts):
-        self.parts = parts
+        self.parts, self.labels = parts, {}
 
     def restate(self, question, earlier):
         return question
 
     def route(self, question, today):
-        return self.parts
+        return {agent: Handover(part, self.labels.get(agent, ())) for agent, part in self.parts.items()}
 
 
 class FakeGateway:
@@ -75,6 +75,14 @@ class QuestionGraphTest(unittest.TestCase):
         graph = self.graph(FakeReader(third="c", first="a"), first=Agent((slow,), part_of), second=answering("hai"),
                            third=answering("ba"))
         self.assertEqual(graph.answer("?", TODAY).lines, ["một: a", "ba: c"])
+
+    def test_what_the_question_is_about_reaches_the_agent_and_the_reply(self):
+        def labelled(task, _):
+            return Reply([", ".join(task.labels)], [], [])
+        reader = FakeReader(first="", second="")
+        reader.labels = {"first": ("cảng", "sàn")}
+        reply = self.graph(reader, first=Agent((labelled,), part_of), second=answering("hai")).answer("?", TODAY)
+        self.assertEqual((reply.lines, reply.labels), (["cảng, sàn", "hai: ?"], ("cảng", "sàn")))
 
     def test_no_agent_for_the_question_is_said(self):
         self.assertEqual(self.graph(FakeReader(), first=answering("một")).answer("?", TODAY).notes, ["ngoài phạm vi"])

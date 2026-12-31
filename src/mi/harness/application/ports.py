@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Protocol
 
+from mi.harness.application.agent import Handover
 from mi.harness.application.run_record import FinishedRun, PastRun
 from mi.harness.domain.follow_up import Turn
 
@@ -30,9 +31,8 @@ class QuestionReader(Protocol):
         """The question so that it can be read without the turns before it."""
         ...
 
-    def route(self, question: str, today: date) -> dict[str, str]:
-        """The agents the question needs, each with the part of it that agent should answer, to be read alone. The part
-        is empty when the question was not split. No agent: out of scope."""
+    def route(self, question: str, today: date) -> dict[str, Handover]:
+        """The agents the question needs. None: out of scope."""
         ...
 
 

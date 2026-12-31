@@ -43,6 +43,9 @@ class RetrievalTools:
     def find_codes(self, text: str) -> dict[str, list[dict[str, Any]]]:
         return find_codes(self.names, text)
 
+    def find_indicators(self, sectors: list[str]) -> list[dict[str, Any]]:
+        return self.metrics.indicators([s.upper() for s in sectors])
+
     def query_metric(self, metric: str = "trade", **filters: Any) -> dict[str, Any]:
         return query_metric(self.metrics, metric, **filters)
 

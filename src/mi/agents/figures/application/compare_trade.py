@@ -8,7 +8,7 @@ from dataclasses import replace
 
 from mi.agents.evidence.domain.claims import Claim, unbacked, write
 from mi.agents.evidence.domain.facts import Fact, change, difference, share, unit_price
-from mi.agents.trade.application.trade_figures import (
+from mi.agents.figures.application.trade_figures import (
     Answer,
     Figures,
     asked_for,
@@ -18,7 +18,7 @@ from mi.agents.trade.application.trade_figures import (
     nothing_for,
     subject,
 )
-from mi.agents.trade.domain.trade_question import ALL_GOODS, WORLD, Owner, TradeQuestion
+from mi.agents.figures.domain.trade_question import ALL_GOODS, WORLD, Owner, TradeQuestion
 from mi.harness.application.ports import GatewayTools
 
 OWNERS: dict[Owner, str] = {"fdi": "khu vực FDI", "domestic": "khu vực trong nước"}

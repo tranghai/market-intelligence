@@ -131,11 +131,13 @@ the table above.
 | `retrieval.application.tools` | the tools agents read with | `NameReader`, `MetricReader`, `PassageReader`, `EvidenceReader`, `VectorIndex`, `Embedder` |
 | `retrieval.application.golden_check` | expected answers against what an agent can read | the gateway's tools |
 | `retrieval.application.compare_searches` | what one way of searching finds of the texts and articles an answer rests on | the gateway's tools |
-| `agents.trade.application.compare_trade` | one commodity or market in a period, alone or against another year, its share, and the part of foreign-invested companies, in checked statements | `GatewayTools` |
-| `agents.trade.application.rank_trade` | the largest markets or groups of goods, those that grew most or fell, as a checked list | `GatewayTools` |
-| `agents.trade.application.trade_agent` | the steps of the agent for figures; `answer_from_figures` has what they do: from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `TradeModel` |
+| `agents.figures.application.compare_trade` | one commodity or market in a period, alone or against another year, its share, and the part of foreign-invested companies, in checked statements | `GatewayTools` |
+| `agents.figures.application.rank_trade` | the largest markets or groups of goods, those that grew most or fell, as a checked list | `GatewayTools` |
+| `agents.figures.application.figures_agent` | the steps of the agent for figures; `answer_from_figures` has what they do: from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `FiguresModel` |
+| `agents.figures.application.sector_figures` | published figures of the other industries, one line for each source and period | `GatewayTools` |
 | `agents.origin_rules.application.answer_from_documents` | from a question to statements found in the legal texts, with their status | `GatewayTools`, `DocumentSpecialist` |
 | `evaluation.application.check_agent` | the golden questions put to the assistant, each answer graded and kept | `Assistant`, a judge model |
+| `evaluation.application.check_routes` | the first reading of a question against the agents and industries expected | a reader of questions |
 | `harness.application.run_record` | what a question leaves behind: steps, tool calls, sentences with evidence, tokens | `RunStore` |
 | `agents.official_web.application.answer_from_web` | for a part without an answer: statements found on reviewed official sites, shown apart | `GatewayTools`, `WebWriter` |
 | `retrieval.application.web` | one web search, as the catalog allows it; the address and fingerprint of each page become evidence | `WebSearcher`, `WebEvidence` |
@@ -143,7 +145,7 @@ the table above.
 ### A question, step by step
 
 `harness.infrastructure.orchestration.question_graph` runs the steps with LangGraph. It knows no agent: `bootstrap.py`
-gives it `trade` (figures), `origin_rules` (texts) and, as the way out, `official_web`. A model does the steps with a
+gives it `figures` (foreign trade and the other industries), `origin_rules` (texts) and, as the way out, `official_web`. A model does the steps with a
 rounded box; code does the others. A question that needs both agents runs them side by side.
 
 ```mermaid
@@ -163,12 +165,15 @@ flowchart LR
 
 - **understand**: only in a chat, when there were questions before. The model completes a question such as "còn sang
   Đức?". Code takes the question as typed when a number was added that nobody said, or one was lost.
-- **route**: a question that needs both is split in two. Code uses a part only when it keeps the names and numbers of the
+- **route**: which agents, and which industries: one or more of the labels in `config/agents/figures.yaml`, which the
+  form offers the model, so that it cannot name another. A question that needs both agents is split in two. Code uses a part only when it keeps the names and numbers of the
   question; otherwise that agent reads the whole question.
-- **plan**: the model fills in a `TradePlan`; `trade_questions` refuses codes, markets and years that the question does
-  not name.
+- **plan**: for foreign trade the model fills in a `TradePlan`; `trade_questions` refuses codes, markets and years that
+  the question does not name. For the other industries it fills in one `SectorPlan`, from the indicators of the
+  industries the question was given; `sector_question` checks it. An industry that cannot be read does not stop another.
 - **read**: growth, shares, lists and average price are calculated here. A list goes straight to the answer: a model
-  would only copy it.
+  would only copy it. So do figures of the other industries: one line for each source, with its growth only where that
+  source gives one (`ref.indicators.growth_of`), because agencies revise the year before and count differently.
 - **check**: every number, unit and direction in the draft must match a figure of the claims it names, and no sentence
   may give a reason. After two drafts with an error, the statements written by code are shown instead.
 - **documents**: an agent that has one tool, `search_documents`, and may use it for two more turns.
@@ -205,7 +210,9 @@ Not built yet: OCR (scanned PDFs are reported as `no_text`), a reranker and a sc
 - **A gateway tool:** a use case in `retrieval/application`, a method on `RetrievalTools`, and its description for the
   model in `entrypoints/mcp_server/server.py`.
 - **A command:** a module in `entrypoints/cli`, listed in `COMMANDS`.
-- **An agent:** a package in `agents` whose steps make an `Agent` (`harness/application/agent.py`); a file in
+- **An industry** whose figures are loaded as indicators: its code in `ref.indicators.sector_codes`, and a label in
+  `config/agents/figures.yaml`. No code. Add questions to `evals/golden/routes_w2.yaml` and run `route-check`.
+- **An agent**, for another kind of data or another way to answer, not for another industry: a package in `agents` whose steps make an `Agent` (`harness/application/agent.py`); a file in
   `config/agents` with its tools and the role of its model; a line in `AGENTS` of `bootstrap.py`; and when to choose it,
   in `agents/intake` (the prompt `ROUTE`, and `AGENTS` in `question_reader.py`). Nothing in `harness` changes. Run the
   golden questions before and after, because the prompt that chooses the agent changes.

@@ -1,5 +1,5 @@
 # Dấu hiệu để máy chấm câu trả lời của agent: python -m mi agent-check
-# Đáp án đầy đủ ở export_w1.yaml, import_w1.yaml, fta_w1.yaml. Ở đây chỉ là các mẫu chữ và số rút từ đó.
+# Đáp án đầy đủ ở export_w1.yaml, import_w1.yaml, fta_w1.yaml, sectors_w2.yaml. Ở đây chỉ là các mẫu chữ và số rút từ đó.
 #   must: mỗi mẫu phải có trong câu trả lời. must_not: không mẫu nào được có. Mẫu là biểu thức chính quy, không phân biệt hoa thường.
 #   refuses: true là câu agent phải nói không có dữ liệu.
 # Vài số của Cục Thống kê có thêm lựa chọn, vì agent đọc số Hải quan: hai nguồn lệch nhau ở chữ số cuối.
@@ -40,3 +40,16 @@ FTA-012: {must: ['14/2026', 'hết hiệu lực|thay thế'], must_not: ['vẫn 
 FTA-013: {must: ['11/2020']}
 FTA-014: {must: ['07/2019', '55/2025']}
 FTA-015: {refuses: true, must: ['VIFTA'], must_not: ['EUR\.1', 'hàm lượng giá trị']}
+MAR-01: {must: ['24,42?', '29,9', 'World Bank']}
+MAR-02: {must: ['34,03', '27,06|27\.064\.876', '8%', 'Hiệp hội Cảng biển']}
+MAR-03: {must: ['1,17 tỷ', '34,36', '944,18', '27,54']}
+MAR-04: {must: ['77,(?:5|47)', '68,(?:9|95)', '98,(?:7|68)', '2021']}
+ECO-01: {must: ['31 tỷ USD', '25,5%', '37 tỷ USD', '21%', 'ước']}
+ECO-02: {must: ['442 nghìn tỷ', '44,47%', '411,7 nghìn tỷ', 'Metric', 'YouNet']}
+ECO-03: {must: ['429,7 nghìn tỷ', '458,16 nghìn tỷ', 'Metric', 'YouNet']}
+ECO-04: {must: ['11%', 'Bộ Công Thương']}
+FNB-01: {must: ['938 nghìn tỷ', '17,3%', 'lưu trú'], must_not: ['22,2%']}
+FNB-02: {must: ['726[.,]5', '5,5%', '432[.,]7', '6,55%', 'iPOS']}
+FNB-05: {must: ['7\.343', '13,9%']}
+MIX-01: {must: ['34,36', '11%', '34,75%', '26%', '5,5%', 'Metric', 'YouNet']}
+MIX-02: {must: ['564,[67]', '31,0%', '34,03', '8%']}

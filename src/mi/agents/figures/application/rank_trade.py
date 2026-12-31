@@ -7,8 +7,8 @@ from datetime import date
 
 from mi.agents.evidence.domain.claims import Claim, unbacked, write
 from mi.agents.evidence.domain.facts import Fact, Period, change, difference, share
-from mi.agents.trade.application.compare_trade import way
-from mi.agents.trade.application.trade_figures import (
+from mi.agents.figures.application.compare_trade import way
+from mi.agents.figures.application.trade_figures import (
     FLOWS,
     Answer,
     Figures,
@@ -21,7 +21,7 @@ from mi.agents.trade.application.trade_figures import (
     subject,
     with_market,
 )
-from mi.agents.trade.domain.trade_question import OTHER_GOODS, Ranking
+from mi.agents.figures.domain.trade_question import OTHER_GOODS, Ranking
 from mi.harness.application.ports import GatewayTools
 
 SMALL_USD = 10**7                     # growth from less than this says little

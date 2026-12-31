@@ -90,17 +90,22 @@ def trade_questions(plan: TradePlan, commodities: Mapping[str, str], partners: M
 
 
 def with_period_of(plan: TradePlan, question: str) -> TradePlan:
+    months, month = month_or_first_months(plan.months, plan.month, question)
+    return replace(plan, months=months, month=month)
+
+
+def month_or_first_months(months: int | None, month: int | None, question: str) -> tuple[int | None, int | None]:
     """ "3 tháng" and "tháng 3" are easily taken for each other. The words of the question decide."""
     def says(pattern: str, number: int | None) -> bool:
         return number is not None and re.search(pattern.replace("{}", str(number)), question, re.I) is not None
 
     alone = r"(?<!\d )(?<!đến )(?<!hết )tháng\s+0?{}(?!\d)"
     first = r"(?<!\d){}\s+tháng(?!\s+\d)|(?:đến|hết)\s+tháng\s+0?{}(?!\d)"
-    if says(first, plan.month) and not says(alone, plan.month):
-        return replace(plan, months=plan.month, month=None)
-    if says(alone, plan.months) and not says(first, plan.months):
-        return replace(plan, months=None, month=plan.months)
-    return plan
+    if says(first, month) and not says(alone, month):
+        return month, None
+    if says(alone, months) and not says(first, months):
+        return None, months
+    return months, month
 
 
 def with_owners_of(plan: TradePlan, question: str) -> TradePlan:

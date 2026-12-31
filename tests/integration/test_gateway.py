@@ -10,9 +10,9 @@ from mcp.shared.memory import create_connected_server_and_client_session
 
 from integration import DB_READY, approve, gateway_connection, ingest_connection, memory_index, run_dataset
 from mi.agents.evidence.domain.claims import Sentence
+from mi.agents.figures.application.compare_trade import compare_trade
+from mi.agents.figures.domain.trade_question import TradeQuestion
 from mi.agents.origin_rules.application.answer_from_documents import answer_from_documents
-from mi.agents.trade.application.compare_trade import compare_trade
-from mi.agents.trade.domain.trade_question import TradeQuestion
 from mi.data_pipeline.application.index_documents import index_documents
 from mi.data_pipeline.application.legal_register import load_register
 from mi.data_pipeline.infrastructure.postgres.index_queue import PostgresIndexQueue
@@ -256,7 +256,7 @@ class GatewayToolsTest(unittest.TestCase):
                                                               "dataset": "VN_CUSTOMS_TRADE_MONTHLY"})
                 return names, res
         names, res = asyncio.run(go())
-        self.assertEqual(names, ["find_codes", "get_evidence", "list_datasets", "query_metric", "search_documents",
+        self.assertEqual(names, ["find_codes", "find_indicators", "get_evidence", "list_datasets", "query_metric", "search_documents",
                                  "search_web"])
         self.assertFalse(res.isError, res)
         self.assertIn("2000000", res.content[0].text)

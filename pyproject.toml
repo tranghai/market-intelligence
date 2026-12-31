@@ -71,7 +71,7 @@ mccabe.max-complexity = 10
 paths = ["src", "scripts", "infra"]
 ignore_decorators = ["@mcp.tool"]
 ignore_names = [
-  "list_datasets",                                         # called by name in the gateway
+  "list_datasets", "find_indicators",                      # called by name in the gateway
   "may_transform", "cite_only",                            # columns of catalog.dataset_rights
   "left",                                                  # a key of the LangGraph state
   "search_documents",                                      # called by name in the gateway, and by the model
@@ -100,7 +100,7 @@ forbidden_modules = ["mi.harness"]
 name = "Agents: none imports another; what they share is in evidence"
 type = "layers"
 containers = ["mi.agents"]
-layers = ["trade | origin_rules | official_web | intake", "evidence"]
+layers = ["figures | origin_rules | official_web | intake", "evidence"]
 
 [[tool.importlinter.contracts]]
 name = "Layers in each block: infrastructure -> application -> domain"

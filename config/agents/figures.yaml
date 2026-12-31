@@ -1,0 +1,26 @@
+# Figures of every industry: foreign trade from the Customs tables, the others as they were published
+model_role: agent
+tools: [find_codes, find_indicators, query_metric, get_evidence]
+max_tool_calls: 80      # a list of 15 lines against another year, with its sources: 40; 8 indicators: 40 more
+max_tokens: 20000       # the largest question of the golden set took 3,200
+
+# The industries. The first reading of a question gives it one or more of them. The code is the one in
+# ref.indicators.sector_codes, except EXPORT, which is read from the trade tables. An industry whose figures are loaded
+# as indicators needs only a line here.
+labels:
+  EXPORT:
+    name: Xuất nhập khẩu
+    covers: xuất khẩu, nhập khẩu hàng hóa (trị giá, lượng, giá bình quân, tăng giảm, xếp hạng, tỷ trọng), của cả nước hay
+      của một mặt hàng, thị trường, tỉnh, loại doanh nghiệp
+  MARITIME:
+    name: Hàng hải
+    covers: cảng biển, cảng thủy nội địa, container (TEU), hàng hóa qua cảng, lượt tàu, kết nối vận tải biển, khối lượng
+      hàng hóa vận chuyển
+  ECOMMERCE:
+    name: Thương mại điện tử
+    covers: mua bán trực tuyến, doanh số trên sàn (Shopee, TikTok Shop, Lazada, Tiki), số shop, sản phẩm bán trên sàn,
+      bán lẻ hàng hóa, tổng mức bán lẻ, người dùng Internet
+  FNB:
+    name: Dịch vụ ăn uống
+    covers: nhà hàng, quán ăn, quán cà phê, F&B, số cửa hàng ăn uống, doanh thu lưu trú và ăn uống, tổng mức bán lẻ và
+      dịch vụ tiêu dùng. Xuất khẩu cà phê, thủy sản, nông sản không thuộc ngành này

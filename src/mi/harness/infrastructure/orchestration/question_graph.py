@@ -15,7 +15,7 @@ from typing import Annotated, Any, TypedDict
 from langchain_core.callbacks import BaseCallbackHandler, UsageMetadataCallbackHandler
 from langgraph.graph import END, START, StateGraph
 
-from mi.harness.application.agent import Agent, Task
+from mi.harness.application.agent import Agent, Handover, Task
 from mi.harness.application.ports import ModelUnavailable, OutOfTime, QuestionReader
 from mi.harness.application.reply import Reply, joined
 from mi.harness.application.run_record import Step, stand_ins
@@ -37,7 +37,7 @@ class State(AgentUpdate, total=False):
     earlier: list[Turn]
     today: date
     understood: str
-    parts: dict[str, str]             # the agents the question needs, each with its part of it
+    parts: dict[str, Handover]        # the agents the question needs, each with its part of it
     left: Any                         # inside one agent: what its last step returned
     reply: Reply
 
@@ -101,7 +101,9 @@ class QuestionGraph:
         missing = [_missing(failure)] if failure else []
         swapped = [f"Model {preferred} không trả lời được; {model} làm thay."
                    for preferred, model in stand_ins(self.steps)]
-        return replace(reply, notes=[*missing, *reply.notes, *swapped], understood=ready.get("understood"))
+        labels = tuple(dict.fromkeys(label for h in ready.get("parts", {}).values() for label in h.labels))
+        return replace(reply, notes=[*missing, *reply.notes, *swapped], understood=ready.get("understood"),
+                       labels=labels)
 
     @property
     def steps(self) -> list[Step]:
@@ -121,7 +123,8 @@ class QuestionGraph:
     def route(self, state: State) -> dict[str, Any]:
         question = state["question"]
         proposed = self._reader.route(question, state["today"])
-        return {"parts": {name: self._agents[name].part_of(question, part) for name, part in proposed.items()}}
+        return {"parts": {name: replace(h, part=self._agents[name].part_of(question, h.part))
+                          for name, h in proposed.items()}}
 
     def join(self, state: State) -> dict[str, Any]:
         if not state["parts"]:
@@ -134,7 +137,7 @@ class QuestionGraph:
         return {"reply": replace(reply, notes=[*map(_missing, failures.values()), *reply.notes])}
 
     def fallback(self, state: State) -> dict[str, Any]:
-        found = [self._fallback(state["parts"][name]) for name in self._agents
+        found = [self._fallback(state["parts"][name].part) for name in self._agents
                  if name in state["replies"] and state["replies"][name].not_loaded]
         return {"reply": joined([state["reply"], *found])}
 
@@ -142,7 +145,8 @@ class QuestionGraph:
 def _with_task(agent: str, step: Callable[[Task, Any], Any]) -> Callable[[State], dict[str, Any]]:
     def run(state: State) -> dict[str, Any]:
         try:
-            done = step(Task(state["question"], state["parts"][agent], state["today"]), state.get("left"))
+            given = state["parts"][agent]
+            done = step(Task(state["question"], given.part, state["today"], given.labels), state.get("left"))
         except OutOfTime:
             raise
         except ModelUnavailable as exc:                    # the other agents go on

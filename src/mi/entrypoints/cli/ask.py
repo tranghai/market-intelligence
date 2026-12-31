@@ -33,6 +33,8 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
     except (ModelUnavailable, LLMConfigError) as exc:
         print(f"DỪNG: {exc}. Kiểm tra bằng: python scripts/llm_check.py")
         return 1
+    if reply.labels:
+        print(f"Ngành: {', '.join(bootstrap.industries()[label].name for label in reply.labels)}")
     print(shown(reply))
     if args.why and reply.rejected:
         print("\n" + bullets("Câu bị từ chối", reply.rejected))

@@ -413,8 +413,9 @@ when MinIO or Qdrant is not running, and stop before any download when that fail
 
 ## Figures of the other industries
 
-Maritime, e-commerce and food service (migrations 0021 and 0022). The assistant does not answer from them yet; `query_metric` of the
-gateway reads them, for example `metric="PORT_CONTAINER_TEU"`.
+Maritime, e-commerce and food service (migrations 0021 to 0023). The assistant answers from them, also in one question:
+`python -m mi ask "Năm 2025, container qua cảng và doanh số các sàn tăng bao nhiêu?"`. It first says which industries it
+took the question for.
 
 | Dataset | What | From |
 |---|---|---|
@@ -497,6 +498,7 @@ security applies, and only from datasets that may be used now (`catalog.can_fetc
 | --- | --- |
 | `list_datasets(topic)` | usable datasets, the periods and documents they cover, how they may be quoted and cited |
 | `find_codes(text)` | the commodity groups and countries a Vietnamese text names, as codes for `query_metric` |
+| `find_indicators(sectors)` | the indicators of maritime, e-commerce and food service that have figures, with unit, countries and periods |
 | `query_metric(metric, partner, commodity, flow, period_from, period_to, frequency, dataset, dimensions)` | trade flows (`metric="trade"`) or an indicator, with release date, preliminary flag and evidence id |
 | `search_documents(query, k, dataset)` | passages with title, pages, section, url and evidence id; text follows the dataset's retention |
 | `get_evidence(evidence_id)` | what the evidence supports, its source and locator, the quote where allowed, a citation line |
@@ -568,8 +570,9 @@ sources are listed under it. It needs `MI_GATEWAY_DSN`.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\windows\agent_check.ps1     # everything below, with one log
-python -m mi agent-check --judge                      # 37 questions, one answer after another
-python -m mi agent-check --only EXP-03
+python -m mi route-check                              # only the first step: which agents, which industries
+python -m mi agent-check --judge                      # 50 questions, one answer after another
+python -m mi agent-check --only EXP-03 --only MIX     # one question, and a group
 python -m mi cost logs\agent_check_<time>.jsonl       # tokens, cost of a question, a month, first-year ROI
 python -m mi ragas logs\agent_check_<time>.jsonl      # faithfulness and context recall of 5 answers about texts
 ```
