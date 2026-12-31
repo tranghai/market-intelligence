@@ -2,6 +2,7 @@
 import json
 import threading
 import unittest
+from dataclasses import replace
 from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -12,6 +13,7 @@ from mi.agents.origin_rules.infrastructure.document_specialist import LangChainD
 from mi.agents.trade.domain.trade_question import TradePlan
 from mi.agents.trade.infrastructure.trade_model import LangChainTradeModel
 from mi.harness.application.ports import ModelUnavailable
+from mi.harness.infrastructure.llm.model_chain import ModelChain, RestingModels
 from mi.harness.infrastructure.llm.structured_chat import chat_model
 from mi.harness.infrastructure.tracing import cover_private_text, langsmith_trace
 from mi.shared.infrastructure.llm.roles import LLMConfigError, settings_for
@@ -52,15 +54,21 @@ class ModelServer:
         return {"MI_LLM_PROVIDER": provider, "NVIDIA_API_KEY": "k", "OPENAI_API_KEY": "k",
                 f"{provider.upper()}_BASE_URL": f"http://127.0.0.1:{self.http.server_port}/v1"}
 
+    def chain(self, role, provider="nim", think=False, take_over=()):
+        """take_over: more models that the same server plays."""
+        first = settings_for(role, self.env(provider))
+        chats = [chat_model(s, think=think, last=s.model != first.model or not take_over)
+                 for s in (first, *(replace(first, model=m) for m in take_over))]
+        return ModelChain(chats, RestingModels(), wait_s=0)
+
     def model(self, provider="nim"):
-        role = settings_for("agent", self.env(provider))
-        return LangChainTradeModel(chat_model(role, think=True), chat_model(role, think=False))
+        return LangChainTradeModel(self.chain("agent", provider, think=True), self.chain("agent", provider))
 
     def reader(self, provider="nim"):
-        return LangChainQuestionReader(chat_model(settings_for("agent", self.env(provider)), think=False))
+        return LangChainQuestionReader(self.chain("agent", provider))
 
     def worker(self):
-        return chat_model(settings_for("worker", self.env()), think=False)
+        return self.chain("worker")
 
     def specialist(self):
         return LangChainDocumentSpecialist(self.worker())
@@ -114,6 +122,15 @@ class QuestionModelTest(ServerTest):
         with self.assertRaisesRegex(ModelUnavailable, "sai mẫu"):
             self.server("không", "không").reader().route("?", TODAY)
 
+    def test_another_model_takes_over_the_same_request(self):
+        for refusal in (429, 500, 404):
+            server = self.server(refusal, '{"question":"cà phê sang Đức?"}')
+            reader = LangChainQuestionReader(server.chain("agent", take_over=["b"]))
+            self.assertEqual(reader.restate("còn Đức?", []), "cà phê sang Đức?")
+            first, second = server.asked
+            self.assertEqual((first["model"], second["model"]), ("qwen/qwen4-35b-a3b", "b"))
+            self.assertEqual(first["messages"], second["messages"])
+
     def test_provider_without_the_openai_api_is_refused(self):
         with self.assertRaisesRegex(LLMConfigError, "anthropic"):
             chat_model(settings_for("agent", {"MI_LLM_PROVIDER": "anthropic"}), think=True)
@@ -135,6 +152,12 @@ class DocumentSpecialistTest(ServerTest):
         server.specialist().search_more("?", TODAY, "[1] a", lambda *args: searched.append(args) or "[2] b")
         self.assertEqual((len(server.asked), len(searched)), (2, 2))
         self.assertEqual([t["function"]["name"] for t in server.asked[0]["tools"]], ["search_documents"])
+
+    def test_another_model_takes_over_the_search(self):
+        server, searched = self.server(429, self.search_call(query="C/O"), "đủ"), []
+        specialist = LangChainDocumentSpecialist(server.chain("worker", take_over=["b"]))
+        specialist.search_more("?", TODAY, "[1] a", lambda *args: searched.append(args) or "[2] b")
+        self.assertEqual(([a["model"] for a in server.asked], len(searched)), (["qwen/qwen4-35b-a3b", "b", "b"], 1))
 
     def test_marks_of_layout_are_left_out(self):
         server = self.server('{"answered":true,"statements":[{"text":"Theo **Phụ lục II**.","passages":[1]}]}')

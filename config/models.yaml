@@ -1,0 +1,5 @@
+# The models asked in turn when the one in .env does not answer. Always of the same provider: a question never moves to
+# another company by itself. The judge has none, so that scores stay comparable.
+nim:
+  agent: [nvidia/nemotron-3-ultra-550b-a55b, qwen/qwen4-35b-a3b]
+  worker: [nvidia/nemotron-3-ultra-550b-a55b, qwen/qwen4-35b-a3b]

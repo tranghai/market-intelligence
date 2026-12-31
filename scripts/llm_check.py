@@ -1,5 +1,6 @@
-"""Check the model settings in .env: prints each role's provider and model, then asks each for a short answer and
-for what the agents need from that role: JSON that follows a schema, or a tool call. Run from the repo root:
+"""Check the models: those in .env and those that may take over (config/models.yaml). Prints each, then asks it for a
+short answer and for what the agents need from its role: JSON that follows a schema, or a tool call. Run from the
+repo root:
   python scripts/llm_check.py
 With --probe (NIM only): lists the models your NVIDIA key can see, sends each chat model one short
 question, and prints the ones that answer, fastest first, so you can pick NIM_*_MODEL values.
@@ -15,9 +16,10 @@ import urllib.request
 from collections.abc import Mapping
 from dataclasses import replace
 
+from mi.entrypoints.bootstrap import models_in_turn
 from mi.entrypoints.settings import REPO_ROOT, Settings
 from mi.shared.infrastructure.llm.chat import chat_message, complete
-from mi.shared.infrastructure.llm.roles import LLMConfigError, RoleSettings, all_settings, settings_for
+from mi.shared.infrastructure.llm.roles import ROLES, LLMConfigError, RoleSettings, settings_for
 
 # Model ids that are not chat models (embeddings, rerankers, safety, vision, speech, images).
 NOT_CHAT = re.compile(
@@ -90,7 +92,7 @@ def check_role(s: RoleSettings) -> bool:
     except Exception as exc:  # noqa: BLE001 - report every role, then exit non-zero
         print(f"FAIL  {s.role:7} {problem(exc, s)}")
         return False
-    print(f"OK    {s.role:7} {answer.strip()[:80]!r}")
+    print(f"OK    {s.role:7} {s.model} {answer.strip()[:80]!r}")
     if not s.base_url:
         return True
     skill = NEEDED[s.role]
@@ -101,7 +103,7 @@ def check_role(s: RoleSettings) -> bool:
         found, note = has_skill(reply, skill), "the reply does not have it"
     except Exception as exc:  # noqa: BLE001 - reported like the others
         found, note = False, problem(exc, s)
-    print(f"OK    {s.role:7} {skill}" if found else f"FAIL  {s.role:7} {skill}: {note}")
+    print(f"{'OK  ' if found else 'FAIL'}  {s.role:7} {s.model} {skill}{'' if found else f': {note}'}")
     return found
 
 
@@ -126,18 +128,18 @@ def ollama_context_note(ps: dict, models: set[str]) -> list[str]:
 
 
 def main() -> int:
-    env = Settings.load(REPO_ROOT / ".env").env
+    settings = Settings.load(REPO_ROOT / ".env")
     if "--probe" in sys.argv[1:]:
-        return probe_nim(env)
+        return probe_nim(settings.env)
     try:
-        roles = all_settings(env)
+        roles = [s for role in ROLES for s in models_in_turn(settings, role)]
     except LLMConfigError as exc:
         print(f"CONFIG ERROR: {exc}")
         return 2
     for s in roles:
         print(f"{s.role:7} {s.provider:10} {s.model}")
     print()
-    failed = [s.role for s in roles if not check_role(s)]
+    failed = [s for s in roles if not check_role(s)]
     local = [s for s in roles if s.provider == "ollama"]
     if local:
         try:

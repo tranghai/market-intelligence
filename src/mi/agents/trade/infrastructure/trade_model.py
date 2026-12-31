@@ -5,12 +5,12 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Literal
 
-from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, create_model
 
 from mi.agents.evidence.domain.claims import Sentence
 from mi.agents.trade.domain.trade_question import Order, Owner, TradePlan
 from mi.agents.trade.infrastructure.prompts import PLAN, WRITE
+from mi.harness.infrastructure.llm.model_chain import ModelChain
 from mi.harness.infrastructure.llm.structured_chat import ask, tag
 
 
@@ -42,7 +42,7 @@ class AnswerReply(BaseModel):
 class LangChainTradeModel:
     """careful reads the question into a plan; quick writes, which needs no reasoning."""
 
-    def __init__(self, careful: ChatOpenAI, quick: ChatOpenAI):
+    def __init__(self, careful: ModelChain, quick: ModelChain):
         self._careful, self._quick = careful, quick
 
     def plan_trade(self, question: str, commodities: Mapping[str, str], partners: Mapping[str, str],

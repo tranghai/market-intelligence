@@ -18,12 +18,25 @@ class ToolUse:
     passages: tuple[str, ...] = ()    # of legal texts that were read; for grading, not kept in the database
 
 
+@dataclass(frozen=True)
+class ModelUse:
+    model: str
+    instead_of: str | None            # the preferred model, when this is another one
+    error: str | None = None          # None: it answered
+
+
 @dataclass
 class Step:
     name: str
     started_at: datetime
     ms: int = 0
     tools: list[ToolUse] = field(default_factory=list)
+    models: list[ModelUse] = field(default_factory=list)
+
+
+def stand_ins(steps: list[Step]) -> list[tuple[str, str]]:
+    """Each preferred model that was replaced, with the one that answered in its place."""
+    return list(dict.fromkeys((u.instead_of, u.model) for s in steps for u in s.models if u.instead_of and not u.error))
 
 
 @dataclass(frozen=True)
