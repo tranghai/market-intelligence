@@ -50,7 +50,7 @@ class AskedPeriod:
 @dataclass(frozen=True)
 class SectorPlan:
     """What a model read in a question. Nothing in it is trusted before sector_question."""
-    indicators: tuple[str, ...]
+    indicators: tuple[str, ...]                  # none: no indicator says what is asked for
     periods: tuple[AskedPeriod, ...] = ()        # none: the latest figures
     every_year: bool = False                     # the last few years, one after the other
 
@@ -66,7 +66,10 @@ class SectorQuestion:
 def sector_question(plan: SectorPlan, offered: Mapping[str, Indicator], countries: Mapping[str, str], question: str,
                     this_year: int) -> SectorQuestion:
     codes = list(dict.fromkeys(plan.indicators))
-    if not codes or not set(codes) <= set(offered):
+    if not codes:
+        names = "; ".join(i.name for i in offered.values()) or "chưa có gì"
+        raise NotLoaded(f"Không có chỉ số ngành nào khớp với câu hỏi. Đang có: {names}.")
+    if not set(codes) <= set(offered):
         raise PlanRejected("Không xác định được chỉ số ngành trong câu hỏi.")
     if len(codes) > MAX_INDICATORS or len(plan.periods) > MAX_PERIODS:
         raise PlanRejected(f"Mỗi lần chỉ trả lời được tối đa {MAX_INDICATORS} chỉ số ngành và {MAX_PERIODS} kỳ. "

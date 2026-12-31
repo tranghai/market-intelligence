@@ -1,8 +1,8 @@
 """The contract of an agent: what it is given, and the steps it goes through. The harness runs any such agent."""
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
@@ -11,7 +11,9 @@ from typing import Any
 class Handover:
     """What the first reading of a question gives an agent."""
     part: str = ""                    # what the agent should answer of it, to be read alone; empty: not split
-    labels: tuple[str, ...] = ()      # what it is about, from the labels in the manifest of the agent
+    # What it is about, from the labels in the manifest of the agent, each with the question about that alone; empty
+    # when there is only one.
+    labels: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -19,7 +21,7 @@ class Task:
     question: str                     # the whole question
     part: str                         # what this agent answers of it; the question itself when it was not split
     today: date
-    labels: tuple[str, ...] = ()
+    labels: Mapping[str, str] = field(default_factory=dict)      # as in Handover
 
 
 @dataclass(frozen=True)

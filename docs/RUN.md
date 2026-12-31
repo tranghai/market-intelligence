@@ -413,7 +413,7 @@ when MinIO or Qdrant is not running, and stop before any download when that fail
 
 ## Figures of the other industries
 
-Maritime, e-commerce and food service (migrations 0021 to 0023). The assistant answers from them, also in one question:
+Maritime, e-commerce and food service (migrations 0021 to 0024). The assistant answers from them, also in one question:
 `python -m mi ask "Năm 2025, container qua cảng và doanh số các sàn tăng bao nhiêu?"`. It first says which industries it
 took the question for.
 

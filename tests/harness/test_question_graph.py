@@ -22,7 +22,7 @@ class FakeReader:
         return question
 
     def route(self, question, today):
-        return {agent: Handover(part, self.labels.get(agent, ())) for agent, part in self.parts.items()}
+        return {agent: Handover(part, self.labels.get(agent, {})) for agent, part in self.parts.items()}
 
 
 class FakeGateway:
@@ -80,7 +80,7 @@ class QuestionGraphTest(unittest.TestCase):
         def labelled(task, _):
             return Reply([", ".join(task.labels)], [], [])
         reader = FakeReader(first="", second="")
-        reader.labels = {"first": ("cảng", "sàn")}
+        reader.labels = {"first": {"cảng": "", "sàn": ""}}
         reply = self.graph(reader, first=Agent((labelled,), part_of), second=answering("hai")).answer("?", TODAY)
         self.assertEqual((reply.lines, reply.labels), (["cảng, sàn", "hai: ?"], ("cảng", "sàn")))
 

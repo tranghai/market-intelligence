@@ -14,8 +14,8 @@ from mi.harness.domain.manifest import Label
 from mi.harness.infrastructure.llm.model_chain import ModelChain
 from mi.harness.infrastructure.llm.structured_chat import ask, tag
 
-AGENTS = {"numbers": ["figures"], "documents": ["origin_rules"], "both": ["figures", "origin_rules"],
-          "out_of_scope": []}
+AGENTS = {"numbers": ["figures"], "documents": ["origin_rules"], "out_of_scope": [],
+          "numbers_and_documents": ["figures", "origin_rules"]}
 
 
 class QuestionReply(BaseModel):
@@ -23,7 +23,7 @@ class QuestionReply(BaseModel):
 
 
 class RouteReply(BaseModel):
-    route: Literal["numbers", "documents", "both", "out_of_scope"]
+    route: Literal["numbers", "documents", "numbers_and_documents", "out_of_scope"]
     about_figures: str
     about_texts: str
 
@@ -36,7 +36,8 @@ class LangChainQuestionReader:
         listed = "\n".join(f"{code} ({s.name}): {s.covers}." for code, s in sectors.items())
         self._route = f"{ROUTE}\n{tag('sectors', listed)}"
         # The schema itself lists the codes, so the server cannot return another one.
-        self._reply = create_model("RouteReply", __base__=RouteReply, sectors=(list[Literal[tuple(sectors)]], ...))
+        sector = create_model("SectorReply", code=(Literal[tuple(sectors)], ...), question=(str, ...))
+        self._reply = create_model("RouteReply", __base__=RouteReply, sectors=(list[sector], ...))
 
     def restate(self, question: str, earlier: list[Turn]) -> str:
         said = "\n".join(tag("turn", f"Hỏi: {t.question}\nĐáp: {t.answer}") for t in earlier)
@@ -44,6 +45,6 @@ class LangChainQuestionReader:
 
     def route(self, question: str, today: date) -> dict[str, Handover]:
         reply = ask(self._models, self._reply, self._route, f"Hôm nay: {today}\n{tag('question', question)}")
-        handovers = {"figures": Handover(reply.about_figures, tuple(dict.fromkeys(reply.sectors))),
+        handovers = {"figures": Handover(reply.about_figures, {s.code: s.question for s in reply.sectors}),
                      "origin_rules": Handover(reply.about_texts)}
         return {agent: handovers[agent] for agent in AGENTS[reply.route]}

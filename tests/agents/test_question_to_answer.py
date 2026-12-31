@@ -64,9 +64,9 @@ PLAN = TradePlan("X", ("COFFEE",), ("DEU",), 2026, 2025, 11)
 class FakeModel:
     out_of_scope = "Câu hỏi nằm ngoài phạm vi"
 
-    def __init__(self, *drafts, route="numbers", plan=PLAN, about_texts="", about_figures="", restated=None, labels=(),
+    def __init__(self, *drafts, route="numbers", plan=PLAN, about_texts="", about_figures="", restated=None, labels=None,
                  sector_plan=None):
-        self.labels, self.sector_plan, self.offered = labels, sector_plan, None
+        self.labels, self.sector_plan, self.offered = labels or {}, sector_plan, None
         self.restated = restated
         self.about_texts, self.about_figures, self.planned = about_texts, about_figures, []
         self.drafts, self.route_reply, self.plan, self.told = list(drafts), route, plan, []
@@ -163,7 +163,7 @@ class QuestionGraphTest(GraphTest):
 
     def test_question_for_both_gets_the_figures_then_the_rules(self):
         specialist = FakeSpecialist([Sentence("Tra Điều 5 của Thông tư 14/2026/TT-BCT.", (1,))])
-        reply = self.ask(FakeModel(GOOD, route="both"), FakeGateway(), specialist)
+        reply = self.ask(FakeModel(GOOD, route="numbers_and_documents"), FakeGateway(), specialist)
         self.assertEqual(reply.lines, [GOOD[0].text, "Tra Điều 5 của Thông tư 14/2026/TT-BCT."])
         self.assertEqual(reply.sources, ["Hải quan 2026", "Hải quan 2025", "Hải quan p14"])
 
@@ -172,20 +172,20 @@ class QuestionGraphTest(GraphTest):
         for proposed, searched in (("Hàng dệt may có quy định riêng nào trong CPTPP?", "Hàng dệt may có quy định riêng nào trong CPTPP?"),
                                    ("Hàng dệt may có quy định riêng nào?", question), ("Quy định dệt may trong RCEP?", question)):
             gateway = FakeGateway()
-            self.ask(FakeModel(GOOD, route="both", about_texts=proposed), gateway,
+            self.ask(FakeModel(GOOD, route="numbers_and_documents", about_texts=proposed), gateway,
                      FakeSpecialist([Sentence("Tra Điều 5.", (1,))]), question)
             self.assertEqual(gateway.searched, [searched])
 
     def test_only_the_part_about_figures_is_planned_when_it_keeps_every_number(self):
         question = "Cà phê sang Đức 11 tháng 2026 tăng không, và EVFTA quy định gì?"
         for proposed, planned in (("Cà phê sang Đức 11 tháng 2026 tăng không?",) * 2, ("Cà phê sang Đức tăng không?", question)):
-            model = FakeModel(GOOD, route="both", about_figures=proposed)
+            model = FakeModel(GOOD, route="numbers_and_documents", about_figures=proposed)
             self.ask(model, None, FakeSpecialist([Sentence("Tra Điều 5.", (1,))]), question)
             self.assertEqual(model.planned, [planned])
 
     def test_one_part_that_cannot_be_answered_does_not_stop_the_other(self):
         specialist = FakeSpecialist([Sentence("Tra Điều 5.", (1,))])
-        reply = self.ask(FakeModel(route="both", plan=None), FakeGateway(), specialist)
+        reply = self.ask(FakeModel(route="numbers_and_documents", plan=None), FakeGateway(), specialist)
         self.assertEqual(reply.lines, ["Tra Điều 5."])
         self.assertIn("chưa có", reply.notes[0])
 
@@ -218,7 +218,7 @@ class ConversationTest(GraphTest):
         class Slow(FakeSpecialist):
             def search_more(self, *args, **options):
                 time.sleep(1.5)
-        graph = self.graph(FakeModel(GOOD, route="both"), Slow())
+        graph = self.graph(FakeModel(GOOD, route="numbers_and_documents"), Slow())
         reply = graph.answer("câu hỏi", date(2026, 12, 28), limit_s=0.8)
         self.assertEqual(reply.lines, [GOOD[0].text])
         self.assertIn("chưa trả lời xong", reply.notes[0])
@@ -235,7 +235,7 @@ class ConversationTest(GraphTest):
             def search_more(self, *args, **options):
                 time.sleep(0.3)
                 raise ModelUnavailable("model x không trả lời")
-        reply = self.graph(FakeModel(GOOD, route="both"), Broken()).answer("câu hỏi", date(2026, 12, 28))
+        reply = self.graph(FakeModel(GOOD, route="numbers_and_documents"), Broken()).answer("câu hỏi", date(2026, 12, 28))
         self.assertEqual(reply.lines, [GOOD[0].text])
         self.assertIn("model x không trả lời", reply.notes[0])
 

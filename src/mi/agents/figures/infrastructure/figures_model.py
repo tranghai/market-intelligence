@@ -39,7 +39,6 @@ class PeriodReply(BaseModel):
 
 
 class SectorPlanReply(BaseModel):
-    supported: bool
     periods: list[PeriodReply]
     every_year: bool
 
@@ -73,15 +72,13 @@ class LangChainFiguresModel:
                          plan.month, plan.against_whole_year, tuple(plan.owners), plan.share, plan.rank, plan.order,
                          plan.top, plan.among)
 
-    def plan_sectors(self, question: str, indicators: Mapping[str, Indicator], today: date) -> SectorPlan | None:
+    def plan_sectors(self, question: str, indicators: Mapping[str, Indicator], today: date) -> SectorPlan:
         offered = "\n".join(f"{i.code} ({', '.join(i.sectors)}): {i.name}{f'. {i.counts}' if i.counts else ''}"
                             for i in indicators.values())
         schema = create_model("SectorPlanReply", __base__=SectorPlanReply,
                               indicators=(list[Literal[tuple(indicators)]], ...))
         plan = ask(self._careful, schema, PLAN_SECTORS,
                    f"Hôm nay: {today}\n{tag('indicators', offered)}\n{tag('question', question)}")
-        if not plan.supported:
-            return None
         return SectorPlan(tuple(plan.indicators), tuple(AskedPeriod(p.year, p.months, p.month, p.quarter)
                                                         for p in plan.periods), plan.every_year)
 

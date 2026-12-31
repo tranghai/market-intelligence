@@ -14,7 +14,7 @@ class CheckRoutesTest(unittest.TestCase):
         def read(question):
             if question == "lỗi":
                 raise ModelUnavailable("429")
-            return {"figures": Handover("", ("FNB", "MARITIME"))}
+            return {"figures": Handover("", {"FNB": "", "MARITIME": ""})}
         both, one = {"figures": frozenset({"MARITIME", "FNB"})}, {"figures": frozenset({"FNB"})}
         checked = list(check_routes({"đủ": both, "thừa": one, "ngoài": {}, "lỗi": both}, read))
         self.assertEqual([c.is_right for c in checked], [True, False, False, False])

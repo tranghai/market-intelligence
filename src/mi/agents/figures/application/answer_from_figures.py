@@ -11,7 +11,7 @@ from mi.agents.figures.application.ports import FiguresModel
 from mi.agents.figures.application.rank_trade import rank_trade
 from mi.agents.figures.application.sector_figures import HOME
 from mi.agents.figures.application.trade_figures import Answer
-from mi.agents.figures.domain.sector_question import Indicator, SectorQuestion, sector_question
+from mi.agents.figures.domain.sector_question import Indicator, SectorPlan, SectorQuestion, sector_question
 from mi.agents.figures.domain.trade_question import (
     ALL_GOODS,
     WORLD,
@@ -45,17 +45,22 @@ def plan_trade(gateway: GatewayTools, model: FiguresModel, task: Task) -> list[T
     return trade_questions(with_owners_of(with_period_of(plan, question), question), goods, markets, task.today.year)
 
 
+def about(task: Task, labels: list[str]) -> str:
+    """The question about these industries alone; all of it when it was not split, or a number got lost on the way."""
+    parts = [question_about_figures(task.part, task.labels.get(label, "")) for label in labels]
+    return task.part if task.part in parts else "\n".join(parts)
+
+
 def plan_sectors(gateway: GatewayTools, model: FiguresModel, task: Task, sectors: list[str]) -> SectorQuestion:
     """As plan_trade, for industries whose figures are indicators."""
+    question = about(task, sectors)
     rows = gateway.call("find_indicators", sectors=sectors)
     offered = {r["code"]: Indicator(r["code"], r["name"], r["unit"], r["unit_name"], r["definition"] or "",
                                     tuple(r["sectors"]), tuple(r["geos"]), r["growth"]) for r in rows}
-    plan = model.plan_sectors(task.part, offered, task.today) if offered else None
-    if plan is None:
-        raise NotLoaded("Dữ liệu ngành chưa có số liệu câu này cần.")
-    named = gateway.call("find_codes", text=task.part)["partners"]
+    plan = model.plan_sectors(question, offered, task.today) if offered else SectorPlan(())
+    named = gateway.call("find_codes", text=question)["partners"]
     countries = {HOME: "Việt Nam"} | {c["code"]: c["name"] for c in named}
-    return sector_question(plan, offered, countries, task.part, task.today.year)
+    return sector_question(plan, offered, countries, question, task.today.year)
 
 
 def question_about_figures(question: str, proposed: str) -> str:

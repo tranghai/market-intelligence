@@ -46,7 +46,7 @@ class SectorFiguresTest(unittest.TestCase):
         self.addCleanup(lambda: gateway._open and gateway._open.close())
         self.budget = gateway.budget
         tools = AllowedTools(gateway, Policy(bootstrap.agent_manifest("figures"), lambda *breach: self.fail(breach)))
-        agent, task = figures_agent(tools, reader), Task("?", "?", date(2026, 12, 31), labels)
+        agent, task = figures_agent(tools, reader), Task("?", "?", date(2026, 12, 31), dict.fromkeys(labels, ""))
         return agent.steps[1](task, agent.steps[0](task, None))
 
     def test_two_industries_in_one_question(self):

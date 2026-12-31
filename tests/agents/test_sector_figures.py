@@ -11,6 +11,7 @@ from mi.harness.application.agent import Task
 from mi.harness.application.reply import Reply
 
 TODAY = date(2026, 12, 31)
+NOTHING = SectorPlan(())
 TEU, SALES = "PORT_CONTAINER_TEU", "ECOM_PLATFORM_SALES"
 
 
@@ -52,7 +53,9 @@ class FakeGateway(TradeGateway):
         return super().call(tool, **args)
 
 
-def reply_to(question, labels, *drafts, sectors=None, gateway=None, **model):
+def reply_to(question, labels, *drafts, sectors=NOTHING, gateway=None, **model):
+    """labels: the industries, or each with the question about it alone."""
+    labels = labels if isinstance(labels, dict) else dict.fromkeys(labels, "")
     model = FakeModel(*drafts, labels=labels, sector_plan=sectors, **model)
     agent, left, task = figures_agent(gateway or FakeGateway(markets={}), model), None, Task(question, question, TODAY, labels)
     for step in agent.steps:
@@ -116,10 +119,20 @@ class SeveralIndustriesTest(unittest.TestCase):
         self.assertNotIn("TEU", " ".join(model.told[0][0]))
         self.assertEqual(set(reply.evidence), set(reply.lines))
 
+    def test_each_industry_is_planned_from_the_question_about_it_alone(self):
+        trade, port = "11 tháng 2026, xuất khẩu cà phê sang Đức?", "11 tháng 2026, container qua cảng?"
+        whole = "11 tháng 2026, xuất khẩu cà phê sang Đức và container qua cảng?"
+        plan = SectorPlan((TEU,), (AskedPeriod(2026, months=11),))
+        _, model = reply_to(whole, {"EXPORT": trade, "MARITIME": port}, GOOD, gateway=FakeGateway(), sectors=plan)
+        self.assertEqual(model.planned, [trade, port])
+        lost = {"EXPORT": "Xuất khẩu cà phê sang Đức?", "MARITIME": "Container năm 2026?"}      # the 11 months are gone
+        _, model = reply_to(whole, lost, GOOD, gateway=FakeGateway(), sectors=plan)
+        self.assertEqual(model.planned, [whole, whole])
+
     def test_an_industry_that_cannot_be_read_does_not_stop_the_other(self):
-        reply, _ = reply_to("?", ("EXPORT", "MARITIME"), GOOD, gateway=FakeGateway(), sectors=None)
+        reply, _ = reply_to("?", ("EXPORT", "MARITIME"), GOOD, gateway=FakeGateway())
         self.assertEqual(reply.lines, [GOOD[0].text])
-        self.assertIn("Dữ liệu ngành chưa có", reply.notes[-1])
+        self.assertIn("Không có chỉ số ngành nào khớp với câu hỏi. Đang có: Container qua cảng.", reply.notes[-1])
         reply, _ = reply_to("?", ("EXPORT", "MARITIME"), plan=None, sectors=SectorPlan((TEU,)))
         self.assertEqual((len(reply.lines), reply.not_loaded), (2, False))
 
@@ -141,9 +154,10 @@ class SectorQuestionTest(unittest.TestCase):
     def test_what_the_data_cannot_have_is_refused(self):
         with self.assertRaisesRegex(NotLoaded, "không tự dự báo"):
             self.read(AskedPeriod(2030))
-        for plan in ({"codes": ()}, {"codes": ("OTHER",)}):
-            with self.assertRaises(PlanRejected):
-                self.read(**plan)
+        with self.assertRaisesRegex(NotLoaded, "Đang có: Container"):
+            self.read(codes=())
+        with self.assertRaises(PlanRejected):
+            self.read(codes=("OTHER",))
         for period in (AskedPeriod(2026, month=13), AskedPeriod(2026, quarter=5), AskedPeriod(2026, month=3, quarter=1)):
             with self.assertRaises(PlanRejected):
                 self.read(period)
