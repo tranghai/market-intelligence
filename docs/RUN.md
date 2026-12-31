@@ -400,6 +400,8 @@ Each finds `psql`, reads `.env` and can be run again. Run with
 | `load_world_bank.ps1` | the 7 World Bank indicators |
 | `load_comtrade.ps1` | UN Comtrade, Viet Nam's and the partners' reports, exports and imports; prints totals and how much of them the HS chapters add up to |
 | `load_customs.ps1` | Customs exports and imports from January 2024: downloads 015.T, 020.T, 016.T and 021.T (slowly, at most 200 requests a day; run again to continue, or each month for the new tables), loads them, prints `db/checks/customs_coverage.sql`. `-Flow M` or `-Flow X` for one side. Ends with the golden set |
+| `load_sectors.ps1` | figures of maritime, e-commerce and food service; asks once to approve the sources; ends with their golden set |
+| `check_data.ps1` | changes nothing: what each source holds (`db/checks/sectors.sql`), whether every text is in Qdrant, the golden numbers |
 | `setup_gateway.ps1` | the `mi_app_login` login and a test of the gateway tools |
 | `load_fta_documents.ps1` | loads and embeds the texts in `data\docs\fta`, then the FTA golden set |
 
@@ -427,11 +429,17 @@ python -m mi ingest --dataset VN_PORT_FIGURES --file registry\sector_figures.yam
 python -m mi golden-check --file evals\golden\sectors_w2.yaml
 ```
 
+`scripts\windows\load_sectors.ps1` does all of it, with the 23 NSO reports in `registry/nso_reports.txt`. To look at the
+figures, open `db/checks/sectors.sql`: ten queries, each runs alone.
+
 A new figure: add its page, sentence and number to `registry/sector_figures.yaml` and run the dataset again. A number that
 its sentence does not have is skipped. Growth is stored as published: do not divide two published totals, because the
 agencies revise the base year and change what they count.
 
 ## Documents: FTA texts into doc.* and Qdrant
+
+`python -m mi check-documents --folder data\docs\fta` compares the files, the database and the points in Qdrant itself, and
+names what is missing or left over.
 
 `python scripts/fetch_fta_texts.py` downloads the circulars listed in `registry/fta_sources.yaml`,
 checks each one (number, length, articles) and writes `sources.txt`; scans move to `data\docs\fta_scan`.
@@ -523,7 +531,7 @@ This needs `TAVILY_API_KEY` in `.env` and the dataset `WEB_SEARCH` approved (Bef
 and the searches allowed in a day (40, at 2 Tavily credits each) are in `catalog.access_policies`. `--no-web` leaves
 the web out.
 
-One question has 3 minutes. When they are over, or one specialist fails, the parts that are ready are shown with a note
+One question has 3 minutes. When they are over, or one agent fails or uses up its budget, the parts that are ready are shown with a note
 on what is missing.
 
 ## Chat
