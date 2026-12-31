@@ -1,6 +1,6 @@
 # Target architecture: an agent harness
 
-Status: proposed, 31 December 2026. Nothing here is built unless the table says "yes". What runs today is in
+Status, 31 December 2026: step 1 is built, on the branch `enterprise-harness`; the rest is proposed. What runs today is in
 [architecture.md](architecture.md).
 
 The reference is *Enterprise Multi-Agent Framework, Harness Architecture* (10 pages, vendor-neutral). It says itself that
@@ -15,7 +15,7 @@ a change to the engine. The three agents for maritime, e-commerce and food servi
 | Plane | Yes, today | Partly | Missing |
 | --- | --- | --- | --- |
 | Interaction | command line, chat, MCP server | | HTTP API, streaming of an answer, sign-in |
-| Control | registry of datasets and rights, settings in one place | models by role in `.env`, fixed for a run | registry of agents, policy for each agent, versions of prompts |
+| Control | registry of datasets and rights, settings in one place, manifest of each agent | models by role in `.env`, fixed for a run; tools allowed for each agent, a refusal not yet recorded | policy with approval, versions of prompts |
 | Execution | router, parallel specialists, graph (LangGraph), one tool agent | retry once, time limit of 3 minutes | model fallback, checkpoint and resume, cancel, supervisor with a report |
 | Data | PostgreSQL, Qdrant, MinIO, evidence, tenant isolation | history of a chat | long-term memory, stored reports |
 | Assurance | check of every number and article, golden set, traces, audit of tool calls, hidden secrets | injection check on loaded texts, cost after the fact | token and cost budget, approval by a person, adversarial tests, metrics, threat model |
@@ -72,6 +72,9 @@ budget: {steps: 4, tool_calls: 20, tokens: 15000, seconds: 60}
 checks: [numbers_in_evidence, source_named]
 ```
 
+After step 1 a manifest has `tools` and `model_role`; the name is that of the file. The other fields come with the step
+that reads them: `budget` with 3, `answers` and `checks` with 5.
+
 ## The rule that does not change
 
 The model proposes, code authorizes and checks. Moving code into the harness may not weaken it: the model writes no SQL,
@@ -84,7 +87,7 @@ lowers the score is not merged.
 
 | Step | Adds | Done when |
 | --- | --- | --- |
-| 1. Core | `harness`, `agents`, manifests, registry; today's two specialists moved in | same answers as before on the golden set; adding a dummy agent changes no file of the harness |
+| 1. Core | `harness`, `agents`, manifests, registry; today's two specialists moved in | the same requests to the model and the same answers as before; agents made up in a test run without a change in the harness |
 | 2. Model gateway | fallback order, waiting after 429, circuit breaker | with the first model refused, a question is answered by the next, and the run says which model wrote it |
 | 3. Policy and budget | tools allowed for each agent, limit of tokens and cost for a question | an agent that asks for another tool is refused and `ops.security_events` has a row; a question over budget stops with what is ready |
 | 4. Recovery | checkpoint in PostgreSQL, resume, cancel | a run stopped halfway continues without paying again for finished steps |

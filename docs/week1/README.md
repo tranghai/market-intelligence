@@ -3,6 +3,9 @@
 Trợ lý trả lời câu hỏi về xuất nhập khẩu Việt Nam từ 2024 đến tháng 11/2026 và quy tắc xuất xứ trong các hiệp định thương mại tự do
 (FTA). Mỗi con số có nguồn; thiếu dữ liệu thì nói là thiếu. Review ngày 01/01/2027, một người thực hiện.
 
+Đường dẫn file trong thư mục này là của bản nộp 01/01/2027 (nhánh `main` hôm đó). Sau đó `research` được tách thành
+`harness`, `agents` và `evaluation`: xem [architecture.md](../architecture.md).
+
 Chỗ nào ghi **CHƯA ĐO** là chưa có kết quả thật, không phải kết quả bằng 0.
 
 | Mục trong checklist | Xem ở | Cho xem khi trình bày |

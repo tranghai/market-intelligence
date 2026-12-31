@@ -105,4 +105,4 @@ class Chat:
 
 
 def _tell(step: str) -> None:
-    print(f"  … {STEPS[step]}", flush=True)
+    print(f"  … {STEPS.get(step, step)}", flush=True)
