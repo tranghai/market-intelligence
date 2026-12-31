@@ -77,6 +77,7 @@ if ("$exists".Trim() -eq "1") {
     "migrations\0019_mirror_hkg_can.sql",         # Hong Kong and Canada in the Comtrade partner mirror
     "migrations\0020_web_search.sql",             # web search: domains, quota, excerpts
     "migrations\0021_sector_data.sql",            # maritime, e-commerce, food service: indicators and datasets
+    "migrations\0022_market_figures.sql",         # Metric, YouNet ECI and iPOS: platform sales and food service
     "seeds\load_reference_csv.sql",               # 34 + 63 provinces, crosswalk, HS, VSIC 2025 from db\reference\*.csv
     "roles_and_grants.sql"                         # mi_app, mi_ingest, mi_reviewer, mi_readonly
   )

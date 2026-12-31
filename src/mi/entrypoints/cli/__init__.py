@@ -14,6 +14,7 @@ COMMANDS = {
     "customs-tables": ("customs_tables", "download and load the monthly Customs tables"),
     "legal-register": ("legal_register", "load the register of legal texts and show which are in force"),
     "index": ("index", "embed new document chunks and put them in Qdrant"),
+    "check-documents": ("check_documents", "check that every text is in the database and in Qdrant"),
     "search": ("search", "search the documents the way an agent does"),
     "ask": ("ask", "ask a question in Vietnamese; a model writes, code checks every number"),
     "chat": ("chat", "ask one question after another; keeps every answer in the database"),

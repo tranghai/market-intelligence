@@ -1,4 +1,4 @@
-"""The queue of index jobs and the register of legal texts."""
+"""The queue of index jobs, the texts that are loaded, and the register of legal texts."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -57,6 +57,17 @@ class IndexQueue(Protocol):
     def failed(self, outbox_id: int, error: str) -> None:
         """Undo the job's changes and record the error; the next run tries it again."""
         ...
+
+
+@dataclass(frozen=True)
+class LoadedText:
+    """The current version of a document."""
+    title: str
+    dataset_code: str
+    doc_number: str | None
+    sha256: str                       # of the original file or page
+    chunk_ids: list[str]              # only those that may be indexed
+    pages_without_text: int           # of a PDF: pages no chunk covers, such as a scan
 
 
 @dataclass

@@ -151,7 +151,7 @@ flowchart LR
   understand([understand]) -->|follow-up| route([route])
   route -->|figures| plan([plan]) --> read[read] --> write([write]) --> check[check] --> join[join]
   route -->|texts| documents
-  subgraph documents [documents: FTA specialist]
+  subgraph documents [documents: origin_rules]
     first[first search] --> more([search again?]) --> say([write]) --> compare[compare with the passages]
   end
   documents --> join
@@ -164,7 +164,7 @@ flowchart LR
 - **understand**: only in a chat, when there were questions before. The model completes a question such as "còn sang
   Đức?". Code takes the question as typed when a number was added that nobody said, or one was lost.
 - **route**: a question that needs both is split in two. Code uses a part only when it keeps the names and numbers of the
-  question; otherwise that specialist reads the whole question.
+  question; otherwise that agent reads the whole question.
 - **plan**: the model fills in a `TradePlan`; `trade_questions` refuses codes, markets and years that the question does
   not name.
 - **read**: growth, shares, lists and average price are calculated here. A list goes straight to the answer: a model
@@ -178,13 +178,16 @@ flowchart LR
 - **web**: code decides, not a model: only when the figures or the texts are not loaded, or the passages do not answer;
   never for a question out of scope. One search for each such part. A sentence goes through the same check as one about
   legal texts, except that details from the question do not count as proof. The answer says first that the loaded data
-  has none, and shows the web part apart. The text of the pages is not stored, nor sent to the trace. The FTA specialist
+  has none, and shows the web part apart. The text of the pages is not stored, nor sent to the trace. The agent for origin rules
   cannot search the web.
 - **models**: `harness.infrastructure.llm.model_chain` asks the model in `.env` first and those in `config/models.yaml`
   after it. Each step keeps which models it asked and why one failed (`research.agent_steps.summary`); a line under the
   answer says when one stood in for another. Evaluation runs with one model.
-- One question may make 60 tool calls through the gateway and take 3 minutes. The two specialists do not wait for each
-  other; when the time is over, what one of them has ready is shown.
+- **policy**: each agent has its tools, its tool calls and its tokens for one question in `config/agents`
+  (`harness.application.policy`). Another tool is refused, also when a model asks for it inside `origin_rules`; an
+  agent that has used up its budget stops. Both are written to `ops.security_events`.
+- One question may take 3 minutes. The agents do not wait for each other. When one fails, stops at its budget or runs out
+  of time, the parts of the others are shown with a note on what is missing.
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day

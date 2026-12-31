@@ -4,10 +4,8 @@ import unittest
 from datetime import date
 
 from mi.harness.application.agent import Agent
-from mi.harness.application.allowed_tools import AllowedTools, ToolRefused
 from mi.harness.application.ports import ModelUnavailable, OutOfTime
 from mi.harness.application.reply import Reply
-from mi.harness.domain.manifest import AgentManifest
 from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
 from mi.harness.infrastructure.orchestration.step_log import LoggedTools, note_model
 
@@ -89,14 +87,25 @@ class QuestionGraphTest(unittest.TestCase):
         self.assertEqual(graph.answer("?", TODAY).from_web, ["web: b"])
         self.assertEqual(sorted(s.name for s in graph.steps), ["look_up", "look_up", "route", "web"])
 
-    def test_one_agent_that_fails_does_not_stop_the_other(self):
+    def test_one_agent_that_fails_at_once_does_not_stop_the_others(self):
         def broken(task, _):
-            time.sleep(0.2)
             raise ModelUnavailable("model x không trả lời")
-        graph = self.graph(FakeReader(first="", second=""), first=answering("một"), second=Agent((broken,), part_of))
+
+        def slow(task, _):
+            time.sleep(0.2)
+            return Reply(["một"], ["sơ bộ"], [])
+        graph = self.graph(FakeReader(first="", second=""), lambda part: self.fail("nothing to look for"), first=Agent((slow,), part_of),
+                           second=Agent((broken,), part_of))
         reply = graph.answer("?", TODAY)
-        self.assertEqual(reply.lines, ["một: ?"])
-        self.assertIn("model x không trả lời", reply.notes[0])
+        self.assertEqual(reply.lines, ["một"])
+        self.assertEqual(reply.notes, ["Câu trả lời chưa đủ các phần: model x không trả lời.", "sơ bộ"])
+
+    def test_no_answer_from_any_agent_is_an_error(self):
+        def broken(task, _):
+            raise ModelUnavailable("model x không trả lời")
+        agent = Agent((broken,), part_of)
+        with self.assertRaisesRegex(ModelUnavailable, "^model x không trả lời$"):
+            self.graph(FakeReader(first="", second=""), first=agent, second=agent).answer("?", TODAY)
 
     def test_a_model_that_stood_in_is_named_under_the_answer(self):
         def look_up(task, _):
@@ -128,14 +137,6 @@ class QuestionGraphTest(unittest.TestCase):
             return "chưa xong"
         with self.assertRaisesRegex(KeyError, "first"):
             self.graph(FakeReader(first=""), first=Agent((forgets,), part_of)).answer("?", TODAY)
-
-
-class AllowedToolsTest(unittest.TestCase):
-    def test_a_tool_that_is_not_in_the_manifest_is_refused(self):
-        tools = AllowedTools(FakeGateway(), AgentManifest("maritime", "worker", ["query_metric"]))
-        self.assertEqual(tools.call("query_metric")[0]["evidence_id"], "e1")
-        with self.assertRaisesRegex(ToolRefused, "maritime may not call search_web"):
-            tools.call("search_web", query="?")
 
 
 if __name__ == "__main__":

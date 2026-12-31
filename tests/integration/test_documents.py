@@ -1,5 +1,6 @@
 """Documents on a built database: versions, evidence, index jobs. The index is Qdrant in memory with the hash
 embedder (no model download)."""
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,8 +10,10 @@ import psycopg
 
 from integration import COLLECTION, DB_READY, approve, gateway_connection, ingest_connection, memory_index, run_dataset
 from made_up_sources import RULES_TEXT
+from mi.data_pipeline.application.check_documents import check_documents
 from mi.data_pipeline.application.index_documents import index_documents
 from mi.data_pipeline.infrastructure.postgres.index_queue import PostgresIndexQueue
+from mi.data_pipeline.infrastructure.postgres.loaded_texts import PostgresLoadedTexts
 from mi.data_pipeline.infrastructure.sources import documents
 from mi.data_pipeline.infrastructure.storage.local import LocalStore
 from mi.entrypoints import bootstrap
@@ -69,6 +72,9 @@ class DocumentRunTest(unittest.TestCase):
         current = self.q("""SELECT count(*) FROM doc.document_chunks c JOIN doc.document_versions v USING (version_id)
                             JOIN doc.documents d USING (document_id) WHERE d.canonical_url = %s AND v.is_current""", url)
         self.assertEqual(client.count(COLLECTION).count, current)   # the first version's points were deleted
+        mine = [t for t in PostgresLoadedTexts(self.conn).current() if t.title == "TT thu nghiem"]
+        self.conn.rollback()
+        self.assertTrue(check_documents(mine, index, {hashlib.sha256(f.read_bytes()).hexdigest(): f.name}).complete)
         with gateway_connection() as conn:
             tools = bootstrap.retrieval_tools(conn, lambda: (index, HashEmbedder()))
             hits = tools.search_documents("quy tắc xuất xứ cà phê rang", 3)

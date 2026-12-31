@@ -10,6 +10,7 @@ from mi.shared.application.ports.embedding import Vectors
 from mi.shared.application.ports.vector_index import IndexPoint, ScoredChunk
 
 MIN_PREFETCH = 20
+SCROLL_PAGE = 1000
 BOTH = ("dense", "sparse")            # by meaning and by words
 
 
@@ -35,6 +36,16 @@ class QdrantIndex:
     def set_payload(self, version_id: str, payload: dict[str, Any]) -> None:
         self._client.set_payload(collection_name=self._collection, payload=payload,
                                  points=models.Filter(must=[_equals("version_id", version_id)]))
+
+    def licences(self) -> dict[str, str]:
+        found: dict[str, str] = {}
+        page = None
+        while True:
+            points, page = self._client.scroll(self._collection, limit=SCROLL_PAGE, offset=page,
+                                               with_payload=["license_status"])
+            found |= {str(p.id): (p.payload or {}).get("license_status", "") for p in points}
+            if page is None:
+                return found
 
     def search(self, vectors: Vectors, k: int, *, dataset: str | None = None, tenant: str | None = None,
                document_ids: list[str] | None = None) -> list[ScoredChunk]:

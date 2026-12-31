@@ -1,3 +1,5 @@
 # Export and import figures
 model_role: agent
 tools: [find_codes, query_metric, get_evidence]
+max_tool_calls: 40      # find_codes twice, and a list of 15 lines against another year, with its sources: 34 more
+max_tokens: 20000       # the largest question of the golden set took 3,200

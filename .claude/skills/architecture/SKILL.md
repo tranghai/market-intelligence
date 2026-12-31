@@ -68,7 +68,7 @@ If two answers fit, the function does two things: split it.
 | a use case | port, use case, test with a fake port, adapter, wiring in `bootstrap.py`, command or tool |
 | a data source | class in `data_pipeline/infrastructure/sources`, its name in `CONNECTORS`, `registry/`, a migration |
 | a gateway tool | use case in `retrieval/application`, method on `RetrievalTools`, description in `mcp_server/server.py` |
-| an agent | package in `agents`, `config/agents/<name>.yaml`, `AGENTS` in `bootstrap.py`, `ROUTE` and `AGENTS` in `agents/intake` |
+| an agent | package in `agents`, `config/agents/<name>.yaml` (tools, model, limits), `AGENTS` in `bootstrap.py`, `ROUTE` and `AGENTS` in `agents/intake` |
 | a command | module in `entrypoints/cli` with `add_arguments` and `run`, listed in `COMMANDS` |
 
 Copy the shape of the nearest example: `application/evidence.py` with `infrastructure/postgres/evidence.py`, both in

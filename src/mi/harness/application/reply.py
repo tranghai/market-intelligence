@@ -41,7 +41,7 @@ def bullets(title: str, lines: list[str]) -> str:
 
 
 def joined(replies: list[Reply]) -> Reply:
-    """One reply from those of the specialists, in their order."""
+    """One reply from those of the agents, in their order."""
     return Reply([x for r in replies for x in r.lines], [x for r in replies for x in r.notes],
                  [x for r in replies for x in r.sources], [x for r in replies for x in r.rejected],
                  [x for r in replies for x in r.from_web], any(r.not_loaded for r in replies),

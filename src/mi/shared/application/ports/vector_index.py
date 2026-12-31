@@ -27,6 +27,10 @@ class VectorIndex(Protocol):
 
     def set_payload(self, version_id: str, payload: dict[str, Any]) -> None: ...
 
+    def licences(self) -> dict[str, str]:
+        """The licence status of every stored chunk, by its id."""
+        ...
+
     def search(self, vectors: Vectors, k: int, *, dataset: str | None = None, tenant: str | None = None,
                document_ids: list[str] | None = None) -> list[ScoredChunk]:
         """Best chunks first. Only approved, shared (or the tenant's) and not risky ones."""

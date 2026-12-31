@@ -16,7 +16,7 @@ from langchain_core.callbacks import BaseCallbackHandler, UsageMetadataCallbackH
 from langgraph.graph import END, START, StateGraph
 
 from mi.harness.application.agent import Agent, Task
-from mi.harness.application.ports import ModelUnavailable, QuestionReader
+from mi.harness.application.ports import ModelUnavailable, OutOfTime, QuestionReader
 from mi.harness.application.reply import Reply, joined
 from mi.harness.application.run_record import Step, stand_ins
 from mi.harness.domain.follow_up import Turn, is_faithful
@@ -26,8 +26,10 @@ from mi.harness.infrastructure.time_limit import within
 LIMIT_S = 180                         # for one question
 
 
-class AgentUpdate(TypedDict):
-    replies: Annotated[dict[str, Reply], operator.or_]       # by the name of the agent
+class AgentUpdate(TypedDict, total=False):
+    """By the name of the agent: its reply, or why it has none."""
+    replies: Annotated[dict[str, Reply], operator.or_]
+    failures: Annotated[dict[str, ModelUnavailable], operator.or_]
 
 
 class State(AgentUpdate, total=False):
@@ -74,13 +76,13 @@ class QuestionGraph:
         names = [step.__name__ for step in agent.steps]
         for step, following in zip(agent.steps, [*names[1:], agent.again or END], strict=True):
             graph.add_node(step.__name__, self._log.timed(step.__name__, _with_task(name, step)))
-            graph.add_conditional_edges(step.__name__, _unless_answered(name, following), [following, END])
+            graph.add_conditional_edges(step.__name__, _unless_ended(name, following), [following, END])
         graph.add_edge(START, names[0])
         return graph.compile()
 
     def answer(self, question: str, today: date, earlier: list[Turn] | None = None, limit_s: float = LIMIT_S) -> Reply:
-        """What is ready when the time is over, or when one agent fails, with a note on what is missing. Raises
-        ModelUnavailable when nothing is."""
+        """What is ready when the time is over, with a note on what is missing. Raises ModelUnavailable when nothing
+        is."""
         ready: dict[str, Any] = {}
         replies: dict[str, Reply] = {}
 
@@ -96,7 +98,7 @@ class QuestionGraph:
         reply = ready.get("reply") or joined([replies[name] for name in self._agents if name in replies])
         if failure and not (isinstance(failure, ModelUnavailable) and (reply.lines or reply.notes)):
             raise failure
-        missing = [f"Câu trả lời chưa đủ các phần: {failure}."] if failure else []
+        missing = [_missing(failure)] if failure else []
         swapped = [f"Model {preferred} không trả lời được; {model} làm thay."
                    for preferred, model in stand_ins(self.steps)]
         return replace(reply, notes=[*missing, *reply.notes, *swapped], understood=ready.get("understood"))
@@ -124,20 +126,34 @@ class QuestionGraph:
     def join(self, state: State) -> dict[str, Any]:
         if not state["parts"]:
             return {"reply": Reply([], [self._reader.out_of_scope], [])}
-        return {"reply": joined([state["replies"][name] for name in self._agents if name in state["parts"]])}
+        failures = state["failures"]
+        answered = [name for name in self._agents if name in state["parts"] and name not in failures]
+        if not answered:
+            raise ModelUnavailable("; ".join(dict.fromkeys(map(str, failures.values()))))
+        reply = joined([state["replies"][name] for name in answered])
+        return {"reply": replace(reply, notes=[*map(_missing, failures.values()), *reply.notes])}
 
     def fallback(self, state: State) -> dict[str, Any]:
         found = [self._fallback(state["parts"][name]) for name in self._agents
-                 if name in state["parts"] and state["replies"][name].not_loaded]
+                 if name in state["replies"] and state["replies"][name].not_loaded]
         return {"reply": joined([state["reply"], *found])}
 
 
 def _with_task(agent: str, step: Callable[[Task, Any], Any]) -> Callable[[State], dict[str, Any]]:
     def run(state: State) -> dict[str, Any]:
-        done = step(Task(state["question"], state["parts"][agent], state["today"]), state.get("left"))
+        try:
+            done = step(Task(state["question"], state["parts"][agent], state["today"]), state.get("left"))
+        except OutOfTime:
+            raise
+        except ModelUnavailable as exc:                    # the other agents go on
+            return {"failures": {agent: exc}}
         return {"replies": {agent: done}} if isinstance(done, Reply) else {"left": done}
     return run
 
 
-def _unless_answered(agent: str, following: str) -> Callable[[State], str]:
-    return lambda state: END if agent in state["replies"] else following
+def _unless_ended(agent: str, following: str) -> Callable[[State], str]:
+    return lambda state: END if agent in state["replies"] or agent in state["failures"] else following
+
+
+def _missing(failure: Exception) -> str:
+    return f"Câu trả lời chưa đủ các phần: {failure}."
