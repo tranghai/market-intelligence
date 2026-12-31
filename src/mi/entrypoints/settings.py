@@ -8,6 +8,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REGISTRY_DIR = REPO_ROOT / "registry"
+AGENTS_DIR = REPO_ROOT / "config" / "agents"
 GOLDEN_DIR = REPO_ROOT / "evals" / "golden"
 COSTS_FILE = REPO_ROOT / "evals" / "costs.yaml"
 LOGS_DIR = REPO_ROOT / "logs"

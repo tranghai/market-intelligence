@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
-from datetime import date
 from typing import Any
 
 from mi.agents.evidence.domain.claims import Claim, Sentence, causes, unbacked
@@ -21,27 +20,27 @@ from mi.agents.trade.domain.trade_question import (
     with_owners_of,
     with_period_of,
 )
+from mi.harness.application.agent import Task
 from mi.harness.application.ports import GatewayTools
 
 _AMOUNT = re.compile(r"\d\s*(?:%|tỷ|triệu|nghìn|USD|tấn|chiếc)", re.I)
 
 
-def plan_trade(gateway: GatewayTools, model: TradeModel, question: str, today: date,
-               about_figures: str = "") -> list[TradeQuestion | Ranking]:
+def plan_trade(gateway: GatewayTools, model: TradeModel, task: Task) -> list[TradeQuestion | Ranking]:
     """What to read for the question. Raises PlanRejected when the data cannot answer it.
-    about_figures: the part of the question a model picked out; used if it has the same goods, markets and numbers."""
+    The part about figures is used if it has the same goods and markets as the question."""
+    question = task.question
     codes = gateway.call("find_codes", text=question)
-    part = question_about_figures(question, about_figures)
-    if part != question and _codes(gateway.call("find_codes", text=part)) == _codes(codes):
-        question = part
+    if task.part != question and _codes(gateway.call("find_codes", text=task.part)) == _codes(codes):
+        question = task.part
     goods = {c["code"]: c["name"] for c in codes["commodities"]} or dict([ALL_GOODS])
     markets = dict([WORLD]) | {c["code"]: c["name"] for c in codes["partners"]}
-    plan = model.plan_trade(question, goods, markets, today)
+    plan = model.plan_trade(question, goods, markets, task.today)
     if plan is None:
         raise NotLoaded("Câu này cần loại số liệu hoặc phép tính mà hệ thống chưa có. Hiện trả lời được trị giá, "
                         "lượng, giá bình quân, xếp hạng và tỷ trọng theo mặt hàng, thị trường, cho một tháng hay "
                         "cộng dồn từ đầu năm, so cùng kỳ, và phần của khu vực FDI.")
-    return trade_questions(with_owners_of(with_period_of(plan, question), question), goods, markets, today.year)
+    return trade_questions(with_owners_of(with_period_of(plan, question), question), goods, markets, task.today.year)
 
 
 def question_about_figures(question: str, proposed: str) -> str:

@@ -73,7 +73,7 @@ ignore_decorators = ["@mcp.tool"]
 ignore_names = [
   "list_datasets",                                         # called by name in the gateway
   "may_transform", "cite_only",                            # columns of catalog.dataset_rights
-  "to_read", "about_figures", "about_texts", "drafts", "from_figures", "from_texts",       # keys of the LangGraph state
+  "left",                                                  # a key of the LangGraph state
   "search_documents",                                      # called by name in the gateway, and by the model
   "handle_*", "attrs",                                     # html.parser calls them
   "Visible", "DisplayAlerts", "AutomationSecurity",        # settings of Word
@@ -87,7 +87,7 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "Blocks: loading data, reading it, answering and grading do not know each other; the harness knows no agent"
 type = "layers"
-layers = ["mi.entrypoints", "mi.research", "mi.data_pipeline | mi.retrieval | mi.agents | mi.evaluation", "mi.harness", "mi.shared"]
+layers = ["mi.entrypoints", "mi.data_pipeline | mi.retrieval | mi.agents | mi.evaluation", "mi.harness", "mi.shared"]
 
 [[tool.importlinter.contracts]]
 name = "Blocks: loading and reading data do not need the harness"

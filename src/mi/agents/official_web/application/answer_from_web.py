@@ -4,11 +4,19 @@ Nothing here reaches a calculation: the model only writes, and every number must
 The excerpts are gone once the answer is written; the page itself is linked."""
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from mi.agents.evidence.application.checked_draft import checked_draft, evidence_of
 from mi.agents.evidence.domain.passages import Passage
 from mi.agents.official_web.application.ports import WebWriter
 from mi.harness.application.ports import GatewayTools
 from mi.harness.application.reply import Reply
+
+
+def web_search(gateway: GatewayTools, writer: WebWriter) -> Callable[[str], Reply]:
+    def web(question: str) -> Reply:
+        return answer_from_web(gateway, writer, question)
+    return web
 
 
 def answer_from_web(gateway: GatewayTools, writer: WebWriter, question: str) -> Reply:

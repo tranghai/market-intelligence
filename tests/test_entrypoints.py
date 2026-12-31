@@ -7,8 +7,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from mi.entrypoints import bootstrap
 from mi.entrypoints.cli import COMMANDS, main
-from mi.entrypoints.settings import Settings
+from mi.entrypoints.settings import AGENTS_DIR, Settings
+from mi.retrieval.application.tools import RetrievalTools
+from mi.shared.infrastructure.llm.roles import ROLES
 
 
 class SettingsTest(unittest.TestCase):
@@ -26,6 +29,18 @@ class SettingsTest(unittest.TestCase):
             env.write_text('\ufeff# note\nMI_DB=file\nMI_QDRANT_COLLECTION="c"\n', encoding="utf-8")
             s = Settings.load(env)
             self.assertEqual((s.ingest_dsn, s.qdrant_collection), ("dbname=set", "c"))
+
+
+class ManifestTest(unittest.TestCase):
+    def test_every_manifest_belongs_to_an_agent_and_names_real_tools_and_models(self):
+        names = {path.stem for path in AGENTS_DIR.iterdir()}
+        self.assertEqual(names, {*bootstrap.AGENTS, "official_web"})
+        for manifest in map(bootstrap.agent_manifest, names):
+            self.assertIn(manifest.model_role, ROLES)
+            self.assertEqual([t for t in manifest.tools if not hasattr(RetrievalTools, t)], [], manifest.name)
+
+    def test_only_the_web_agent_may_search_the_web(self):
+        self.assertEqual([n for n in bootstrap.AGENTS if "search_web" in bootstrap.agent_manifest(n).tools], [])
 
 
 class CommandLineTest(unittest.TestCase):

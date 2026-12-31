@@ -1,1 +1,1 @@
-"""Conversations. Standard library only."""
+"""Conversations and what an agent may use. Standard library only."""

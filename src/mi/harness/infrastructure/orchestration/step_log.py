@@ -20,14 +20,14 @@ class StepLog:
         self.steps: list[Step] = []
         self._on_step = on_step
 
-    def timed(self, step: Callable[[Any], dict[str, Any]]) -> Callable[[Any], dict[str, Any]]:
+    def timed(self, name: str, step: Callable[[Any], dict[str, Any]]) -> Callable[[Any], dict[str, Any]]:
         """The step, written down, and not begun when the question has no time left."""
         def run(state: Any) -> dict[str, Any]:
             seconds_left(1)
-            noted, started = Step(step.__name__, datetime.now(UTC)), time.monotonic()
+            noted, started = Step(name, datetime.now(UTC)), time.monotonic()
             self.steps.append(noted)
             if self._on_step:
-                self._on_step(step.__name__)
+                self._on_step(name)
             before = _current.set(noted)
             try:
                 return step(state)

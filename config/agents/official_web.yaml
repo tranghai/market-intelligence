@@ -1,0 +1,3 @@
+# Reviewed official sites, when the loaded data has no answer
+model_role: worker
+tools: [search_web, get_evidence]

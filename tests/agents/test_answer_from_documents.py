@@ -4,6 +4,7 @@ from datetime import date
 
 from mi.agents.evidence.domain.claims import Sentence
 from mi.agents.origin_rules.application.answer_from_documents import answer_from_documents
+from mi.harness.application.agent import Task
 
 TODAY = date(2026, 12, 28)
 
@@ -54,7 +55,7 @@ class FakeSpecialist:
 class AnswerFromDocumentsTest(unittest.TestCase):
     def answer(self, specialist, *searches, question="Quy tắc EVFTA thế nào?"):
         self.gateway = FakeGateway(*searches)
-        return answer_from_documents(self.gateway, specialist, question, TODAY)
+        return answer_from_documents(self.gateway, specialist, Task(question, question, TODAY))
 
     def test_statement_found_in_its_passage_is_shown_with_status_and_source(self):
         reply = self.answer(FakeSpecialist([GOOD]), [NEW])
@@ -101,8 +102,8 @@ class AnswerFromDocumentsTest(unittest.TestCase):
 
     def test_markets_come_from_the_whole_question_even_when_the_part_leaves_them_out(self):
         gateway = FakeGateway([NEW])
-        answer_from_documents(gateway, FakeSpecialist([GOOD]), "Dệt may sang Nhật Bản tăng không, EVFTA quy định gì?",
-                              TODAY, "EVFTA quy định gì?")
+        answer_from_documents(gateway, FakeSpecialist([GOOD]), Task(
+            "Dệt may sang Nhật Bản tăng không, EVFTA quy định gì?", "EVFTA quy định gì?", TODAY))
         self.assertEqual((gateway.asked[0]["query"], gateway.asked[0]["markets"]), ("EVFTA quy định gì?", ["JPN"]))
 
     def test_the_same_detail_in_another_form_is_accepted(self):

@@ -1,9 +1,11 @@
 """What the harness needs from outside, and the errors it understands."""
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Protocol
 
 from mi.harness.application.run_record import FinishedRun, PastRun
+from mi.harness.domain.follow_up import Turn
 
 
 class GatewayTools(Protocol):
@@ -18,6 +20,20 @@ class ModelUnavailable(RuntimeError):
 
 class OutOfTime(ModelUnavailable):
     """The time for one question is over."""
+
+
+class QuestionReader(Protocol):
+    """Reads a question before any agent does. Every method raises ModelUnavailable."""
+    out_of_scope: str                 # what the asker is told when no agent fits
+
+    def restate(self, question: str, earlier: list[Turn]) -> str:
+        """The question so that it can be read without the turns before it."""
+        ...
+
+    def route(self, question: str, today: date) -> dict[str, str]:
+        """The agents the question needs, each with the part of it that agent should answer, to be read alone. The part
+        is empty when the question was not split. No agent: out of scope."""
+        ...
 
 
 class RunStore(Protocol):

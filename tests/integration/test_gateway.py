@@ -23,6 +23,7 @@ from mi.entrypoints.mcp_server.gateway import Gateway
 from mi.entrypoints.mcp_server.server import build_server
 from mi.entrypoints.settings import REGISTRY_DIR, Settings
 from mi.entrypoints.yaml_files import read_yaml
+from mi.harness.application.agent import Task
 from mi.shared.infrastructure.embedding.hashing import HashEmbedder
 
 LAW = """Chương I
@@ -237,8 +238,8 @@ class GatewayToolsTest(unittest.TestCase):
             def write(self, question, passages, problems):
                 number = next(n for n in range(1, 20) if "Quế" in passages.split(f"[{n}] ")[1].split("\n\n")[0])
                 return [Sentence("Không, Thông tư 99/2020/TT-BCT hết hiệu lực từ 10/05/2026.", (number,))]
-        reply = answer_from_documents(gateway, Specialist(), "Quế: dùng Thông tư 99/2020/TT-BCT được không?",
-                                      date(2026, 12, 28))
+        question = "Quế: dùng Thông tư 99/2020/TT-BCT được không?"
+        reply = answer_from_documents(gateway, Specialist(), Task(question, question, date(2026, 12, 28)))
         self.assertEqual(len(reply.lines), 1, reply.rejected)
         self.assertEqual(reply.notes, ["99/2020/TT-BCT đã hết hiệu lực từ 10/05/2026; thay bằng 98/2026/TT-BCT"])
         self.assertIn("https://vbpl.vn/test/old", reply.sources[0])

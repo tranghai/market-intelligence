@@ -20,6 +20,7 @@ from mi.agents.evidence.domain.passages import (
     with_full_numbers,
 )
 from mi.agents.origin_rules.application.ports import DocumentSpecialist
+from mi.harness.application.agent import Agent, Task
 from mi.harness.application.ports import GatewayTools
 from mi.harness.application.reply import Reply
 from mi.shared.domain.legal import agreements_in
@@ -62,21 +63,26 @@ def question_about_texts(question: str, proposed: str) -> str:
     return proposed if proposed.strip() and names_in(proposed) == names_in(question) else question
 
 
-def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist, question: str, today: date,
-                          part: str = "") -> Reply:
-    """part: what a model picked out of the question as its part about texts. The whole question gives the markets."""
-    markets = [p["code"] for p in gateway.call("find_codes", text=question)["partners"]]
-    question = question_about_texts(question, part)
+def origin_rules_agent(gateway: GatewayTools, specialist: DocumentSpecialist) -> Agent:
+    def documents(task: Task, _: None) -> Reply:
+        return answer_from_documents(gateway, specialist, task)
+    return Agent((documents,), question_about_texts)
+
+
+def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist, task: Task) -> Reply:
+    """The whole question gives the markets, its part about texts everything else."""
+    markets = [p["code"] for p in gateway.call("find_codes", text=task.question)["partners"]]
+    question = task.part
     reading = Reading(gateway, question, markets)
     reading.search(question)
     if missing := agreements_without_text(question, reading.passages):
         return Reply([], [f"Hệ thống chưa có văn bản về {', '.join(missing)}."], [], not_loaded=True)
     reading.look_beside(question)
-    specialist.search_more(question, today, numbered(reading.passages), reading.search)
+    specialist.search_more(question, task.today, numbered(reading.passages), reading.search)
     draft, rejected = checked_draft(specialist.write, question, reading.passages, given=question)
     if not draft and not rejected:                     # the model says the passages do not answer the question
         read = len(reading.passages)
-        specialist.search_more(question, today, numbered(reading.passages), reading.search, not_enough=True)
+        specialist.search_more(question, task.today, numbered(reading.passages), reading.search, not_enough=True)
         if len(reading.passages) > read:
             draft, rejected = checked_draft(specialist.write, question, reading.passages, given=question)
     used = [reading.passages[n] for n in dict.fromkeys(n - 1 for s in draft for n in s.claims)]
