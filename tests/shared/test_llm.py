@@ -5,7 +5,7 @@ import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from mi.shared.infrastructure.llm.chat import complete
-from mi.shared.infrastructure.llm.roles import DEFAULT_MODELS, LLMConfigError, all_settings, settings_for
+from mi.shared.infrastructure.llm.roles import DEFAULT_MODELS, ROLES, LLMConfigError, settings_for
 
 
 class LLMSettingsTest(unittest.TestCase):
@@ -16,7 +16,7 @@ class LLMSettingsTest(unittest.TestCase):
 
     def test_switch_all_roles_to_claude(self):
         env = {"MI_LLM_PROVIDER": "anthropic"}
-        got = {s.role: (s.provider, s.model, s.base_url) for s in all_settings(env)}
+        got = {s.role: (s.provider, s.model, s.base_url) for s in (settings_for(r, env) for r in ROLES)}
         self.assertEqual(got["agent"], ("anthropic", "claude-opus-5-5", None))
         self.assertEqual(got["worker"], ("anthropic", "claude-sonnet-5-5", None))
 
@@ -37,7 +37,7 @@ class LLMSettingsTest(unittest.TestCase):
                          ("ollama", DEFAULT_MODELS["ollama"]["agent"], "http://localhost:11434/v1"))
         self.assertTrue(s.api_key)
         env = {"MI_LLM_PROVIDER": "ollama", "MI_JUDGE_PROVIDER": "nim", "OLLAMA_WORKER_MODEL": "qwen3.5:9b"}
-        self.assertEqual([(r.provider, r.model) for r in all_settings(env)][1:],
+        self.assertEqual([(r.provider, r.model) for r in (settings_for(role, env) for role in ROLES)][1:],
                          [("ollama", "qwen3.5:9b"), ("nim", DEFAULT_MODELS["nim"]["judge"])])
 
     def test_openai_needs_its_own_key(self):

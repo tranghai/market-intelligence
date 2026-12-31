@@ -9,7 +9,7 @@ from uuid import UUID
 from psycopg import Connection
 
 from mi.harness.application.reply import Reply, shown
-from mi.harness.application.run_record import FinishedRun, PastRun, Step
+from mi.harness.application.run_record import FinishedRun, ModelUse, PastRun, Step
 
 _RUN = """
 INSERT INTO research.research_runs
@@ -21,8 +21,8 @@ INSERT INTO research.research_tasks (run_id, agent_role, objective, output, stat
 VALUES (%s, 'question', %s, %s, %s, %s, %s) RETURNING task_id"""
 
 _STEP = """
-INSERT INTO research.agent_steps (task_id, step_no, node_name, started_at, duration_ms)
-VALUES (%s, %s, %s, %s, %s) RETURNING step_id"""
+INSERT INTO research.agent_steps (task_id, step_no, node_name, summary, started_at, duration_ms)
+VALUES (%s, %s, %s, %s, %s, %s) RETURNING step_id"""
 
 _TOOL = """
 INSERT INTO research.tool_calls
@@ -73,7 +73,7 @@ class PostgresRuns:
         return [PastRun(question, at, float(seconds), answer) for question, at, seconds, answer in rows]
 
     def _save_step(self, task_id: Any, number: int, step: Step) -> None:
-        step_id = self._one(_STEP, task_id, number, step.name, step.started_at, step.ms)
+        step_id = self._one(_STEP, task_id, number, step.name, _models(step), step.started_at, step.ms)
         for use in step.tools:
             self._conn.execute(_TOOL, (step_id, use.tool, json.dumps(use.arguments, default=str),
                                        json.dumps(use.evidence_ids), "error" if use.error else "ok", use.error, use.ms))
@@ -89,3 +89,11 @@ class PostgresRuns:
 
     def _one(self, sql: str, *values: Any) -> Any:
         return self._conn.execute(sql, values).fetchone()[0]
+
+
+def _models(step: Step) -> str | None:
+    """Which models the step asked, in order: "a: OpenAIRateLimitError; b instead of a"."""
+    def written(use: ModelUse) -> str:
+        return (use.model + (f" instead of {use.instead_of}" if use.instead_of else "")
+                + (f": {use.error}" if use.error else ""))
+    return "; ".join(map(written, step.models)) or None

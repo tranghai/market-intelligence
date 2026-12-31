@@ -5,8 +5,9 @@
     NIM_AGENT_MODEL=...            # the model each provider uses for each role
 
 Roles: agent (lead agent and brief writer), worker (sub-agents that read and extract), judge (RAGAS judge; keep it
-fixed across eval runs so scores stay comparable). A provider that fails is reported, never swapped for another
-one: a silent switch would change the model behind a brief or an eval run."""
+fixed across eval runs so scores stay comparable). When a model does not answer, another one of the same provider may
+take over (config/models.yaml); the answer then says so. Evaluation runs keep one model, and no call moves to another
+provider by itself."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -73,7 +74,3 @@ def settings_for(role: str, env: Mapping[str, str]) -> RoleSettings:
     # Ollama ignores the key, but OpenAI clients want one.
     return RoleSettings(role, provider, model, key_name, base_url,
                         api_key="ollama" if key_name is None else env.get(key_name) or None)
-
-
-def all_settings(env: Mapping[str, str]) -> list[RoleSettings]:
-    return [settings_for(r, env) for r in ROLES]

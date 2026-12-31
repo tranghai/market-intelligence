@@ -1,4 +1,4 @@
-"""Which steps a question went through, how long each took and which tools it used."""
+"""Which steps a question went through, how long each took, and which tools and models it used."""
 from __future__ import annotations
 
 import time
@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from mi.harness.application.ports import GatewayTools
-from mi.harness.application.run_record import Step, ToolUse
+from mi.harness.application.run_record import ModelUse, Step, ToolUse
 from mi.harness.infrastructure.time_limit import seconds_left
 
 _current: ContextVar[Step | None] = ContextVar("current_step", default=None)
@@ -35,6 +35,12 @@ class StepLog:
                 _current.reset(before)
                 noted.ms = round((time.monotonic() - started) * 1000)
         return run
+
+
+def note_model(model: str, instead_of: str | None, error: str | None = None) -> None:
+    """In the step that runs now; outside a question nothing is kept."""
+    if step := _current.get():
+        step.models.append(ModelUse(model, instead_of, error))
 
 
 class LoggedTools:

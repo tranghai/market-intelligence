@@ -18,7 +18,7 @@ from langgraph.graph import END, START, StateGraph
 from mi.harness.application.agent import Agent, Task
 from mi.harness.application.ports import ModelUnavailable, QuestionReader
 from mi.harness.application.reply import Reply, joined
-from mi.harness.application.run_record import Step
+from mi.harness.application.run_record import Step, stand_ins
 from mi.harness.domain.follow_up import Turn, is_faithful
 from mi.harness.infrastructure.orchestration.step_log import StepLog
 from mi.harness.infrastructure.time_limit import within
@@ -94,12 +94,12 @@ class QuestionGraph:
 
         failure = within(limit_s, run)
         reply = ready.get("reply") or joined([replies[name] for name in self._agents if name in replies])
-        if failure is None:
-            return replace(reply, understood=ready.get("understood"))
-        if not isinstance(failure, ModelUnavailable) or not (reply.lines or reply.notes):
+        if failure and not (isinstance(failure, ModelUnavailable) and (reply.lines or reply.notes)):
             raise failure
-        return replace(reply, notes=[f"Câu trả lời chưa đủ các phần: {failure}.", *reply.notes],
-                       understood=ready.get("understood"))
+        missing = [f"Câu trả lời chưa đủ các phần: {failure}."] if failure else []
+        swapped = [f"Model {preferred} không trả lời được; {model} làm thay."
+                   for preferred, model in stand_ins(self.steps)]
+        return replace(reply, notes=[*missing, *reply.notes, *swapped], understood=ready.get("understood"))
 
     @property
     def steps(self) -> list[Step]:

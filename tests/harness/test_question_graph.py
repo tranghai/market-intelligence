@@ -9,7 +9,7 @@ from mi.harness.application.ports import ModelUnavailable, OutOfTime
 from mi.harness.application.reply import Reply
 from mi.harness.domain.manifest import AgentManifest
 from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
-from mi.harness.infrastructure.orchestration.step_log import LoggedTools
+from mi.harness.infrastructure.orchestration.step_log import LoggedTools, note_model
 
 TODAY = date(2026, 12, 31)
 
@@ -97,6 +97,25 @@ class QuestionGraphTest(unittest.TestCase):
         reply = graph.answer("?", TODAY)
         self.assertEqual(reply.lines, ["một: ?"])
         self.assertIn("model x không trả lời", reply.notes[0])
+
+    def test_a_model_that_stood_in_is_named_under_the_answer(self):
+        def look_up(task, _):
+            note_model("a", None, "RateLimitError")
+            note_model("b", "a")
+            note_model("b", "a")
+            note_model("b", "c")
+            return Reply(["một"], ["sơ bộ"], [])
+        graph = self.graph(FakeReader(first=""), first=Agent((look_up,), part_of))
+        self.assertEqual(graph.answer("?", TODAY).notes, ["sơ bộ", "Model a không trả lời được; b làm thay.",
+                                                              "Model c không trả lời được; b làm thay."])
+        self.assertEqual([(u.model, u.error) for u in graph.steps[1].models][:2], [("a", "RateLimitError"), ("b", None)])
+
+    def test_a_preferred_model_that_answers_later_is_no_stand_in(self):
+        def look_up(task, _):
+            note_model("a", None, "RateLimitError")
+            note_model("a", None)
+            return Reply(["một"], [], [])
+        self.assertEqual(self.graph(FakeReader(first=""), first=Agent((look_up,), part_of)).answer("?", TODAY).notes, [])
 
     def test_nothing_ready_in_time_is_an_error(self):
         def slow(task, _):

@@ -1,6 +1,7 @@
 # Target architecture: an agent harness
 
-Status, 31 December 2026: step 1 is built, on the branch `enterprise-harness`; the rest is proposed. What runs today is in
+Status, 31 December 2026: steps 1 (branch `enterprise-harness`) and 2 (branch `harness-models`) are built; the rest
+is proposed. What runs today is in
 [architecture.md](architecture.md).
 
 The reference is *Enterprise Multi-Agent Framework, Harness Architecture* (10 pages, vendor-neutral). It says itself that
@@ -16,7 +17,7 @@ a change to the engine. The three agents for maritime, e-commerce and food servi
 | --- | --- | --- | --- |
 | Interaction | command line, chat, MCP server | | HTTP API, streaming of an answer, sign-in |
 | Control | registry of datasets and rights, settings in one place, manifest of each agent | models by role in `.env`, fixed for a run; tools allowed for each agent, a refusal not yet recorded | policy with approval, versions of prompts |
-| Execution | router, parallel specialists, graph (LangGraph), one tool agent | retry once, time limit of 3 minutes | model fallback, checkpoint and resume, cancel, supervisor with a report |
+| Execution | router, parallel specialists, graph (LangGraph), one tool agent, model fallback | time limit of 3 minutes | checkpoint and resume, cancel, supervisor with a report |
 | Data | PostgreSQL, Qdrant, MinIO, evidence, tenant isolation | history of a chat | long-term memory, stored reports |
 | Assurance | check of every number and article, golden set, traces, audit of tool calls, hidden secrets | injection check on loaded texts, cost after the fact | token and cost budget, approval by a person, adversarial tests, metrics, threat model |
 
@@ -95,9 +96,8 @@ lowers the score is not merged.
 | 6. Product | HTTP API with streaming, sign-in, a brief written by a supervisor, approval before it is published | two users of two tenants cannot see each other's runs; no brief is published without an approval |
 | 7. Assurance | adversarial set, security and resilience tests, metrics, threat model, decision records | a prompt hidden in a document cannot make an agent call a tool or drop a source |
 
-Step 2 changes a decision written in `shared/infrastructure/llm/roles.py`: a failing model is reported, never swapped,
-because a silent switch hides which model wrote an answer. The fallback therefore is never silent, and evaluation runs keep
-one fixed model.
+Step 2 changed an earlier decision: a failing model was reported, never swapped, because a silent switch hides which model
+wrote an answer. The fallback therefore is never silent, stays with one provider, and evaluation runs keep one fixed model.
 
 ## Left out, and what would bring it in
 

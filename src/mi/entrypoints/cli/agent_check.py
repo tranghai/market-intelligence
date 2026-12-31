@@ -17,6 +17,7 @@ import time
 from collections import Counter
 from dataclasses import asdict
 from datetime import date, datetime
+from functools import partial
 from pathlib import Path
 from statistics import median
 
@@ -44,7 +45,8 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
     questions = [q for q in golden_questions(date.today())
                  if (not args.only or q.id in args.only) and q.id not in {a.id for a in kept}]
     search = bootstrap.search_parts(settings)
-    answers = check_agent(questions, lambda: bootstrap.question_graph(settings, web=False, search=search),
+    agent = partial(bootstrap.question_graph, settings, web=False, search=search, one_model=True)
+    answers = check_agent(questions, agent,
                           bootstrap.answer_judge(settings) if args.judge else None)
     keep.parent.mkdir(parents=True, exist_ok=True)
     silent = 0

@@ -180,6 +180,9 @@ flowchart LR
   legal texts, except that details from the question do not count as proof. The answer says first that the loaded data
   has none, and shows the web part apart. The text of the pages is not stored, nor sent to the trace. The FTA specialist
   cannot search the web.
+- **models**: `harness.infrastructure.llm.model_chain` asks the model in `.env` first and those in `config/models.yaml`
+  after it. Each step keeps which models it asked and why one failed (`research.agent_steps.summary`); a line under the
+  answer says when one stood in for another. Evaluation runs with one model.
 - One question may make 60 tool calls through the gateway and take 3 minutes. The two specialists do not wait for each
   other; when the time is over, what one of them has ready is shown.
 

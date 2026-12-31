@@ -248,7 +248,12 @@ Every setting is in `.env`; no code changes. NVIDIA NIM is the default.
 With Ollama, set the Windows environment variable `OLLAMA_CONTEXT_LENGTH=16384` and restart Ollama:
 its OpenAI-style API cannot set the context length per request, and a short one cuts the retrieved
 passages without an error. A 4B model is meant for trying things out; keep the judge on NIM so eval
-scores stay comparable. A provider that fails is reported; the code never switches to another one by itself.
+scores stay comparable.
+
+When a model refuses (429), hangs for 40 seconds, is gone or answers in a wrong form, the next one in
+`config/models.yaml` takes over, and a line under the answer names both. The model that failed is asked last for the next
+2 minutes. When all are busy, the system waits 15 seconds and asks them once more. Every model in that file is of the
+same provider as the one in `.env`: no question goes to another provider by itself. `agent-check` uses one model only.
 
 Then check that each role answers:
 
@@ -256,7 +261,7 @@ Then check that each role answers:
 python scripts\llm_check.py
 ```
 
-It prints each role's provider and model, then `OK` or `FAIL` with the error for each: a short answer, then what
+It prints the model of each role and those that may take over, then `OK` or `FAIL` with the error for each: a short answer, then what
 the agents need from that role: JSON that follows a schema (agent, judge) or a tool call (worker). With OpenAI keep
 `gpt-6-luna` as the worker: the larger GPT-6 models do not call tools through this API.
 NIM does not offer every catalog model to every key, and it retires models often (HTTP 410

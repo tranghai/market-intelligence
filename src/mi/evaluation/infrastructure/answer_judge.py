@@ -1,10 +1,10 @@
 """A second model reads an answer next to the approved one."""
 from __future__ import annotations
 
-from langchain_openai import ChatOpenAI
 from pydantic import BaseModel
 
 from mi.evaluation.application.check_agent import GoldenQuestion, Verdict
+from mi.harness.infrastructure.llm.model_chain import ModelChain
 from mi.harness.infrastructure.llm.structured_chat import ask, tag
 
 JUDGE = """Bạn chấm câu trả lời của một hệ thống về xuất nhập khẩu và quy tắc xuất xứ của Việt Nam.
@@ -24,11 +24,11 @@ class VerdictReply(BaseModel):
 
 
 class LangChainJudge:
-    def __init__(self, chat: ChatOpenAI):
-        self._chat = chat
+    def __init__(self, models: ModelChain):
+        self._models = models
 
     def __call__(self, question: GoldenQuestion, answer: str) -> Verdict:
         parts = [tag("question", question.question), tag("approved", question.answer), tag("rules", question.rules),
                  tag("answer", answer)]
-        reply = ask(self._chat, VerdictReply, JUDGE, "\n".join(parts))
+        reply = ask(self._models, VerdictReply, JUDGE, "\n".join(parts))
         return Verdict(reply.correct, reply.reason)
