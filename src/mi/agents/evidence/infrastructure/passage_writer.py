@@ -14,7 +14,6 @@ class StatementReply(BaseModel):
 
 
 class DocumentReply(BaseModel):
-    answered: bool
     statements: list[StatementReply]
 
 
@@ -25,5 +24,4 @@ def write_about(models: ModelChain, instructions: str, question: str, passages: 
     if problems:
         parts.append(tag("problems", "\n".join(problems)))
     reply = ask(models, DocumentReply, instructions, "\n".join(parts))
-    statements = reply.statements if reply.answered else []
-    return [Sentence(s.text.replace("**", ""), tuple(s.passages)) for s in statements]
+    return [Sentence(s.text.replace("**", ""), tuple(s.passages)) for s in reply.statements]

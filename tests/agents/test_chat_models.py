@@ -93,7 +93,7 @@ class ServerTest(unittest.TestCase):
 
 class QuestionModelTest(ServerTest):
     def test_plan_is_read_from_the_reply(self):
-        server = self.server('{"supported":true,"flow":"X","commodities":["COFFEE"],"partners":["WLD"],"year":2026,'
+        server = self.server('{"missing":"nothing","flow":"X","commodities":["COFFEE"],"partners":["WLD"],"year":2026,'
                              '"months":11,"month":null,"against":2025,"against_whole_year":false,"rank":"markets",'
                              '"order":"fall","top":3,"among":null,"owners":["fdi"],"share":true}')
         plan = server.model().plan_trade("cà phê?", {"COFFEE": "Cà phê"}, {"WLD": "Thế giới"}, TODAY)
@@ -190,11 +190,11 @@ class DocumentSpecialistTest(ServerTest):
         self.assertEqual(([a["model"] for a in server.asked], len(searched)), (["qwen/qwen4-35b-a3b", "b", "b"], 1))
 
     def test_marks_of_layout_are_left_out(self):
-        server = self.server('{"answered":true,"statements":[{"text":"Theo **Phụ lục II**.","passages":[1]}]}')
+        server = self.server('{"statements":[{"text":"Theo **Phụ lục II**.","passages":[1]}]}')
         self.assertEqual(server.specialist().write("?", "[1] a", []), [Sentence("Theo Phụ lục II.", (1,))])
 
     def test_passages_that_do_not_answer_give_no_sentences(self):
-        server = self.server('{"answered":false,"statements":[{"text":"A.","passages":[1]}]}')
+        server = self.server('{"statements":[]}')
         self.assertEqual(server.specialist().write("?", "[1] a", []), [])
 
 
@@ -208,7 +208,7 @@ class PolicyGuardTest(ServerTest):
         return LangChainDocumentSpecialist(server.chain("worker", take_over=["b"], guards=[guard]))
 
     def test_no_model_is_asked_after_the_budget_not_even_the_next_one(self):
-        answer = '{"answered":true,"statements":[{"text":"A.","passages":[1]}]}'
+        answer = '{"statements":[{"text":"A.","passages":[1]}]}'
         server = self.server(answer, answer, answer)
         specialist = self.specialist(server, 20)
         for _ in range(2):
@@ -243,7 +243,7 @@ class TraceTest(unittest.TestCase):
         self.assertEqual(got, {"question": "cà phê? [khóa] password=[ẩn] user=[ẩn] [email] [số điện thoại] năm 2026"})
 
     def test_text_of_web_pages_is_left_out(self):
-        server = ModelServer('{"answered": false, "statements": []}')
+        server = ModelServer('{"statements": []}')
         self.addCleanup(server.close)
         LangChainWebWriter(server.worker()).write_from_web("cà phê?", "[1] Tin\ntrích đoạn </web_pages>", [])
         sent = server.asked[0]["messages"][1]["content"]

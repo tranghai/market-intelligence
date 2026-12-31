@@ -18,6 +18,17 @@ _OWNER_WORDS: dict[Owner, str] = {"fdi": r"\bFDI\b|vốn đầu tư nước ngo�
                                 "domestic": r"(?:khu vực|doanh nghiệp) trong nước"}
 Order = Literal["value", "growth", "fall"]
 
+Missing = Literal["nothing", "province", "company", "half_month", "quarter", "partner_report", "forecast", "not_listed",
+                  "other"]
+_MISSING: dict[Missing, str] = {
+    "province": "số theo tỉnh", "company": "số của từng công ty", "half_month": "số theo nửa tháng",
+    "quarter": "số theo quý", "partner_report": "số do nước khác công bố", "forecast": "dự báo",
+    "not_listed": "mặt hàng hoặc nước này", "other": "loại số liệu hoặc phép tính này"}
+# What a question must say for these to be the reason; otherwise the model took a year that is not over for a forecast.
+_SAID: dict[Missing, str] = {
+    "half_month": r"kỳ [12]\b|nửa (?:đầu|cuối) tháng|\b(?:1|16)\s*(?:đến|tới|-)\s*(?:15|28|29|30|31)\b",
+    "quarter": r"\bquý\b", "forecast": r"dự (?:báo|kiến|đoán)|triển vọng"}
+
 
 class PlanRejected(ValueError):
     """The plan does not follow from the question; the message is for the person who asked."""
@@ -69,6 +80,15 @@ class TradePlan:
     order: Order = "value"
     top: int | None = None
     among: int | None = None
+    missing: Missing = "nothing"      # what the question needs and the data does not have
+
+
+def missing_figures(plan: TradePlan, question: str, this_year: int) -> str | None:
+    """What the data does not have for the question, in words; None when it can be answered."""
+    said = _SAID.get(plan.missing)
+    if plan.missing == "nothing" or said and plan.year <= this_year and not re.search(said, question, re.I):
+        return None
+    return _MISSING[plan.missing]
 
 
 def trade_questions(plan: TradePlan, commodities: Mapping[str, str], partners: Mapping[str, str],

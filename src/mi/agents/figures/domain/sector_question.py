@@ -74,7 +74,7 @@ def sector_question(plan: SectorPlan, offered: Mapping[str, Indicator], countrie
     if len(codes) > MAX_INDICATORS or len(plan.periods) > MAX_PERIODS:
         raise PlanRejected(f"Mỗi lần chỉ trả lời được tối đa {MAX_INDICATORS} chỉ số ngành và {MAX_PERIODS} kỳ. "
                            "Bạn hãy tách câu hỏi.")
-    periods = tuple(dict.fromkeys(_as_worded(p, question) for p in plan.periods))
+    periods = _named(tuple(dict.fromkeys(_as_worded(p, question) for p in plan.periods)), question)
     if not all(_exists(p) for p in periods):
         raise PlanRejected("Không xác định được kỳ số liệu trong câu hỏi.")
     if late := [p for p in periods if p.year > this_year]:
@@ -82,6 +82,13 @@ def sector_question(plan: SectorPlan, offered: Mapping[str, Indicator], countrie
     indicators = tuple(offered[c] for c in codes)
     counted = {code: name for code, name in countries.items() if any(code in i.geos for i in indicators)}
     return SectorQuestion(indicators, counted, periods, plan.every_year and not periods)
+
+
+def _named(periods: tuple[AskedPeriod, ...], question: str) -> tuple[AskedPeriod, ...]:
+    """Without the year before that "so với cùng kỳ" compares with: the published growth already does."""
+    if "cùng kỳ" not in question.lower():
+        return periods
+    return tuple(p for p in periods if str(p.year) in question) or periods
 
 
 def _as_worded(period: AskedPeriod, question: str) -> AskedPeriod:

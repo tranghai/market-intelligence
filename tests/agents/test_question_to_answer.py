@@ -1,6 +1,7 @@
 """A question from words to a checked answer, with a made-up model and made-up figures."""
 import time
 import unittest
+from dataclasses import replace
 from datetime import date
 
 from agents.test_answer_from_documents import FakeSpecialist, legal_hit
@@ -59,13 +60,14 @@ class FakeGateway:
 
 
 PLAN = TradePlan("X", ("COFFEE",), ("DEU",), 2026, 2025, 11)
+NO_FIGURES = replace(PLAN, missing="province")
 
 
 class FakeModel:
     out_of_scope = "Câu hỏi nằm ngoài phạm vi"
 
     def __init__(self, *drafts, route="numbers", plan=PLAN, about_texts="", about_figures="", restated=None, labels=None,
-                 sector_plan=None):
+                 sector_plan=NO_FIGURES):
         self.labels, self.sector_plan, self.offered = labels or {}, sector_plan, None
         self.restated = restated
         self.about_texts, self.about_figures, self.planned = about_texts, about_figures, []
@@ -149,9 +151,25 @@ class QuestionGraphTest(GraphTest):
         self.assertIn("ngoài phạm vi", reply.notes[0])
 
     def test_question_the_data_cannot_answer_is_refused(self):
-        reply = self.ask(FakeModel(plan=None))
+        reply = self.ask(FakeModel(plan=NO_FIGURES))
         self.assertEqual(reply.lines, [])
         self.assertIn("chưa có", reply.notes[0])
+
+    def test_a_reason_the_question_does_not_give_is_no_reason(self):
+        for missing in ("forecast", "quarter", "half_month"):
+            model = FakeModel(GOOD, plan=replace(PLAN, missing=missing))
+            self.assertEqual(self.ask(model, question="Xuất khẩu cà phê sang Đức cả năm 2026?").lines, [GOOD[0].text], missing)
+        for question, missing in (("Dự báo xuất khẩu cà phê năm 2026?", "forecast"), ("Xuất khẩu quý 3/2026?", "quarter"),
+                                  ("Xuất khẩu kỳ 1 tháng 3/2026 (1 đến 15/3)?", "half_month"), ("?", "other")):
+            reply = self.ask(FakeModel(plan=replace(PLAN, missing=missing)), question=question)
+            self.assertEqual((reply.lines, reply.not_loaded), ([], True), question)
+        reply = self.ask(FakeModel(plan=replace(PLAN, missing="forecast", year=2028)), question="Xuất khẩu năm 2028?")
+        self.assertIn("chưa có dự báo", reply.notes[0])
+
+    def test_a_draft_that_says_figures_are_missing_is_sent_back(self):
+        model = FakeModel([GOOD[0], Sentence("Dữ liệu không cung cấp mức tăng của khu vực FDI.", (1,))], GOOD)
+        self.assertEqual(self.ask(model).lines, [GOOD[0].text])
+        self.assertIn("thiếu số liệu", model.told[1][1][0])
 
     def test_no_names_means_all_goods_to_the_world(self):
         model = FakeModel(GOOD, plan=TradePlan("X", ("TOTAL",), ("WLD",), 2026, 2025, None))
@@ -185,7 +203,7 @@ class QuestionGraphTest(GraphTest):
 
     def test_one_part_that_cannot_be_answered_does_not_stop_the_other(self):
         specialist = FakeSpecialist([Sentence("Tra Điều 5.", (1,))])
-        reply = self.ask(FakeModel(route="numbers_and_documents", plan=None), FakeGateway(), specialist)
+        reply = self.ask(FakeModel(route="numbers_and_documents", plan=NO_FIGURES), FakeGateway(), specialist)
         self.assertEqual(reply.lines, ["Tra Điều 5."])
         self.assertIn("chưa có", reply.notes[0])
 
@@ -255,7 +273,7 @@ class WebTest(GraphTest):
         return self.ask(model, self.gateway, FakeSpecialist(web=drafts), question, web=True)
 
     def test_figures_that_are_not_loaded_are_looked_for_on_the_web_and_kept_apart(self):
-        reply = self.ask_web(FakeModel(plan=None), [self.FROM_WEB])
+        reply = self.ask_web(FakeModel(plan=NO_FIGURES), [self.FROM_WEB])
         self.assertEqual((reply.lines, reply.from_web), ([], [self.FROM_WEB.text]))
         self.assertIn("chưa có", reply.notes[0])                       # says first that the data has no answer
         self.assertEqual(reply.sources, ["Hải quan w1"])
@@ -272,12 +290,12 @@ class WebTest(GraphTest):
     def test_number_that_is_not_in_the_excerpt_is_refused(self):
         for text in ("Đồng Nai xuất khẩu 25,3 tỷ USD.", "Đồng Nai xuất khẩu 23,5 triệu USD năm 2024."):
             wrong = [Sentence(text, (1,))]
-            reply = self.ask_web(FakeModel(plan=None), wrong, wrong)
+            reply = self.ask_web(FakeModel(plan=NO_FIGURES), wrong, wrong)
             self.assertEqual((reply.from_web, reply.sources), ([], []))
         self.assertIn("không thấy câu trả lời", reply.notes[-1])
 
     def test_year_of_the_question_is_not_proof_of_the_year_of_the_page(self):
-        reply = self.ask_web(FakeModel(plan=None), *[[Sentence("Năm 2025 Đồng Nai xuất khẩu 23,5 tỷ USD.", (1,))]] * 2,
+        reply = self.ask_web(FakeModel(plan=NO_FIGURES), *[[Sentence("Năm 2025 Đồng Nai xuất khẩu 23,5 tỷ USD.", (1,))]] * 2,
                              question="Xuất khẩu của Đồng Nai năm 2025?")
         self.assertEqual(reply.from_web, [])
 
@@ -287,7 +305,7 @@ class WebTest(GraphTest):
                 if tool == "search_web":
                     raise RuntimeError("đã dùng hết 40 lượt tìm web hôm nay")
                 return super().call(tool, **args)
-        reply = self.ask_web(FakeModel(plan=None), gateway=Refused())
+        reply = self.ask_web(FakeModel(plan=NO_FIGURES), gateway=Refused())
         self.assertIn("đã dùng hết 40 lượt", reply.notes[-1])
 
 

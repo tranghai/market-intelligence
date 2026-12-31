@@ -9,14 +9,14 @@ from pydantic import BaseModel, create_model
 
 from mi.agents.evidence.domain.claims import Sentence
 from mi.agents.figures.domain.sector_question import AskedPeriod, Indicator, SectorPlan
-from mi.agents.figures.domain.trade_question import Order, Owner, TradePlan
+from mi.agents.figures.domain.trade_question import Missing, Order, Owner, TradePlan
 from mi.agents.figures.infrastructure.prompts import PLAN, PLAN_SECTORS, WRITE
 from mi.harness.infrastructure.llm.model_chain import ModelChain
 from mi.harness.infrastructure.llm.structured_chat import ask, tag
 
 
 class PlanReply(BaseModel):
-    supported: bool
+    missing: Missing
     flow: Literal["X", "M"]
     year: int
     months: int | None
@@ -59,18 +59,16 @@ class LangChainFiguresModel:
         self._careful, self._quick = careful, quick
 
     def plan_trade(self, question: str, commodities: Mapping[str, str], partners: Mapping[str, str],
-                   today: date) -> TradePlan | None:
+                   today: date) -> TradePlan:
         offered = "\n".join(tag(name, "\n".join(f"{code}: {text}" for code, text in codes.items()))
                             for name, codes in (("commodities", commodities), ("partners", partners)))
         # The schema itself lists the codes, so the server cannot return another one.
         schema = create_model("PlanReply", __base__=PlanReply, commodities=(list[Literal[tuple(commodities)]], ...),
                               partners=(list[Literal[tuple(partners)]], ...))
         plan = ask(self._careful, schema, PLAN, f"Hôm nay: {today}\n{offered}\n{tag('question', question)}")
-        if not plan.supported:
-            return None
         return TradePlan(plan.flow, tuple(plan.commodities), tuple(plan.partners), plan.year, plan.against, plan.months,
                          plan.month, plan.against_whole_year, tuple(plan.owners), plan.share, plan.rank, plan.order,
-                         plan.top, plan.among)
+                         plan.top, plan.among, plan.missing)
 
     def plan_sectors(self, question: str, indicators: Mapping[str, Indicator], today: date) -> SectorPlan:
         offered = "\n".join(f"{i.code} ({', '.join(i.sectors)}): {i.name}{f'. {i.counts}' if i.counts else ''}"

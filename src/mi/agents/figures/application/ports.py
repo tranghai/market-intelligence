@@ -14,8 +14,8 @@ class FiguresModel(Protocol):
     """Every method raises ModelUnavailable."""
 
     def plan_trade(self, question: str, commodities: Mapping[str, str], partners: Mapping[str, str],
-                   today: date) -> TradePlan | None:
-        """What to read, chosen from the codes given. None: the question needs other figures or another calculation."""
+                   today: date) -> TradePlan:
+        """What to read, chosen from the codes given, or what the question needs that the data does not have."""
         ...
 
     def plan_sectors(self, question: str, indicators: Mapping[str, Indicator], today: date) -> SectorPlan:
