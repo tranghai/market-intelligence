@@ -183,8 +183,11 @@ flowchart LR
 - **models**: `harness.infrastructure.llm.model_chain` asks the model in `.env` first and those in `config/models.yaml`
   after it. Each step keeps which models it asked and why one failed (`research.agent_steps.summary`); a line under the
   answer says when one stood in for another. Evaluation runs with one model.
-- One question may make 60 tool calls through the gateway and take 3 minutes. The two specialists do not wait for each
-  other; when the time is over, what one of them has ready is shown.
+- **policy**: each agent has its tools, its tool calls and its tokens for one question in `config/agents`
+  (`harness.application.policy`). Another tool is refused, also when a model asks for it inside the FTA specialist; an
+  agent that has used up its budget stops. Both are written to `ops.security_events`.
+- One question may take 3 minutes. The agents do not wait for each other. When one fails, stops at its budget or runs out
+  of time, the parts of the others are shown with a note on what is missing.
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day
