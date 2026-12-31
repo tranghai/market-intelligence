@@ -1,7 +1,7 @@
 # Target architecture: an agent harness
 
-Status, 31 December 2026: steps 1 (branch `enterprise-harness`) and 2 (branch `harness-models`) are built; the rest
-is proposed. What runs today is in
+Status, 31 December 2026: steps 1 to 3 are built, on the branches `enterprise-harness`, `harness-models` and
+`harness-policy`; the rest is proposed. What runs today is in
 [architecture.md](architecture.md).
 
 The reference is *Enterprise Multi-Agent Framework, Harness Architecture* (10 pages, vendor-neutral). It says itself that
@@ -16,13 +16,13 @@ a change to the engine. The three agents for maritime, e-commerce and food servi
 | Plane | Yes, today | Partly | Missing |
 | --- | --- | --- | --- |
 | Interaction | command line, chat, MCP server | | HTTP API, streaming of an answer, sign-in |
-| Control | registry of datasets and rights, settings in one place, manifest of each agent | models by role in `.env`, fixed for a run; tools allowed for each agent, a refusal not yet recorded | policy with approval, versions of prompts |
+| Control | registry of datasets and rights, settings in one place, manifest and policy of each agent | models by role in `.env`, fixed for a run | approval by a person, versions of prompts |
 | Execution | router, parallel specialists, graph (LangGraph), one tool agent, model fallback | time limit of 3 minutes | checkpoint and resume, cancel, supervisor with a report |
 | Data | PostgreSQL, Qdrant, MinIO, evidence, tenant isolation | history of a chat | long-term memory, stored reports |
-| Assurance | check of every number and article, golden set, traces, audit of tool calls, hidden secrets | injection check on loaded texts, cost after the fact | token and cost budget, approval by a person, adversarial tests, metrics, threat model |
+| Assurance | check of every number and article, golden set, traces, audit of tool calls, hidden secrets, budget of tool calls and tokens, refusals on record | injection check on loaded texts, cost after the fact | approval by a person, adversarial tests, metrics, threat model |
 
 Tables that wait for code: `research.approvals`, `research.research_plans`, `research.report_versions`,
-`research.verification_results`, `research.memory_items`, `ops.security_events`, `eval.eval_runs`.
+`research.verification_results`, `research.memory_items`, `eval.eval_runs`.
 
 ## Blocks
 
@@ -73,8 +73,9 @@ budget: {steps: 4, tool_calls: 20, tokens: 15000, seconds: 60}
 checks: [numbers_in_evidence, source_named]
 ```
 
-After step 1 a manifest has `tools` and `model_role`; the name is that of the file. The other fields come with the step
-that reads them: `budget` with 3, `answers` and `checks` with 5.
+Today a manifest has `tools`, `model_role`, `max_tool_calls` and `max_tokens`; the name is that of the file. `answers` and
+`checks` come with step 5, which reads them. There is no limit in USD: the models in use are free, and the limits in tokens
+put a ceiling on the price of a question (120,000 tokens, at most 0.06 USD with gpt-6-luna).
 
 ## The rule that does not change
 
@@ -90,7 +91,7 @@ lowers the score is not merged.
 | --- | --- | --- |
 | 1. Core | `harness`, `agents`, manifests, registry; today's two specialists moved in | the same requests to the model and the same answers as before; agents made up in a test run without a change in the harness |
 | 2. Model gateway | fallback order, waiting after 429, circuit breaker | with the first model refused, a question is answered by the next, and the run says which model wrote it |
-| 3. Policy and budget | tools allowed for each agent, limit of tokens and cost for a question | an agent that asks for another tool is refused and `ops.security_events` has a row; a question over budget stops with what is ready |
+| 3. Policy and budget | tools allowed for each agent, limit of tool calls and tokens for a question | an agent that asks for another tool is refused and `ops.security_events` has a row; a question over budget stops with what is ready |
 | 4. Recovery | checkpoint in PostgreSQL, resume, cancel | a run stopped halfway continues without paying again for finished steps |
 | 5. Three industries | agents for maritime, e-commerce, food service | three manifests and their checks, no change in `harness`; golden sets of the industries pass |
 | 6. Product | HTTP API with streaming, sign-in, a brief written by a supervisor, approval before it is published | two users of two tenants cannot see each other's runs; no brief is published without an approval |

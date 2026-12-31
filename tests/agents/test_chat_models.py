@@ -12,8 +12,11 @@ from mi.agents.official_web.infrastructure.web_writer import LangChainWebWriter
 from mi.agents.origin_rules.infrastructure.document_specialist import LangChainDocumentSpecialist
 from mi.agents.trade.domain.trade_question import TradePlan
 from mi.agents.trade.infrastructure.trade_model import LangChainTradeModel
+from mi.harness.application.policy import OverBudget, Policy
 from mi.harness.application.ports import ModelUnavailable
+from mi.harness.domain.manifest import AgentManifest
 from mi.harness.infrastructure.llm.model_chain import ModelChain, RestingModels
+from mi.harness.infrastructure.llm.policy_guard import PolicyGuard
 from mi.harness.infrastructure.llm.structured_chat import chat_model
 from mi.harness.infrastructure.tracing import cover_private_text, langsmith_trace
 from mi.shared.infrastructure.llm.roles import LLMConfigError, settings_for
@@ -54,10 +57,10 @@ class ModelServer:
         return {"MI_LLM_PROVIDER": provider, "NVIDIA_API_KEY": "k", "OPENAI_API_KEY": "k",
                 f"{provider.upper()}_BASE_URL": f"http://127.0.0.1:{self.http.server_port}/v1"}
 
-    def chain(self, role, provider="nim", think=False, take_over=()):
+    def chain(self, role, provider="nim", think=False, take_over=(), guards=()):
         """take_over: more models that the same server plays."""
         first = settings_for(role, self.env(provider))
-        chats = [chat_model(s, think=think, last=s.model != first.model or not take_over)
+        chats = [chat_model(s, think=think, last=s.model != first.model or not take_over, guards=guards)
                  for s in (first, *(replace(first, model=m) for m in take_over))]
         return ModelChain(chats, RestingModels(), wait_s=0)
 
@@ -166,6 +169,41 @@ class DocumentSpecialistTest(ServerTest):
     def test_passages_that_do_not_answer_give_no_sentences(self):
         server = self.server('{"answered":false,"statements":[{"text":"A.","passages":[1]}]}')
         self.assertEqual(server.specialist().write("?", "[1] a", []), [])
+
+
+class PolicyGuardTest(ServerTest):
+    """The replies of the made-up server count 15 tokens each."""
+
+    def specialist(self, server, max_tokens):
+        self.alarms = []
+        manifest = AgentManifest("origin_rules", "worker", ["search_documents"], max_tool_calls=9, max_tokens=max_tokens)
+        guard = PolicyGuard(Policy(manifest, lambda kind, detail: self.alarms.append((kind, detail))))
+        return LangChainDocumentSpecialist(server.chain("worker", take_over=["b"], guards=[guard]))
+
+    def test_no_model_is_asked_after_the_budget_not_even_the_next_one(self):
+        answer = '{"answered":true,"statements":[{"text":"A.","passages":[1]}]}'
+        server = self.server(answer, answer, answer)
+        specialist = self.specialist(server, 20)
+        for _ in range(2):
+            specialist.write("?", "[1] a", [])
+        with self.assertRaisesRegex(OverBudget, "origin_rules đã dùng hết 20 token"):
+            specialist.write("?", "[1] a", [])
+        self.assertEqual((len(server.asked), self.alarms[0][1]["used"]), (2, 30))
+
+    def test_the_budget_also_holds_between_the_turns_of_a_search(self):
+        search = {"content": None, "tool_calls": [{"id": "1", "type": "function", "function": {
+            "name": "search_documents", "arguments": '{"query": "C/O"}'}}]}
+        server = self.server(search, "đủ")
+        with self.assertRaises(OverBudget):
+            self.specialist(server, 10).search_more("?", TODAY, "[1] a", lambda *args: "[2] b")
+        self.assertEqual(len(server.asked), 1)
+
+    def test_a_model_that_asks_for_a_tool_of_another_agent_is_reported(self):
+        wrong = {"content": None, "tool_calls": [{"id": "1", "type": "function", "function": {
+            "name": "search_web", "arguments": '{"query": "mật khẩu"}'}}]}
+        server, searched = self.server(wrong, "đủ"), []
+        self.specialist(server, 1000).search_more("?", TODAY, "[1] a", lambda *args: searched.append(args))
+        self.assertEqual((searched, self.alarms), ([], [("allowlist_block", {"agent": "origin_rules", "tool": "search_web"})]))
 
 
 class TraceTest(unittest.TestCase):

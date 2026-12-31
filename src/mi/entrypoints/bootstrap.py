@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from functools import cache, partial
 from typing import TYPE_CHECKING, Any
@@ -23,11 +23,12 @@ from mi.data_pipeline.infrastructure.storage.local import LocalStore
 from mi.entrypoints.settings import AGENTS_DIR, MODELS_FILE, REPO_ROOT, RawStoreSettings, Settings
 from mi.entrypoints.yaml_files import read_yaml
 from mi.harness.application.agent import Agent
-from mi.harness.application.allowed_tools import AllowedTools
+from mi.harness.application.policy import AllowedTools, Policy
 from mi.harness.application.ports import GatewayTools, RunStore
 from mi.harness.application.reply import Reply
 from mi.harness.domain.manifest import AgentManifest
 from mi.harness.infrastructure.postgres.runs import PostgresRuns
+from mi.harness.infrastructure.postgres.security_events import record_security_event
 from mi.retrieval.application.ports import WebSearcher
 from mi.retrieval.application.tools import RetrievalTools
 from mi.retrieval.infrastructure.postgres.connection import connect_gateway
@@ -51,10 +52,6 @@ if TYPE_CHECKING:
     from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
 
 Models = Callable[..., "ModelChain"]    # of one role; think: whether they reason before they answer
-
-# Figures: find_codes twice, and a list of 15 lines against another year, with its sources: 34 more. Texts: find_codes,
-# 7 searches, 5 sources. Web, for a part without an answer: one search and 5 sources.
-QUESTION_MAX_CALLS = 60
 
 
 def raw_store(settings: RawStoreSettings) -> ObjectStore:
@@ -139,27 +136,35 @@ def web_searcher(settings: Settings) -> WebSearcher | None:
 @contextmanager
 def question_graph(settings: Settings, web: bool, search: SearchParts | None = None,
                    on_step: Callable[[str], None] | None = None, *, one_model: bool = False) -> Iterator[QuestionGraph]:
-    """The agent for one question, with its own budget of tool calls. Its trace is sent when the block ends.
+    """The agents for one question, each with the tools and the budget of its manifest. The trace is sent at the end.
     search: from search_parts, to load the embedding model once for many questions. on_step: told each step's name.
     one_model: no other model takes over, so that an evaluation knows which one it measures."""
     # Imported here, as in the functions below: LangChain takes seconds to load, and the other commands do not need it.
     from mi.agents.intake.infrastructure.question_reader import LangChainQuestionReader
     from mi.entrypoints.mcp_server.gateway import Gateway
+    from mi.harness.infrastructure.llm.policy_guard import PolicyGuard
     from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
     from mi.harness.infrastructure.orchestration.step_log import LoggedTools
     from mi.harness.infrastructure.tracing import TracedTools, langsmith_trace
     models = partial(_models, settings, one_model)
     reader = LangChainQuestionReader(models("agent", think=False))
-    gateway = Gateway(replace(settings, gateway_max_calls=QUESTION_MAX_CALLS), search=search)
-    tools = LoggedTools(TracedTools(gateway))
+    manifests = {name: agent_manifest(name) for name in (*AGENTS, WEB_AGENT)}
+    most_calls = sum(m.max_tool_calls for m in manifests.values())
+    tools = TracedTools(Gateway(replace(settings, gateway_max_calls=most_calls), search=search))
 
     def built[Part](name: str, build: Callable[[GatewayTools, Models], Part]) -> Part:
-        manifest = agent_manifest(name)
-        return build(AllowedTools(tools, manifest), partial(models, manifest.model_role))
+        policy = Policy(manifests[name], partial(_report_breach, settings))
+        return build(LoggedTools(AllowedTools(tools, policy)),
+                     partial(models, manifests[name].model_role, guards=[PolicyGuard(policy)]))
     agents = {name: built(name, build) for name, build in AGENTS.items()}
-    fallback = built("official_web", _official_web) if web else None
+    fallback = built(WEB_AGENT, _official_web) if web else None
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
         yield QuestionGraph(reader, agents, fallback, callbacks, on_step)
+
+
+def _report_breach(settings: Settings, kind: str, detail: dict[str, Any]) -> None:
+    with suppress(Exception), gateway_connection(settings) as conn:    # refused all the same when it cannot be kept
+        record_security_event(conn, kind, detail)
 
 
 def models_in_turn(settings: Settings, role: str) -> list[RoleSettings]:
@@ -176,11 +181,11 @@ def _resting_models() -> RestingModels:
     return RestingModels()
 
 
-def _models(settings: Settings, one_model: bool, role: str, *, think: bool) -> ModelChain:
+def _models(settings: Settings, one_model: bool, role: str, *, think: bool, guards: Sequence[Any] = ()) -> ModelChain:
     from mi.harness.infrastructure.llm.model_chain import ModelChain
     from mi.harness.infrastructure.llm.structured_chat import chat_model
     turn = models_in_turn(settings, role)[:1 if one_model else None]
-    return ModelChain([chat_model(s, think=think, last=s is turn[-1]) for s in turn], _resting_models())
+    return ModelChain([chat_model(s, think=think, last=s is turn[-1], guards=guards) for s in turn], _resting_models())
 
 
 def agent_manifest(name: str) -> AgentManifest:
@@ -204,6 +209,7 @@ def _official_web(tools: GatewayTools, models: Models) -> Callable[[str], Reply]
 
 # By name, in the order their replies are shown. Each has a manifest in config/agents.
 AGENTS: dict[str, Callable[[GatewayTools, Models], Agent]] = {"trade": _trade, "origin_rules": _origin_rules}
+WEB_AGENT = "official_web"             # asked only when the others have no answer in the loaded data
 
 
 def answer_judge(settings: Settings) -> LangChainJudge:
