@@ -60,8 +60,7 @@ def _deliver(brief: Brief, settings: Settings) -> int:
     text, path = as_markdown(brief), BRIEFS_DIR / f"{brief.id}.md"
     path.write_text(text, encoding="utf-8")
     print(f"\n{text}")
-    print(f"{brief.answered}/{len(brief.sections)} câu có câu trả lời từ dữ liệu đã nạp | {brief.tokens_in_all} token | "
-          f"{path}")
+    print(f"{brief.answered}/{len(brief.sections)} câu có dữ liệu để trả lời | {brief.tokens_in_all} token | {path}")
     if store := bootstrap.run_store(settings):
         store.save_brief(brief)
     return 0 if brief.answered else 1

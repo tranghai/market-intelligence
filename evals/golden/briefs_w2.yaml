@@ -1,0 +1,18 @@
+# Dàn ý cố định để đo nghiên cứu song song so với tuần tự: python -m mi compare-parallel
+# Câu hỏi cố định để hai cách chạy trả lời đúng cùng một việc; bản tin thật thì model tự lập dàn ý.
+# Nháp do Claude soạn ngày 01/01/2027. Chủ dự án chưa duyệt.
+version: 0.1
+status: draft
+topics:
+  - topic: "Xuất khẩu cà phê của Việt Nam 11 tháng năm 2026"
+    parts:
+      - {heading: "Tổng quan", question: "Xuất khẩu cà phê 11 tháng năm 2026 tăng hay giảm so với cùng kỳ, xét cả lượng và giá trị?"}
+      - {heading: "Thị trường lớn nhất", question: "5 thị trường mua cà phê Việt Nam nhiều nhất 11 tháng năm 2026?"}
+      - {heading: "Thị trường Đức", question: "Xuất khẩu cà phê sang Đức 11 tháng năm 2026 tăng hay giảm so với cùng kỳ?"}
+      - {heading: "Quy tắc xuất xứ", question: "Quy tắc xuất xứ EVFTA hiện nay theo thông tư nào?"}
+  - topic: "Bốn ngành trong năm 2026"
+    parts:
+      - {heading: "Xuất khẩu", question: "Tổng kim ngạch xuất khẩu 11 tháng năm 2026 tăng bao nhiêu so với cùng kỳ?"}
+      - {heading: "Hàng hải", question: "Container qua cảng 11 tháng năm 2026 là bao nhiêu?"}
+      - {heading: "Thương mại điện tử", question: "Doanh số trên bốn sàn Shopee, TikTok Shop, Lazada, Tiki 9 tháng năm 2026?"}
+      - {heading: "Dịch vụ ăn uống", question: "Doanh thu ngành F&B 6 tháng đầu năm 2026 tăng bao nhiêu?"}

@@ -1,6 +1,7 @@
 # Target architecture: an agent harness
 
-Status, 31 December 2026: steps 1 to 3 and the first part of step 5 (the industries) are built; the rest is proposed. What runs today is in
+Status, 1 January 2027: steps 1 to 3, the first part of step 5 (the industries) and the resuming of briefs (step 4) are
+built; the rest is proposed. What runs today is in
 [architecture.md](architecture.md).
 
 The reference is *Enterprise Multi-Agent Framework, Harness Architecture* (10 pages, vendor-neutral). It says itself that
@@ -16,11 +17,11 @@ a change to the engine. Another industry is less than that: a label in the manif
 | --- | --- | --- | --- |
 | Interaction | command line, chat, MCP server | | HTTP API, streaming of an answer, sign-in |
 | Control | registry of datasets and rights, settings in one place, manifest and policy of each agent | models by role in `.env`, fixed for a run | approval by a person, versions of prompts |
-| Execution | router, parallel specialists, graph (LangGraph), one tool agent, model fallback | time limit of 3 minutes | checkpoint and resume, cancel, supervisor with a report |
+| Execution | router, parallel specialists, graph (LangGraph), one tool agent, model fallback, a brief from parallel questions, checkpoint and resume of a brief | time limit of 3 minutes | cancel |
 | Data | PostgreSQL, Qdrant, MinIO, evidence, tenant isolation | history of a chat | long-term memory, stored reports |
 | Assurance | check of every number and article, golden set, traces, audit of tool calls, hidden secrets, budget of tool calls and tokens, refusals on record | injection check on loaded texts, cost after the fact | approval by a person, adversarial tests, metrics, threat model |
 
-Tables that wait for code: `research.approvals`, `research.research_plans`, `research.report_versions`,
+Tables that wait for code: `research.approvals`, `research.report_versions`,
 `research.verification_results`, `research.memory_items`, `eval.eval_runs`.
 
 ## Blocks
@@ -34,7 +35,8 @@ src/mi/
 │   ├── domain/                   manifest of an agent; follow-up questions
 │   ├── application/              agent.py (contract), policy.py (tools and budget), reply.py, run_record.py, ports.py
 │   └── infrastructure/
-│       ├── orchestration/        question_graph.py (route, side by side, join, fallback), step_log.py
+│       ├── orchestration/        question_graph.py (route, side by side, join, fallback), brief_graph.py, checkpoints.py,
+│       │                         step_log.py
 │       ├── llm/                  model_chain.py (fallback, rest, wait), policy_guard.py, structured_chat.py
 │       ├── postgres/             runs, security events
 │       └── time_limit.py, tracing.py
@@ -43,7 +45,7 @@ src/mi/
 │   ├── figures/                  export and import, maritime, e-commerce, food service
 │   ├── origin_rules/  official_web/      step 5: one agent for texts, with the web in two tiers
 │   ├── evidence/                 checks that agents share
-│   └── report/                   step 6: supervisor and writer of a brief
+│   └── report/                   plans a brief and sums it up
 ├── evaluation/                   golden sets, grading, cost, RAGAS; step 7: adversarial sets
 ├── retrieval/  data_pipeline/  shared/
 └── entrypoints/                  cli, mcp_server; step 6: api (HTTP, streaming)
@@ -55,7 +57,7 @@ config/
 
 The first proposal had an engine, a folder of middleware, `budgets.yaml` and `policies.yaml`. Building it showed that one
 graph, one policy class and the manifest of the agent hold all of it, so there is one place to read what an agent may do.
-Checkpoints (step 4) and approvals (step 6) become new ports and adapters in the harness.
+Approvals (step 6) become a new port and adapter in the harness.
 
 Imports: `entrypoints` → `agents`, `evaluation` → `harness` → `shared`. `retrieval` and `data_pipeline` do not know any of
 them. `import-linter` checks this, as it does today.
@@ -89,7 +91,7 @@ Reviewed on 31 December 2026 against the principles of the reference, in the cod
 | Declarative agents | partly | tools, model and budget are in YAML; steps and prompts are code |
 | Fail-safe defaults, least privilege | met | a tool that is not listed is refused; a dataset that is not approved cannot be read; `mi_app` cannot change data |
 | Bounded autonomy | met | tool calls and tokens of each agent, 3 minutes for a question, two drafts at most |
-| Explicit state | partly | state of a graph run and a record of every question; no checkpoint to resume from (step 4) |
+| Explicit state | partly | state of a graph run, a record of every question, checkpoints of a brief; a single question starts again |
 | Design for failure | met | another model, rest and wait, one agent does not stop another |
 | Observable by design | partly | trace, steps, tools, models, tokens, refusals; no metrics or dashboard (step 7) |
 | Driven by evaluation | partly | golden sets and RAGAS by hand; `eval.eval_runs` is empty and nothing compares two runs (step 7) |
@@ -113,9 +115,9 @@ lowers the score is not merged.
 | 1. Core | `harness`, `agents`, manifests, registry; today's two specialists moved in | the same requests to the model and the same answers as before; agents made up in a test run without a change in the harness |
 | 2. Model gateway | fallback order, waiting after 429, circuit breaker | with the first model refused, a question is answered by the next, and the run says which model wrote it |
 | 3. Policy and budget | tools allowed for each agent, limit of tool calls and tokens for a question | an agent that asks for another tool is refused and `ops.security_events` has a row; a question over budget stops with what is ready |
-| 4. Recovery | checkpoint in PostgreSQL, resume, cancel | a run stopped halfway continues without paying again for finished steps |
+| 4. Recovery | checkpoint and resume (built for briefs, in SQLite), cancel | a run stopped halfway continues without paying again for finished steps |
 | 5. Three industries | maritime, e-commerce and food service in the agent for figures, with a label for each; one agent for texts with reviewed sites and then the open web; what is out of scope | a question about several industries is answered from each; `route-check` and the golden sets of the industries pass |
-| 6. Product | HTTP API with streaming, sign-in, a brief written by a supervisor, approval before it is published | two users of two tenants cannot see each other's runs; no brief is published without an approval |
+| 6. Product | HTTP API with streaming, sign-in, approval of a brief (written since 1 January 2027) before it is published | two users of two tenants cannot see each other's runs; no brief is published without an approval |
 | 7. Assurance | adversarial set, security and resilience tests, metrics, threat model, decision records | a prompt hidden in a document cannot make an agent call a tool or drop a source |
 
 Step 2 changed an earlier decision: a failing model was reported, never swapped, because a silent switch hides which model

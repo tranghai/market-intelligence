@@ -19,6 +19,7 @@ COMMANDS = {
     "ask": ("ask", "ask a question in Vietnamese; a model writes, code checks every number"),
     "chat": ("chat", "ask one question after another; keeps every answer in the database"),
     "brief": ("brief", "write a market brief on a topic, its questions answered side by side"),
+    "compare-parallel": ("compare_parallel", "time the questions of a brief side by side and one by one"),
     "trade": ("trade", "compare trade of a commodity between two years, with sources"),
     "route-check": ("route_check", "check which agents and industries a question is read for"),
     "agent-check": ("agent_check", "put the golden questions to the agent and grade the answers"),

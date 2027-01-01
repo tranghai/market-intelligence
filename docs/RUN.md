@@ -555,6 +555,22 @@ With `LANGSMITH_API_KEY` set, every step, model call and token count goes to the
 `LANGSMITH_PROJECT`. Keys, passwords, email addresses and phone numbers in a question are covered before they are sent.
 Leave the key empty to send nothing.
 
+## Write a market brief
+
+```powershell
+python -m mi brief "Xuất khẩu cà phê của Việt Nam 11 tháng năm 2026"
+python -m mi brief --resume 20270101-093000        # the number that the first command printed
+python -m mi compare-parallel                      # is it faster side by side? about 20 minutes
+```
+
+The model plans 3 to 6 questions from what is loaded, the agents answer up to three at a time (`--at-once`), and the
+brief is a Markdown file in `data/briefs` with a summary, a section for each question and numbered sources. Press Ctrl+C
+or lose the connection, and `--resume` goes on with the steps that were not finished. On a brief that is complete it
+asks again only the questions without an answer.
+
+`compare-parallel` answers the fixed questions of `evals/golden/briefs_w2.yaml` three times side by side and three times
+one by one, counts the calls that the server refused (429), and keeps every timing in `logs/parallel_*.jsonl`.
+
 ## Compare trade between two years
 
 ```powershell

@@ -136,8 +136,10 @@ the table above.
 | `agents.figures.application.figures_agent` | the steps of the agent for figures; `answer_from_figures` has what they do: from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `FiguresModel` |
 | `agents.figures.application.sector_figures` | published figures of the other industries, one line for each source and period | `GatewayTools` |
 | `agents.origin_rules.application.answer_from_documents` | from a question to statements found in the legal texts, with their status | `GatewayTools`, `DocumentSpecialist` |
+| `agents.report.application.brief_editor` | the outline of a brief from what the loaded data covers, and a summary of which only proven sentences are kept | `GatewayTools`, `BriefModel` |
 | `evaluation.application.check_agent` | the golden questions put to the assistant, each answer graded and kept | `Assistant`, a judge model |
 | `evaluation.application.check_routes` | the first reading of a question against the agents and industries expected | a reader of questions |
+| `evaluation.application.compare_research` | the time of the questions of a brief side by side and one by one | writes a brief |
 | `harness.application.run_record` | what a question leaves behind: steps, tool calls, sentences with evidence, tokens | `RunStore` |
 | `agents.official_web.application.answer_from_web` | for a part without an answer: statements found on reviewed official sites, shown apart | `GatewayTools`, `WebWriter` |
 | `retrieval.application.web` | one web search, as the catalog allows it; the address and fingerprint of each page become evidence | `WebSearcher`, `WebEvidence` |
@@ -196,6 +198,35 @@ flowchart LR
   agent that has used up its budget stops. Both are written to `ops.security_events`.
 - One question may take 3 minutes. The agents do not wait for each other. When one fails, stops at its budget or runs out
   of time, the parts of the others are shown with a note on what is missing.
+
+### A brief, step by step
+
+`harness.infrastructure.orchestration.brief_graph` is a graph around the one above: every question of the outline goes
+through the whole of `question_graph`, with its own budget and its own 3 minutes.
+
+```mermaid
+flowchart LR
+  topic[topic] --> plan([plan])
+  plan -->|Send| q1[question_graph: question 1]
+  plan -->|Send| q2[question_graph: question 2]
+  plan -->|Send| q3[question_graph: question 3]
+  q1 --> summarize([summarize])
+  q2 --> summarize
+  q3 --> summarize
+  summarize --> file[Markdown with numbered sources]
+  steps[(steps.sqlite)] -.->|--resume| q2
+```
+
+- **plan**: `agents/report` asks the gateway what is loaded and until when, and the model writes 3 to 6 questions from
+  that. No question on the topic means a refusal, not a brief from the model's memory.
+- **Send** and not fixed edges: how many branches there are is known only after the plan. `max_concurrency` limits how
+  many run together (3), because a free key refuses more than about 40 requests a minute.
+- **summarize** waits for every branch (`defer`). Each sentence names the sections it rests on; code refuses a number,
+  text, direction or reason that they do not have. What came from the web is not given to the summary.
+- **Checkpoints**: one SQLite file on the machine of the user (`data/briefs`, not in git). `--resume` goes on after a
+  stop, and asks again only the questions without an answer. PostgreSQL would hold them without row-level security: the
+  tables of LangGraph have no tenant. The finished brief is in PostgreSQL, under the tenant (`research_runs`, its plan in
+  `research_plans`, one task for each section).
 
 What stays in the database, on purpose: tenant isolation (row-level security), whether a dataset may be used
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day
