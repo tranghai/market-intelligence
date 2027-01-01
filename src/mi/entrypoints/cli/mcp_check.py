@@ -16,7 +16,7 @@ from importlib.metadata import version
 from statistics import median
 from typing import Any
 
-from mi.entrypoints import bootstrap
+from mi.entrypoints.mcp_server.for_agents import gateway_server
 from mi.entrypoints.mcp_server.gateway import Gateway
 from mi.entrypoints.settings import REPO_ROOT, Settings
 from mi.harness.application.ports import GatewayTools, GatewayUnavailable, ToolFailed
@@ -32,7 +32,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
 
 def run(args: argparse.Namespace, settings: Settings) -> int:
     print(", ".join(f"{p} {version(p)}" for p in ("mcp", "langchain-mcp-adapters", "langgraph")))
-    gateway = bootstrap.mcp_gateway(settings.env)
+    gateway = gateway_server(settings.env)
     print("\nTool mà model thấy:")
     for name, tool in gateway.tools().items():
         print(f"  {name}({', '.join(tool.args)}): {tool.description.splitlines()[0]}")

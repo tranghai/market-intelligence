@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import subprocess
-import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import replace
@@ -51,7 +50,6 @@ if TYPE_CHECKING:
     from mi.evaluation.infrastructure.answer_judge import LangChainJudge
     from mi.evaluation.infrastructure.ragas_scores import RagasJudge
     from mi.harness.infrastructure.llm.model_chain import ModelChain, RestingModels
-    from mi.harness.infrastructure.mcp.gateway_client import McpGateway
     from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
 
 Models = Callable[..., "ModelChain"]    # of one role; think: whether they reason before they answer
@@ -143,7 +141,7 @@ def question_graph(settings: Settings, web: bool, search: SearchParts | None = N
     search: from search_parts, to load the embedding model once for many questions. on_step: told each step's name.
     one_model: no other model takes over, so that an evaluation knows which one it measures."""
     # Imported here, as in the functions below: LangChain takes seconds to load, and the other commands do not need it.
-    from mi.entrypoints.mcp_server.gateway import Gateway
+    from mi.entrypoints.mcp_server.for_agents import gateway_for_agents
     from mi.harness.infrastructure.llm.policy_guard import PolicyGuard
     from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
     from mi.harness.infrastructure.orchestration.step_log import LoggedTools
@@ -151,8 +149,7 @@ def question_graph(settings: Settings, web: bool, search: SearchParts | None = N
     models = partial(_models, settings, one_model)
     manifests = {name: agent_manifest(name) for name in (*AGENTS, WEB_AGENT)}
     most_calls = sum(m.max_tool_calls for m in manifests.values())
-    tools = TracedTools(_mcp_gateway(tuple(settings.env.items())) if settings.gateway_over_mcp
-                        else Gateway(replace(settings, gateway_max_calls=most_calls), search=search))
+    tools = TracedTools(gateway_for_agents(settings, most_calls, search))
 
     def built[Part](name: str, build: Callable[[GatewayTools, Models], Part]) -> Part:
         policy = Policy(manifests[name], partial(_report_breach, settings))
@@ -162,19 +159,6 @@ def question_graph(settings: Settings, web: bool, search: SearchParts | None = N
     fallback = built(WEB_AGENT, _official_web) if web else None
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
         yield QuestionGraph(question_reader(settings, one_model=one_model), agents, fallback, callbacks, on_step)
-
-
-@cache
-def _mcp_gateway(env: tuple[tuple[str, str], ...]) -> McpGateway:
-    """One server for the process, so that the embedding model loads once. Each agent still has the budget of its
-    manifest; the limit of the server only stops a program that runs away."""
-    return mcp_gateway(dict(env) | {"MI_GATEWAY_MAX_CALLS": str(MCP_MAX_CALLS)})
-
-
-def mcp_gateway(env: Mapping[str, str]) -> McpGateway:
-    """python -m mi gateway with these settings."""
-    from mi.harness.infrastructure.mcp.gateway_client import McpGateway
-    return McpGateway([sys.executable, "-m", "mi", "gateway"], REPO_ROOT, env)
 
 
 def question_reader(settings: Settings, *, one_model: bool = False) -> LangChainQuestionReader:
@@ -236,7 +220,6 @@ def _official_web(tools: GatewayTools, models: Models) -> Callable[[str], Reply]
 
 # By name, in the order their replies are shown. Each has a manifest in config/agents.
 AGENTS: dict[str, Callable[[GatewayTools, Models], Agent]] = {"figures": _figures, "origin_rules": _origin_rules}
-MCP_MAX_CALLS = 5000
 WEB_AGENT = "official_web"             # asked only when the others have no answer in the loaded data
 
 
