@@ -563,7 +563,9 @@ python -m mi chat
 ```
 
 A question may lean on the last three ("còn sang Đức?"); the chat prints how it was read. `/lichsu` lists the latest
-questions, `/xem 2` shows an answer again, `/moi` starts a new conversation, `/thoat` ends. The embedding model loads
+questions, `/xem 2` shows an answer again, `/mo 2` goes on with the conversation of question 2, also days later, `/moi`
+starts a new conversation, `/thoat` ends. `/nho tôi làm xuất khẩu cà phê sang EU` keeps a note for every conversation,
+`/nho` lists the notes and `/quen 1` deletes one. The embedding model loads
 once for the whole chat.
 
 Every question is kept in `research.research_runs` with its steps (`agent_steps`), tool calls (`tool_calls`), sentences

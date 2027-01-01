@@ -8,7 +8,7 @@ from typing import Any, Protocol
 from mi.harness.application.agent import Handover
 from mi.harness.application.brief import Brief, Outline, Section, SummaryPoint
 from mi.harness.application.run_record import FinishedRun, PastRun
-from mi.harness.domain.follow_up import Turn
+from mi.harness.domain.follow_up import Note, Turn
 
 
 class GatewayTools(Protocol):
@@ -37,8 +37,8 @@ class QuestionReader(Protocol):
     """Reads a question before any agent does. Every method raises ModelUnavailable."""
     out_of_scope: str                 # what the asker is told when no agent fits
 
-    def restate(self, question: str, earlier: list[Turn]) -> str:
-        """The question so that it can be read without the turns before it."""
+    def restate(self, question: str, earlier: list[Turn], notes: list[Note]) -> str:
+        """The question so that it can be read without the turns before it and the notes of the person."""
         ...
 
     def route(self, question: str, today: date) -> dict[str, Handover]:
@@ -68,3 +68,17 @@ class RunStore(Protocol):
     def latest(self, limit: int) -> list[PastRun]:
         """The newest first."""
         ...
+
+    def turns(self, conversation: str) -> list[Turn]:
+        """The questions of a conversation that got an answer, in order."""
+        ...
+
+
+class Memory(Protocol):
+    """What one person asked to be remembered, from one conversation to the next."""
+
+    def notes(self) -> list[Note]: ...
+
+    def add(self, text: str) -> None: ...
+
+    def forget(self, note: Note) -> None: ...

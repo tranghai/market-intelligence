@@ -61,3 +61,4 @@ class PastRun:
     asked_at: datetime
     seconds: float
     answer: str                       # as it was shown
+    conversation: str

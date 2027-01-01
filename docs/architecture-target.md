@@ -18,11 +18,11 @@ a change to the engine. Another industry is less than that: a label in the manif
 | Interaction | command line, chat, MCP server | | HTTP API, streaming of an answer, sign-in |
 | Control | registry of datasets and rights, settings in one place, manifest and policy of each agent | models by role in `.env`, fixed for a run | approval by a person, versions of prompts |
 | Execution | router, parallel specialists, graph (LangGraph), one tool agent, model fallback, a brief from parallel questions, checkpoint and resume of a brief | time limit of 3 minutes | cancel |
-| Data | PostgreSQL, Qdrant, MinIO, evidence, tenant isolation | history of a chat | long-term memory, stored reports |
+| Data | PostgreSQL, Qdrant, MinIO, evidence, tenant isolation | history of a chat, notes of a person | stored reports |
 | Assurance | check of every number and article, golden set, traces, audit of tool calls, hidden secrets, budget of tool calls and tokens, refusals on record | injection check on loaded texts, cost after the fact | approval by a person, adversarial tests, metrics, threat model |
 
 Tables that wait for code: `research.approvals`, `research.report_versions`,
-`research.verification_results`, `research.memory_items`, `eval.eval_runs`.
+`research.verification_results`, `eval.eval_runs`.
 
 ## Blocks
 
@@ -133,4 +133,4 @@ wrote an answer. The fallback therefore is never silent, stays with one provider
 | Message queue, publish and subscribe | a question takes seconds | briefs that take many minutes, or many users |
 | Sandbox for code | no agent runs code | an agent that needs its own calculations |
 | Microservices | the planes are logical boundaries | parts that must scale or deploy apart |
-| Episodic and procedural memory | no use for it yet; it can carry old mistakes into new answers | a measured gain on the golden set |
+| Memory that a model writes by itself | no use for it yet; it can carry old mistakes into new answers | a measured gain on the golden set |
