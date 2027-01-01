@@ -1,8 +1,10 @@
 """A brief from topic to report, with an editor and answers made up here."""
+import sqlite3
 import tempfile
 import threading
 import time
 import unittest
+from contextlib import closing
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -33,10 +35,11 @@ class FakeEditor:
 
 
 class Answers:
-    """Answers each question after a while; those in broken fail as long as they are there."""
+    """Answers each question after a while; those in broken fail as long as they are there. stop_at: the program
+    is stopped at the question asked in this place."""
 
-    def __init__(self, seconds=0.0, broken=(), stops=()):
-        self.seconds, self.broken, self.stops = seconds, set(broken), set(stops)
+    def __init__(self, seconds=0.0, broken=(), stop_at=None):
+        self.seconds, self.broken, self.stop_at = seconds, set(broken), stop_at
         self.asked, self.now, self.most, self._lock = [], 0, 0, threading.Lock()
 
     def __call__(self, question, today):
@@ -48,7 +51,7 @@ class Answers:
         time.sleep(self.seconds)
         with self._lock:
             self.now -= 1
-        if question in self.stops:
+        if len(self.asked) == self.stop_at:
             raise KeyboardInterrupt
         reply = None if question in self.broken else Reply([f"Đáp {question}."], ["số sơ bộ"], ["Hải quan", f"nguồn {question}"])
         return FinishedRun("b", question, reply, None if reply else "hết lượt", [], {}, began, datetime.now(UTC))
@@ -84,14 +87,28 @@ class BriefGraphTest(unittest.TestCase):
         self.assertGreater(took[1], 0.6)
 
     def test_a_brief_that_stopped_goes_on_without_asking_again(self):
-        answers = Answers(stops={"c"})
+        answers = Answers(stop_at=3)
         with self.assertRaises(KeyboardInterrupt):
             self.brief(FakeEditor("a", "b", "c"), answers, at_once=1)
-        answers.stops.clear()
         editor = FakeEditor()
         brief = self.brief(editor, answers, resume=True)
-        self.assertEqual((answers.asked, editor.outlines), (["a", "b", "c", "c"], 0))
+        self.assertEqual((sorted(answers.asked[:3]), editor.outlines), (["a", "b", "c"], 0))
+        self.assertEqual(answers.asked[2:], [answers.asked[2]] * 2)                 # only the one it stopped at
         self.assertEqual([s.text for s in brief.sections], ["Đáp a.", "Đáp b.", "Đáp c."])
+
+    def test_an_answer_is_kept_as_soon_as_it_is_there(self):
+        """Read from the file while the next question still runs, as a program that was killed would leave it."""
+        kept, path = [], self.path
+
+        class Killed(Answers):
+            def __call__(self, question, today):
+                if len(self.asked) == 2:
+                    time.sleep(0.3)
+                    with closing(sqlite3.connect(path)) as file:
+                        kept.extend(file.execute("SELECT task_id FROM writes WHERE channel = 'sections'"))
+                return super().__call__(question, today)
+        self.brief(FakeEditor("a", "b", "c"), Killed(), at_once=1)
+        self.assertEqual(len(kept), 2)
 
     def test_resuming_a_complete_brief_asks_only_what_has_no_answer(self):
         answers = Answers(broken={"b"})

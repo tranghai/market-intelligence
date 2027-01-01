@@ -232,7 +232,7 @@ flowchart LR
 
 - **plan**: `agents/report` asks the gateway what is loaded and until when, and the model writes 3 to 6 questions from
   that. No question on the topic means a refusal, not a brief from the model's memory.
-- **Send** and not fixed edges: how many branches there are is known only after the plan. `max_concurrency` limits how
+- **Send** and not fixed edges: how many branches there are is known only after the plan. A semaphore limits how
   many run together (3), because a free key refuses more than about 40 requests a minute.
 - **summarize** waits for every branch (`defer`). Each sentence names the sections it rests on; code refuses a number,
   text, direction or reason that they do not have. What came from the web is not given to the summary.
