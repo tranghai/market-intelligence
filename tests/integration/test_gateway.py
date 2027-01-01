@@ -9,7 +9,7 @@ import psycopg
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from integration import DB_READY, approve, gateway_connection, ingest_connection, memory_index, run_dataset
-from mi.agents.evidence.domain.claims import Sentence
+from mi.agents.evidence.domain.claims import Draft, Sentence
 from mi.agents.figures.application.compare_trade import compare_trade
 from mi.agents.figures.domain.trade_question import TradeQuestion
 from mi.agents.origin_rules.application.answer_from_documents import answer_from_documents
@@ -255,7 +255,7 @@ class GatewayToolsTest(unittest.TestCase):
 
             def write(self, question, passages, problems):
                 number = next(n for n in range(1, 20) if "Quế" in passages.split(f"[{n}] ")[1].split("\n\n")[0])
-                return [Sentence("Không, Thông tư 99/2020/TT-BCT hết hiệu lực từ 10/05/2026.", (number,))]
+                return Draft((Sentence("Không, Thông tư 99/2020/TT-BCT hết hiệu lực từ 10/05/2026.", (number,)),))
         question = "Quế: dùng Thông tư 99/2020/TT-BCT được không?"
         reply = answer_from_documents(gateway, Specialist(), Task(question, question, date(2026, 12, 28)))
         self.assertEqual(len(reply.lines), 1, reply.rejected)

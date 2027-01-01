@@ -9,7 +9,7 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
 from langchain_core.tools import tool
 
-from mi.agents.evidence.domain.claims import Sentence
+from mi.agents.evidence.domain.claims import Draft
 from mi.agents.evidence.infrastructure.passage_writer import write_about
 from mi.agents.origin_rules.infrastructure.prompts import READ_DOCUMENTS, SEARCH_MORE
 from mi.harness.infrastructure.llm.model_chain import ModelChain
@@ -41,5 +41,5 @@ class LangChainDocumentSpecialist:
             chat, [search_documents], system_prompt=SEARCH_MORE, name="fta_specialist", middleware=limits,
         ).invoke({"messages": [("user", content)]}))
 
-    def write(self, question: str, passages: str, problems: list[str]) -> list[Sentence]:
+    def write(self, question: str, passages: str, problems: list[str]) -> Draft:
         return write_about(self._models, READ_DOCUMENTS, question, tag("passages", passages), problems)

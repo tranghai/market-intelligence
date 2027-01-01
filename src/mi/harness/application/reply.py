@@ -15,6 +15,8 @@ class Reply:
     from_web: list[str] = field(default_factory=list)      # unreviewed; shown apart from lines
     not_loaded: bool = False                               # in scope, but the loaded data has no answer
     evidence: dict[str, tuple[str, ...]] = field(default_factory=dict)     # a sentence shown: evidence ids behind it
+    caveats: dict[str, str] = field(default_factory=dict)  # a sentence shown: what to say with its figures elsewhere
+    partial: bool = False                                  # something asked has no answer; the notes say what
     understood: str | None = None                          # a follow-up question, as it was read
     labels: tuple[str, ...] = ()                           # what the question was taken to be about
 
@@ -47,4 +49,6 @@ def joined(replies: list[Reply]) -> Reply:
                  [x for r in replies for x in r.sources], [x for r in replies for x in r.rejected],
                  [x for r in replies for x in r.from_web], any(r.not_loaded for r in replies),
                  {line: ids for r in replies for line, ids in r.evidence.items()},
+                 {line: caveat for r in replies for line, caveat in r.caveats.items()},
+                 any(r.partial or not r.lines for r in replies),
                  next((r.understood for r in replies if r.understood), None))

@@ -11,6 +11,8 @@ Hệ thống có số theo mặt hàng và thị trường, cho từng tháng v�
 - Câu hỏi có thể hỏi thêm về quy tắc xuất xứ, hiệp định, thông tư, số liệu của ngành khác (cảng biển, thương mại điện
   tử, ăn uống), hay hỏi lý do. Bỏ qua phần đó, và không vì nó mà chọn mục khác nothing.
 - flow: X là xuất khẩu, M là nhập khẩu. “Nước nào mua gạo của Việt Nam” là X. “Việt Nam nhập khẩu ngô từ đâu” là M.
+  Hỏi cả xuất khẩu lẫn nhập khẩu, hay hỏi cán cân, xuất siêu, nhập siêu thì ghi X và missing là nothing: hệ thống tự tra
+  cả hai chiều rồi tính phần chênh.
 - commodities: các mặt hàng được hỏi, chọn trong thẻ commodities. TOTAL là tất cả hàng hóa.
 - partners: các thị trường được hỏi, chọn trong thẻ partners. WLD là mọi thị trường. Hỏi tổng và “trong đó” một nước thì
   ghi cả WLD và nước đó.

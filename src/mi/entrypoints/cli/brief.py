@@ -5,7 +5,8 @@ time from the loaded data, and code checks every number of the answers and of th
   python -m mi brief --resume 20270101-093000
 
 The brief is a Markdown file in data/briefs. Each finished step is kept, so that --resume goes on with a brief that
-stopped, or asks again only the questions that got no answer. Exit code 1 when no question was answered."""
+stopped, or asks again only the questions that got no answer. Exit code 1 when the loaded data answered none of
+them, not even in part."""
 from __future__ import annotations
 
 import argparse
@@ -60,7 +61,7 @@ def _deliver(brief: Brief, settings: Settings) -> int:
     text, path = as_markdown(brief), BRIEFS_DIR / f"{brief.id}.md"
     path.write_text(text, encoding="utf-8")
     print(f"\n{text}")
-    print(f"{brief.answered}/{len(brief.sections)} câu có dữ liệu để trả lời | {brief.tokens_in_all} token | {path}")
+    print(f"{brief.coverage} | {brief.tokens_in_all} token | {path}")
     if store := bootstrap.run_store(settings):
         store.save_brief(brief)
-    return 0 if brief.answered else 1
+    return 0 if any(s.text for s in brief.sections) else 1

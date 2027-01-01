@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from psycopg import Connection
 
 from mi.agents.figures.application.figures_agent import figures_agent
+from mi.agents.figures.domain.trade_question import MAX_QUESTIONS
 from mi.agents.official_web.application.answer_from_web import web_search
 from mi.agents.origin_rules.application.answer_from_documents import origin_rules_agent
 from mi.data_pipeline.application.ports.storage import ObjectStore
@@ -187,7 +188,7 @@ def brief_graph(settings: Settings, brief_id: str, web: bool, tell: Callable[[st
     policy = Policy(manifest, partial(_report_breach, settings))
     model = _models(settings, False, manifest.model_role, think=False, guards=[PolicyGuard(policy)])
     tools = AllowedTools(Gateway(settings, search=shared), policy)
-    editor = BriefEditor(tools, LangChainBriefModel(model, industries()))
+    editor = BriefEditor(tools, LangChainBriefModel(model, industries(), MAX_QUESTIONS), MAX_QUESTIONS)
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks, \
             kept_steps(BRIEFS_DIR / "steps.sqlite") as steps:
         yield BriefGraph(brief_id, editor, research, callbacks, tell, at_once, steps)

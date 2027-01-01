@@ -96,6 +96,14 @@ class QuestionGraphTest(unittest.TestCase):
         self.assertEqual(graph.answer("?", TODAY).from_web, ["web: b"])
         self.assertEqual(sorted(s.name for s in graph.steps), ["look_up", "look_up", "route", "web"])
 
+    def test_an_answer_is_partial_when_one_of_the_agents_has_none(self):
+        def nothing(task, _):
+            return Reply([], ["chưa có số"], [])
+        empty = Agent((nothing,), part_of)
+        for other, partial in ((answering("hai"), False), (answering("hai", partial=True), True), (empty, True)):
+            graph = self.graph(FakeReader(first="a", second="b"), first=answering("một"), second=other)
+            self.assertEqual(graph.answer("?", TODAY).partial, partial)
+
     def test_one_agent_that_fails_at_once_does_not_stop_the_others(self):
         def broken(task, _):
             raise ModelUnavailable("model x không trả lời")

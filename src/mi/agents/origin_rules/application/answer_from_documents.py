@@ -79,21 +79,26 @@ def answer_from_documents(gateway: GatewayTools, specialist: DocumentSpecialist,
         return Reply([], [f"Hệ thống chưa có văn bản về {', '.join(missing)}."], [], not_loaded=True)
     reading.look_beside(question)
     specialist.search_more(question, task.today, numbered(reading.passages), reading.search)
-    draft, rejected = checked_draft(specialist.write, question, reading.passages, given=question)
-    if not draft and not rejected:                     # the model says the passages do not answer the question
+    checked = checked_draft(specialist.write, question, reading.passages, given=question)
+    # The model says that the passages do not answer the question.
+    if not checked.sentences and not checked.rejected:
         read = len(reading.passages)
         specialist.search_more(question, task.today, numbered(reading.passages), reading.search, not_enough=True)
         if len(reading.passages) > read:
-            draft, rejected = checked_draft(specialist.write, question, reading.passages, given=question)
+            checked = checked_draft(specialist.write, question, reading.passages, given=question)
+    draft, rejected = checked.sentences, checked.rejected
     used = [reading.passages[n] for n in dict.fromkeys(n - 1 for s in draft for n in s.claims)]
     asked_about = [p for p in reading.passages if p.doc_number in documents_named(question)]
     notes = [line for p in [*asked_about, *(used or reading.passages)] if (line := describe_status(p))]
     notes += [why[0].upper() + why[1:] for s in draft for why in replaced_annexes(s.text, reading.passages)]
     if not draft:
         notes.insert(0, "Các đoạn văn bản tìm được không đủ để trả lời câu hỏi này. Văn bản liên quan:")
+    elif checked.missing:
+        notes.insert(0, checked.missing)
     sources = [gateway.call("get_evidence", evidence_id=p.evidence_id)["citation"] for p in used[:MAX_SOURCES]]
     return Reply([s.text for s in draft], list(dict.fromkeys(notes)), list(dict.fromkeys(sources)), rejected,
-                 not_loaded=not draft and not rejected, evidence=evidence_of(draft, reading.passages))
+                 not_loaded=not draft and not rejected, evidence=evidence_of(draft, reading.passages),
+                 partial=checked.missing is not None)
 
 
 def _passage(hit: dict[str, Any]) -> Passage:

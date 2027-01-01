@@ -2,7 +2,7 @@
 import unittest
 from datetime import date
 
-from mi.agents.evidence.domain.claims import Sentence
+from mi.agents.evidence.domain.claims import Draft, Sentence
 from mi.agents.origin_rules.application.answer_from_documents import answer_from_documents
 from mi.harness.application.agent import Task
 
@@ -36,6 +36,8 @@ class FakeGateway:
 
 
 class FakeSpecialist:
+    """A draft is a list of sentences, or a Draft when it also says what is missing."""
+
     def __init__(self, *drafts, more=(), after_no_answer=(), web=()):
         self.web = list(web)
         self.drafts, self.more, self.after_no_answer, self.told = list(drafts), more, after_no_answer, []
@@ -46,10 +48,14 @@ class FakeSpecialist:
 
     def write(self, question, passages, problems):
         self.told.append((passages, list(problems)))
-        return self.drafts.pop(0)
+        return _as_draft(self.drafts.pop(0))
 
     def write_from_web(self, question, pages, problems):
-        return self.web.pop(0)
+        return _as_draft(self.web.pop(0))
+
+
+def _as_draft(written):
+    return written if isinstance(written, Draft) else Draft(tuple(written))
 
 
 class AnswerFromDocumentsTest(unittest.TestCase):
@@ -174,6 +180,25 @@ class AnswerFromDocumentsTest(unittest.TestCase):
     def test_a_question_about_four_agreements_gets_two_passages_for_each(self):
         self.answer(FakeSpecialist([GOOD]), [NEW], question="So sánh C/O của EVFTA, CPTPP, RCEP và UKVFTA?")
         self.assertEqual(self.gateway.asked[0]["k"], 8)
+
+    def test_what_the_passages_leave_open_makes_the_answer_partial(self):
+        reply = self.answer(FakeSpecialist(Draft((GOOD,), "tiêu chí riêng cho cà phê")), [NEW])
+        self.assertEqual((reply.lines, reply.partial), ([GOOD.text], True))
+        self.assertEqual(reply.notes[0], "Chưa trả lời được: tiêu chí riêng cho cà phê.")
+        self.assertFalse(self.answer(FakeSpecialist([GOOD]), [NEW]).partial)
+
+    def test_a_remark_that_the_data_lacks_something_is_no_answer(self):
+        """Section 5 of the coffee brief of 1 January 2027 was counted as answered by such a sentence."""
+        remark = Sentence("Tiêu chí cho mã HS 0901 không có trong các dữ liệu hiện có.", (1,))
+        reply = self.answer(FakeSpecialist([GOOD, remark]), [NEW])
+        self.assertEqual((reply.lines, reply.partial, reply.notes[0]),
+                         ([GOOD.text], True, "Nguồn tìm được chỉ trả lời một phần câu hỏi."))
+        alone = self.answer(FakeSpecialist([remark]), [NEW])
+        self.assertEqual((alone.lines, alone.not_loaded), ([], True))
+
+    def test_details_the_model_adds_to_what_is_missing_are_not_shown(self):
+        reply = self.answer(FakeSpecialist(Draft((GOOD,), "tỷ lệ 70% ở Điều 99")), [NEW])
+        self.assertEqual(reply.notes[0], "Nguồn tìm được chỉ trả lời một phần câu hỏi.")
 
     def test_no_answer_in_the_passages_is_said_with_the_texts_found(self):
         reply = self.answer(FakeSpecialist([]), [NEW])

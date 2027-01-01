@@ -22,6 +22,7 @@ class Answer:
     notes: list[str]                  # what the reader must know, and what is missing
     sources: list[str]
     is_list: bool = False             # shown as code wrote it: a model would only copy it
+    partial: bool = False             # something asked has no figure; the notes say what
 
     def evidence_of(self, draft: list[Sentence]) -> dict[str, tuple[str, ...]]:
         return {s.text: _evidence([self.claims[n - 1] for n in s.claims]) for s in draft}
@@ -29,6 +30,9 @@ class Answer:
     def as_written(self) -> dict[str, tuple[str, ...]]:
         """The statements of code, each with its evidence."""
         return {c.text: _evidence([c]) for c in self.claims}
+
+    def caveats(self) -> dict[str, str]:
+        return {c.text: c.caveat for c in self.claims if c.caveat}
 
 
 @dataclass(frozen=True)
@@ -87,7 +91,7 @@ def with_market(q: TradeQuestion) -> str:
 
 def nothing_for(q: TradeQuestion) -> Answer:
     period = f"tháng {q.month}/{q.year}" if q.month else f"{q.months} tháng đầu năm {q.year}" if q.months else q.year
-    return Answer([], [f"Chưa có số liệu {period} của {subject(q)}."], [])
+    return Answer([], [f"Chưa có số liệu {period} của {subject(q)}."], [], partial=True)
 
 
 def notes_on(q: TradeQuestion, new: Figures, old: Figures | None) -> list[str]:

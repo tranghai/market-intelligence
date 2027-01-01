@@ -1,5 +1,5 @@
 # Plans a brief and writes its summary; the other agents answer the questions in between
 model_role: agent
-tools: [list_datasets]
-max_tool_calls: 1
-max_tokens: 40000      # for one brief: the outline and two drafts of the summary
+tools: [list_datasets, find_codes]
+max_tool_calls: 13     # the datasets once, and the names in each question of two drafts of the outline
+max_tokens: 40000      # for one brief: two drafts of the outline and two of the summary

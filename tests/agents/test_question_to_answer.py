@@ -6,13 +6,14 @@ from datetime import date
 
 from agents.test_answer_from_documents import FakeSpecialist, legal_hit
 from agents.test_compare_trade import row
-from mi.agents.evidence.domain.claims import Sentence
+from mi.agents.evidence.domain.claims import Draft, Sentence
 from mi.agents.figures.application.figures_agent import figures_agent
 from mi.agents.figures.domain.trade_question import (
     WORLD,
     PlanRejected,
     TradePlan,
     trade_questions,
+    with_flows_of,
     with_owners_of,
     with_period_of,
 )
@@ -298,6 +299,18 @@ class WebTest(GraphTest):
             self.assertEqual((reply.from_web, reply.sources), ([], []))
         self.assertIn("không thấy câu trả lời", reply.notes[-1])
 
+    def test_number_that_the_excerpt_gives_to_another_name_is_refused(self):
+        gateway = FakeGateway()
+        gateway.pages = [WEB_PAGE | {"text": "Cà phê Robusta đạt 32,0 nghìn tấn; cà phê Arabica đạt 8,4 nghìn tấn."}]
+        wrong, right = [Sentence("Cà phê Robusta đạt 8,4 nghìn tấn.", (1,))], [Sentence("Cà phê Arabica đạt 8,4 nghìn tấn.", (1,))]
+        reply = self.ask_web(FakeModel(plan=NO_FIGURES), wrong, right, gateway=gateway)
+        self.assertEqual(reply.from_web, [right[0].text])
+        self.assertIn("đoạn ghi cho Cà phê Arabica", reply.rejected[0])
+
+    def test_what_the_pages_leave_open_is_said(self):
+        reply = self.ask_web(FakeModel(plan=NO_FIGURES), Draft((self.FROM_WEB,), "phần của khu vực FDI"))
+        self.assertEqual((reply.from_web, reply.notes[-1]), ([self.FROM_WEB.text], "Chưa trả lời được: phần của khu vực FDI."))
+
     def test_the_page_itself_is_read_when_its_excerpt_does_not_answer(self):
         gateway = FakeGateway()
         gateway.pages = [WEB_PAGE | {"text": "Đồng Nai công bố số liệu.", "url": f"https://moit.gov.vn/{n}"} for n in "abc"]
@@ -370,6 +383,14 @@ class TradeQuestionsTest(unittest.TestCase):
                                  ("khu vực FDI và khu vực trong nước tăng bao nhiêu?", ("fdi", "domestic"))):
             self.assertEqual(with_owners_of(TradePlan("X", (), (), 2026), question).owners, owners)
         self.assertEqual(with_owners_of(TradePlan("X", (), (), 2026, owners=("fdi",)), "FDI?").owners, ("fdi",))
+
+    def test_both_flows_are_read_when_the_question_names_both(self):
+        for question, flow in (("Trị giá xuất khẩu, nhập khẩu 11 tháng 2026?", "XM"), ("Xuất nhập khẩu với Đức?", "XM"),
+                               ("Cán cân thương mại năm 2026?", "XM"), ("Việt Nam xuất siêu sang Đức bao nhiêu?", "XM"),
+                               ("Xuất khẩu cà phê sang Đức?", "X"), ("5 thị trường nhập khẩu cà phê của Việt Nam?", "X")):
+            self.assertEqual(with_flows_of(TradePlan("X", (), (), 2026), question).flow, flow, question)
+        self.assertEqual(with_flows_of(TradePlan("M", (), (), 2026, rank="goods"), "Nhóm hàng xuất nhập khẩu lớn nhất?").flow, "M")
+        self.assertEqual([q.flow for q in self.questions(flow="XM")], ["X", "M"])
 
     def test_what_is_left_over_is_not_compared_between_years(self):
         with self.assertRaisesRegex(PlanRejected, "đổi cách chia nhóm"):
