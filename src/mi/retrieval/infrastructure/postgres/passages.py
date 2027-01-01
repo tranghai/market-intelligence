@@ -22,6 +22,16 @@ LEFT JOIN catalog.dataset_rights r ON r.dataset_id = d.dataset_id
 LEFT JOIN doc.v_legal_status ls ON ls.doc_number = x.doc_number
 WHERE c.chunk_id = ANY(%s::uuid[]) AND catalog.can_fetch(d.dataset_id) AND v.injection_risk <> 'high'"""
 
+# A row begins with its chapter or heading, or with "ex" and either when it holds for a part only. A long chapter goes
+# on in chunks that have it in their section alone. A passage that names the heading itself comes before the others.
+_RULE_CHUNKS = """
+SELECT c.chunk_id FROM doc.document_chunks c
+JOIN doc.document_versions v ON v.version_id = c.version_id AND v.is_current
+CROSS JOIN LATERAL (SELECT c.text ~ %(chapter)s AS begins, c.text ~ %(heading)s AS named,
+                           array_to_string(c.section_path, E'\\n') ~ %(chapter)s AS within) AS rule
+WHERE v.document_id = ANY(%(ids)s::uuid[]) AND (begins OR within OR c.text ~ %(heading_row)s)
+ORDER BY named DESC, begins DESC, length(c.text), c.chunk_no LIMIT 10"""
+
 
 class PostgresPassages:
     def __init__(self, conn: Connection):
@@ -31,6 +41,13 @@ class PostgresPassages:
         if not chunk_ids:
             return {}
         return {row["chunk_id"]: row for row in fetch(self._conn, _CHUNKS, (as_of, chunk_ids))}
+
+    def rule_chunks(self, document_ids: list[str], hs_code: str) -> list[str]:
+        row = r"(^|\n|\m[Ee]x\s+)"
+        heading = rf"{hs_code[:2]}\.?{hs_code[2:4]}(?!\d)"
+        labels = {"chapter": rf"{row}(Chương|CHƯƠNG|Chapter|CHAPTER)\s*0?{int(hs_code[:2])}(?!\d)",
+                  "heading": rf"(?<![\d.]){heading}", "heading_row": row + heading}
+        return [str(r[0]) for r in self._conn.execute(_RULE_CHUNKS, labels | {"ids": document_ids}).fetchall()]
 
     def documents_of_agreement(self, agreement: str) -> list[str]:
         return [str(r[0]) for r in self._conn.execute(

@@ -193,6 +193,29 @@ class GatewayToolsTest(unittest.TestCase):
         ev = self.tools.get_evidence(one[0]["evidence_id"])
         self.assertIn("https://example.vn/03-2019", ev["citation"])
 
+    def test_the_rule_of_a_chapter_is_found_for_an_hs_code(self):
+        """Annex II of 14/2026 has one row for Chapter 9, in the words of the text; no search for "HS 0901" led there."""
+        f = Path(self.tmp.name) / "AKFTA_49-2025_TT-BCT.txt"
+        f.write_text("Số: 49/2025/TT-BCT\nPhụ lục II\nQUY TẮC CỤ THỂ MẶT HÀNG\n"
+                     "Chương 8 Quả và quả hạch ăn được.\nNguyên liệu thuộc Chương 8 có xuất xứ thuần túy.\n"
+                     "Chương 9 Cà phê, chè, chè Paragoay và các loại gia vị.\nSử dụng nguyên liệu từ bất kỳ Nhóm nào để sản xuất.\n"
+                     "Chương 90 Dụng cụ quang học.\nNguyên liệu thuộc Nhóm khác.\n"
+                     "ex Chương 3 Cá.\nNguyên liệu thuộc Chương 3 có xuất xứ thuần túy.\n"
+                     "ex 0306 Động vật giáp xác đã hun khói.\nNguyên liệu thuộc Nhóm 0306 có xuất xứ thuần túy.\n", encoding="utf-8")
+        self.assertEqual(run_dataset(self.ingest, "VN_LEGAL_FTA_TEXTS", self.store, {"files": [str(f)]}).state, "SUCCEEDED")
+        self.index_new_chunks()
+
+        def hits(question):
+            return self.tools.search_documents(question, k=1, as_of="2026-12-22")
+
+        def rules(question):
+            return [h["text"] for h in hits(question) if (h["related"] or "").startswith("rule")]
+        for question in ("Quy tắc xuất xứ AKFTA cho cà phê (mã HS 0901)?", "Tiêu chí AKFTA cho HS 0901.11?"):
+            self.assertTrue(any("bất kỳ Nhóm nào" in h["text"] for h in hits(question)), question)
+            self.assertFalse(any("quang học" in text for text in rules(question)), question)
+        self.assertTrue(any("giáp xác" in h["text"] for h in hits("Quy tắc AKFTA cho tôm hun khói, mã HS 0306?")))
+        self.assertEqual(rules("Quy tắc xuất xứ AKFTA cho cà phê?"), [])
+
     def test_reranker_puts_the_best_passages_first(self):
         self.index_new_chunks()
         query = "hàng hóa có xuất xứ"

@@ -496,7 +496,7 @@ the top of the text or from a file name such as `EVFTA_14-2026_TT-BCT.pdf`. The 
 `search_documents` leaves out texts repealed or not yet in force on `as_of` (default today) unless
 `include_expired` is set. A question that names one of the 11 agreements in `mi.shared.domain.legal`, or its
 certificate ("C/O mẫu E" is ACFTA), or the `agreement` argument, is searched in that agreement's texts, each agreement on its own, and up to 2 extra hits bring the texts that
-amend or are amended by a hit (`related`). With `markets`, texts whose title in the register names other countries
+amend or are amended by a hit (`related`). A question that names an HS code also gets the rule for it or its chapter. With `markets`, texts whose title in the register names other countries
 only are left out. Every hit carries `doc_number` and `legal_status`. To add a text,
 add it to the YAML file and run the command again.
 

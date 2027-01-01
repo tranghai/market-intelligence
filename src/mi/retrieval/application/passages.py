@@ -16,26 +16,32 @@ Document: when a number is given, only that text is searched, and nothing is add
 Reranking: the index compares vectors made before anyone asked. A reranker, when there is one, reads the question with
 each of the best RERANKED usable chunks and puts them in a new order; the k best of that order are the hits.
 
-After the k hits come up to MAX_RELATED more: one passage from each text that amends, corrects or is amended by a text
+HS codes: a table of product rules says "Chương 9" where a question says "HS 0901", and its rows are too short for
+either index to find. So when the question names codes, the rows for them come after the k hits, from the same texts.
+
+After those come up to MAX_RELATED more: one passage from each text that amends, corrects or is amended by a text
 found, or that the question names. "related" says why it is there."""
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date
-from itertools import zip_longest
+from itertools import islice, zip_longest
 from typing import Any
 
 from mi.retrieval.application.codes import find_codes
 from mi.retrieval.application.ports import NameReader, PassageReader, Reranker
 from mi.shared.application.ports.embedding import Embedder, Vectors
 from mi.shared.application.ports.vector_index import VectorIndex
-from mi.shared.domain.legal import NOT_IN_FORCE, agreements_in, doc_numbers_in, relation_seen_from
+from mi.shared.domain.legal import NOT_IN_FORCE, agreements_in, doc_numbers_in, hs_codes_in, relation_seen_from
 
 MAX_HITS = 20
 MAX_TEXT = 2000
 MAX_RELATED = 2
 MAX_PROPOSED = 60
 RERANKED = 20
+MAX_CODES = 3
+RULES = 2                             # passages for each HS code: a rule is often there twice, as text and as a table
 
 Hit = dict[str, Any]
 
@@ -68,18 +74,23 @@ class _Search:
         proposed = MAX_PROPOSED if self.markets else min(limit * 3, MAX_PROPOSED)
         found = self.index.search(self.vectors, proposed, dataset=self.dataset, tenant=self.tenant,
                                   document_ids=document_ids)
-        rows = self.reader.chunks([f.chunk_id for f in found], self.day)
-        hits: list[Hit] = []
-        for f in found:
-            row = rows.get(f.chunk_id)
+        return list(islice(self._usable([(f.chunk_id, f.score) for f in found]), limit))
+
+    def rules_for(self, hs_code: str, document_ids: list[str]) -> list[Hit]:
+        """The rows of the tables of rules in these texts that hold for the code."""
+        proposed = [(chunk_id, 0.0) for chunk_id in self.reader.rule_chunks(document_ids, hs_code)]
+        return [hit | {"related": f"rule for HS {hs_code}"} for hit in islice(self._usable(proposed), RULES)]
+
+    def _usable(self, proposed: Iterable[tuple[str, float]]) -> Iterator[Hit]:
+        """Those that may be shown for this question, with their text. proposed: chunk ids, each with its score."""
+        scores = dict(proposed)
+        rows = self.reader.chunks(list(scores), self.day)
+        for chunk_id, score in scores.items():
+            row = rows.get(chunk_id)
             if row is None or (row["legal_status"] in NOT_IN_FORCE and not self.include_expired):
                 continue
-            if len(hits) == limit:
-                break
-            if self._is_about_elsewhere(row["legal_title"]):
-                continue
-            hits.append(_hit(row, f.score, self.day))
-        return hits
+            if not self._is_about_elsewhere(row["legal_title"]):
+                yield _hit(row, score, self.day)
 
     def _is_about_elsewhere(self, legal_title: str | None) -> bool:
         if not self.markets or not legal_title:
@@ -103,11 +114,16 @@ def search_documents(reader: PassageReader, names: NameReader, index: VectorInde
         ids = reader.documents_numbered(document)
         return search.best(k, ids) if ids else []
     agreements = [agreement.strip().upper()] if agreement else agreements_in(query)
-    per_agreement = [search.best(k, ids) for a in agreements if (ids := reader.documents_of_agreement(a))]
+    texts = [ids for a in agreements if (ids := reader.documents_of_agreement(a))]
+    per_agreement = [search.best(k, ids) for ids in texts]
     if agreements:                    # none of the others when a named one has no text
         hits = [h for turn in zip_longest(*per_agreement) for h in turn if h][:k]
     else:
         hits = search.best(k)
+        texts = [reader.documents_numbered(n) for n in dict.fromkeys(h["doc_number"] for h in hits) if n]
+    for code in hs_codes_in(query)[:MAX_CODES]:
+        known = {h["chunk_id"] for h in hits}
+        hits += [h for ids in texts for h in search.rules_for(code, ids) if h["chunk_id"] not in known]
     for number, why in _related(reader, query, hits, day):
         hits += [{**h, "related": why} for h in search.best(1, reader.documents_numbered(number))]
     return hits
