@@ -8,13 +8,15 @@ by a person and given to the runner:
 
 config: files and source_urls (from --file/--source-url), urls (fetched through the polite
 fetcher), titles (file name -> title), doc_type (default legal_text), publisher, sector_codes,
-chunk_chars (default 1800). The title is the file name without its extension (a web page's
-own title for HTML), so name the files the way a citation should read.
+chunk_chars (default 1800), page_texts (registry/page_texts.yaml: the text of pages that are only
+scans). The title is the file name without its extension (a web page's own title for HTML), so name
+the files the way a citation should read.
 """
 from __future__ import annotations
 
+import hashlib
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -30,8 +32,10 @@ from mi.shared.domain.legal import doc_number_of
 
 def build_document(payload: bytes, file_name: str, content_type: str, *, canonical_url: str, title: str | None,
                    doc_type: str, publisher: str | None, sector_codes: list[str], max_chars: int,
-                   overlap: int, language: str = "vi") -> DocumentItem:
+                   overlap: int, language: str = "vi",
+                   page_texts: Sequence[Mapping[str, Any]] = ()) -> DocumentItem:
     ex = extract(payload, file_name, content_type)
+    typed = _fill_scanned_pages(ex.pages, page_texts, hashlib.sha256(payload).hexdigest())
     full = "\n".join(ex.pages)
     chunks = chunk_document(ex.pages, ex.tables, max_chars=max_chars, overlap=overlap, has_pages=ex.has_pages)
     name_as_title = re.sub(r"[_\s]+", " ", Path(file_name).stem).strip()
@@ -43,9 +47,20 @@ def build_document(payload: bytes, file_name: str, content_type: str, *, canonic
         doc_type=doc_type, publisher=publisher, language=language, sector_codes=sector_codes,
         chunks=chunks, text_sha256=sha256_of(full),
         page_count=len(ex.pages) if ex.has_pages else None,
-        parser=f"{ex.parser}+chunk{CHUNKER}", injection_risk=injection_risk(full),
+        parser=f"{ex.parser}{typed}+chunk{CHUNKER}", injection_risk=injection_risk(full),
         doc_number=doc_number_of(full, file_name) if doc_type == "legal_text" else None,
     )
+
+
+def _fill_scanned_pages(pages: list[str], page_texts: Sequence[Mapping[str, Any]], sha256: str) -> str:
+    """Puts in the text a person typed for a page of this very file that is only a picture. Returns what to add to the
+    name of the parser, so that the version says which pages were typed."""
+    filled = []
+    for typed in page_texts:
+        if typed["sha256"] == sha256 and not pages[typed["page"] - 1].strip():
+            pages[typed["page"] - 1] = typed["text"]
+            filled.append(str(typed["page"]))
+    return f"+typed:{','.join(filled)}" if filled else ""
 
 
 class LocalDocumentConnector:
@@ -54,7 +69,8 @@ class LocalDocumentConnector:
         max_chars, overlap = chunk_size(ctx.retention, ctx.rights.excerpt_max_chars, int(cfg.get("chunk_chars", 1800)))
         meta = {"doc_type": cfg.get("doc_type", "legal_text"), "publisher": cfg.get("publisher"),
                 "sector_codes": list(cfg.get("sector_codes") or ["EXPORT"]), "max_chars": max_chars,
-                "overlap": overlap, "titles": dict(cfg.get("titles") or {})}
+                "overlap": overlap, "titles": dict(cfg.get("titles") or {}),
+                "page_texts": cfg.get("page_texts") or ()}
         urls_for_files = list(cfg.get("source_urls") or [])
         for i, f in enumerate(cfg.get("files") or []):
             p = Path(f)
@@ -78,7 +94,7 @@ class LocalDocumentConnector:
             doc = build_document(record.payload, record.file_name, record.content_type,
                                  canonical_url=m["canonical_url"], title=m["titles"].get(record.file_name),
                                  doc_type=m["doc_type"], publisher=m["publisher"], sector_codes=m["sector_codes"],
-                                 max_chars=m["max_chars"], overlap=m["overlap"])
+                                 max_chars=m["max_chars"], overlap=m["overlap"], page_texts=m["page_texts"])
         except Exception as exc:  # noqa: BLE001 - one unreadable file must not stop the others
             return ParsedBatch(skipped=[{"reason": "document_not_read", "file": record.file_name,
                                          "error": f"{type(exc).__name__}: {exc}"[:300]}])

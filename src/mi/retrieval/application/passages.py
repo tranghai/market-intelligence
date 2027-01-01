@@ -13,6 +13,9 @@ Agreements: when one is given, or the question names some, only their texts are 
 own, and the hits take turns, so a comparison sees all of them. When none of them has a loaded text there are no hits.
 Document: when a number is given, only that text is searched, and nothing is added.
 
+Reranking: the index compares vectors made before anyone asked. A reranker, when there is one, reads the question with
+each of the best RERANKED usable chunks and puts them in a new order; the k best of that order are the hits.
+
 After the k hits come up to MAX_RELATED more: one passage from each text that amends, corrects or is amended by a text
 found, or that the question names. "related" says why it is there."""
 from __future__ import annotations
@@ -23,7 +26,7 @@ from itertools import zip_longest
 from typing import Any
 
 from mi.retrieval.application.codes import find_codes
-from mi.retrieval.application.ports import NameReader, PassageReader
+from mi.retrieval.application.ports import NameReader, PassageReader, Reranker
 from mi.shared.application.ports.embedding import Embedder, Vectors
 from mi.shared.application.ports.vector_index import VectorIndex
 from mi.shared.domain.legal import NOT_IN_FORCE, agreements_in, doc_numbers_in, relation_seen_from
@@ -32,6 +35,7 @@ MAX_HITS = 20
 MAX_TEXT = 2000
 MAX_RELATED = 2
 MAX_PROPOSED = 60
+RERANKED = 20
 
 Hit = dict[str, Any]
 
@@ -47,9 +51,20 @@ class _Search:
     include_expired: bool
     markets: list[str]
     names: NameReader
+    query: str
+    reranker: Reranker | None
 
     def best(self, limit: int, document_ids: list[str] | None = None) -> list[Hit]:
-        """The best usable hits. Asks for more than needed, because some drop out here."""
+        """The best usable hits."""
+        if self.reranker is None:
+            return self._proposed(limit, document_ids)
+        hits = self._proposed(max(limit, RERANKED), document_ids)
+        scores = self.reranker.scores(self.query, [f"{h['title']}, {h['section']}\n{h['text'] or ''}" for h in hits])
+        ranked = sorted(zip(hits, scores, strict=True), key=lambda pair: -pair[1])
+        return [hit | {"score": round(score, 4)} for hit, score in ranked[:limit]]
+
+    def _proposed(self, limit: int, document_ids: list[str] | None) -> list[Hit]:
+        """In the order of the index. Asks for more than needed, because some drop out here."""
         proposed = MAX_PROPOSED if self.markets else min(limit * 3, MAX_PROPOSED)
         found = self.index.search(self.vectors, proposed, dataset=self.dataset, tenant=self.tenant,
                                   document_ids=document_ids)
@@ -77,11 +92,12 @@ def search_documents(reader: PassageReader, names: NameReader, index: VectorInde
                      k: int = 5, *,
                      dataset: str | None = None, tenant: str | None = None, as_of: str | None = None,
                      include_expired: bool = False, agreement: str | None = None,
-                     markets: list[str] | None = None, document: str | None = None) -> list[Hit]:
+                     markets: list[str] | None = None, document: str | None = None,
+                     reranker: Reranker | None = None) -> list[Hit]:
     k = max(1, min(int(k), MAX_HITS))
     day = (date.fromisoformat(as_of) if as_of else date.today()).isoformat()
     search = _Search(reader, index, embedder.embed([query])[0], dataset, tenant, day, include_expired,
-                     markets or [], names)
+                     markets or [], names, query, reranker)
 
     if document:
         ids = reader.documents_numbered(document)

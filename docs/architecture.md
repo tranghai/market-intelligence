@@ -13,7 +13,7 @@ Eight layers, with a control plane beside them.
 | Silver structured | Canonical entities, indicators, observations with release and unit | PostgreSQL |
 | Silver documents | Documents, versions, chunks; chunk and embed (BGE-M3), synced to Qdrant through an outbox table | Object storage, PostgreSQL, Qdrant |
 | 5. Gold | Catalog, metrics, entity relationships, aggregates, features | PostgreSQL; Parquet and DuckDB for bulk analysis |
-| 6A, 6B | SQL and time series; hybrid dense and sparse search with rerank | PostgreSQL; Qdrant |
+| 6A, 6B | SQL and time series; hybrid dense and sparse search, optional rerank | PostgreSQL; Qdrant |
 | 7. Research gateway | MCP server: query_metric, search_documents, get_evidence, list_datasets; tenant and rights checks, tool budget, tracing | |
 | 8. Consumers | Research agents, research chat, report generator; write back runs, claims, costs and traces | PostgreSQL, object storage |
 
@@ -201,7 +201,24 @@ What stays in the database, on purpose: tenant isolation (row-level security), w
 (`catalog.can_fetch`), the text limits of a licence, and whether a legal text is in force on a day
 (`doc.legal_status`). Every program that connects gets the same answer.
 
-Not built yet: OCR (scanned PDFs are reported as `no_text`), a reranker and a scheduler.
+Not built yet: OCR (a scanned PDF is reported as `no_text`; single scanned pages are typed by hand) and a scheduler.
+
+### How a search finds passages
+
+Two pipelines that share nothing but the published index. **Loading** (`data_pipeline`) splits a text by article, gives
+each chunk its evidence, embeds it and writes the point. **Reading** (`retrieval`) goes through these steps:
+
+1. **Filters first**: licence, tenant, no risky text, and the texts of the agreement or number that the question names.
+   They are part of the query to Qdrant, so a passage that may not be read is never ranked.
+2. **Hybrid**: by meaning (dense) and by words (sparse), merged by rank (RRF).
+3. **PostgreSQL decides what remains**: the text itself, whether its dataset may still be used, whether it is in force on
+   the day. A text withdrawn a minute ago drops out although the index still has it.
+4. **Reranker**, if `MI_RERANKER=bge`: reads the question with each of the 20 best and orders them again.
+5. **Related texts**: one passage from each text that amends a hit.
+
+The query is rewritten in two places, each with a limit. Code adds searches that the words of a question do not lead to
+(`lookups_beside`: chapters, certification, replaced annexes). The model of `origin_rules` may then write up to three
+searches of its own in two turns, and is made to when the first passages do not answer.
 
 ### Where new code goes
 
