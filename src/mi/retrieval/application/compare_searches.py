@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from time import perf_counter
 from typing import Any
 
 from mi.retrieval.application.golden_check import RetrievalCheck, judge_retrieval
@@ -17,6 +18,7 @@ class Found:
     texts: bool                       # every expected text is among the hits
     articles: set[int]                # what the golden set names; empty: no article to look for
     place: int | None                 # of the first hit from one of them, 1 is the top
+    seconds: float
 
 
 def expected_articles(location: str) -> set[int]:
@@ -28,11 +30,14 @@ def search_all(questions: list[dict[str, Any]], check: RetrievalCheck) -> list[F
     """Questions whose texts are not loaded are left out."""
     found = []
     for q in questions:
+        began = perf_counter()
         hits = check.search(q["question"], q["as_of"].isoformat())
+        seconds = perf_counter() - began
         state = judge_retrieval(q, hits, check.status, check.loaded)["state"]
         if state != "NOT_LOADED":
             articles = expected_articles(q["expected_location"])
-            found.append(Found(q["id"], state == "PASS", articles, _place(hits, q["expected_doc_numbers"], articles)))
+            found.append(Found(q["id"], state == "PASS", articles,
+                               _place(hits, q["expected_doc_numbers"], articles), seconds))
     return found
 
 

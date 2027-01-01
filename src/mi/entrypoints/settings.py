@@ -8,6 +8,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REGISTRY_DIR = REPO_ROOT / "registry"
+PAGE_TEXTS_FILE = REGISTRY_DIR / "page_texts.yaml"
 AGENTS_DIR = REPO_ROOT / "config" / "agents"
 MODELS_FILE = REPO_ROOT / "config" / "models.yaml"
 GOLDEN_DIR = REPO_ROOT / "evals" / "golden"
@@ -59,6 +60,7 @@ class Settings:
     qdrant_collection: str
     embedder: str                     # bge-m3, or hash for tests
     embed_model_path: str | None
+    reranker: str                     # none, or bge for a second reading of the best passages
     embed_max_tokens: int
     raw_store: RawStoreSettings
     langsmith_key: str | None = field(repr=False)
@@ -77,7 +79,7 @@ class Settings:
             qdrant_collection=env.get("MI_QDRANT_COLLECTION", "mi_chunks"),
             embedder=env.get("MI_EMBEDDER", "bge-m3"), embed_model_path=env.get("MI_EMBED_MODEL_PATH") or None,
             embed_max_tokens=int(env.get("MI_EMBED_MAX_TOKENS", "1024")),
-            raw_store=RawStoreSettings.from_env(env),
+            reranker=env.get("MI_RERANKER", "none").lower(), raw_store=RawStoreSettings.from_env(env),
             langsmith_key=(env.get("LANGSMITH_API_KEY") or "").strip() or None,
             langsmith_project=env.get("LANGSMITH_PROJECT") or "market-intelligence", env=env)
 

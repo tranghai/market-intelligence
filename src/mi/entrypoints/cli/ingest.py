@@ -23,7 +23,8 @@ from mi.data_pipeline.application.ports.storage import StoreUnavailable
 from mi.data_pipeline.domain.ingestion import RunSummary
 from mi.data_pipeline.infrastructure.postgres.connection import connect_ingest
 from mi.entrypoints import bootstrap
-from mi.entrypoints.settings import Settings
+from mi.entrypoints.settings import PAGE_TEXTS_FILE, Settings
+from mi.entrypoints.yaml_files import read_yaml
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -48,7 +49,8 @@ def _override(args: argparse.Namespace) -> dict[str, Any]:
         missing = [f for f in args.file if not os.path.isfile(f)]
         if missing:
             args.error(f"file not found: {', '.join(missing)}")
-        override |= {"files": [os.path.abspath(f) for f in args.file], "source_urls": list(args.source_url)}
+        override |= {"files": [os.path.abspath(f) for f in args.file], "source_urls": list(args.source_url),
+                     "page_texts": read_yaml(PAGE_TEXTS_FILE)["pages"]}
     if args.url:
         if args.dataset != ["VN_NSO_SOCIOECON_MONTHLY"] or args.all_api:
             args.error("--url works with --dataset VN_NSO_SOCIOECON_MONTHLY only")

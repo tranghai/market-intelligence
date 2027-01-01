@@ -42,7 +42,8 @@ class JudgeSearchTest(unittest.TestCase):
         question = {"id": "F", "question": "?", "as_of": date(2026, 12, 22), "expected_location": "Điều 26",
                     "expected_doc_numbers": ["02/2021/TT-BCT"]}
         check = RetrievalCheck(search=lambda q, day: hits, status=lambda n, day: "in_force", loaded=lambda n: True)
-        self.assertEqual(search_all([question], check), [Found("F", True, {26}, 3)])
+        found = search_all([question], check)
+        self.assertEqual(found, [Found("F", True, {26}, 3, found[0].seconds)])
         check.loaded = lambda n: False
         self.assertEqual(search_all([question], check), [])
 

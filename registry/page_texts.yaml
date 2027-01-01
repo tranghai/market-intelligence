@@ -1,0 +1,26 @@
+# Chữ của những trang PDF chỉ là ảnh quét, chép tay vì file không có lớp chữ.
+# Chỉ dùng cho đúng file có mã SHA-256 này, và chỉ khi trang đó không đọc ra chữ nào. Bỏ qua phần nơi nhận và chữ ký.
+# Claude chép ngày 01/01/2027 từ ảnh trang. Gộp pull request có file này nghĩa là một người đã so với bản quét.
+pages:
+  - file: EVFTA_11-2020_TT-BCT.pdf
+    sha256: 32d519cdc7cade993b9905fe84b045ea2dd82461d2590f9035f668653317cf51
+    page: 23
+    text: |
+      hàng hóa không thay đổi xuất xứ theo quy định tại Điều 17 Thông tư này cho cơ quan hải quan Nước thành viên nhập khẩu.
+      Điều 40. Bảo mật thông tin
+      Nước thành viên bảo mật thông tin và dữ liệu thu được trong quá trình xác minh xuất xứ, không tiết lộ thông tin và dữ liệu có thể gây tổn hại đến cá nhân cung cấp thông tin và dữ liệu. Thông tin và dữ liệu được trao đổi giữa cơ quan có thẩm quyền của các Nước thành viên nhằm mục đích quản lý hành chính và xác minh xuất xứ phải được bảo mật.
+      Điều 41. Tổ chức thực hiện
+      1. Các nội dung hướng dẫn, thống nhất cách hiểu liên quan đến Quy tắc xuất xứ hàng hóa được các Nước thành viên thống nhất luân phiên hoặc thống nhất tại báo cáo các phiên họp thực thi của Ủy ban Hải quan trong khuôn khổ EVFTA là căn cứ để các cơ quan, tổ chức cấp C/O và cơ quan hải quan thực hiện.
+      2. Các nội dung nêu tại khoản 1 Điều này được thông báo đến các cơ quan, tổ chức cấp C/O và cơ quan hải quan thông qua cơ quan đầu mối của Ủy ban Hải quan thực hiện EVFTA.
+      Điều 42. Hiệu lực thi hành
+      Thông tư này có hiệu lực thi hành kể từ ngày 01 tháng 8 năm 2020.
+  - file: EVFTA_14-2026_TT-BCT.pdf
+    sha256: 0177d76eec99a9eb7af6072cdaa2633e0ccabfc13e6c8f0d7de7ff241f078c91
+    page: 23
+    text: |
+      Điều 41. Tổ chức thực hiện
+      1. Các nội dung hướng dẫn, thống nhất cách hiểu liên quan đến Quy tắc xuất xứ hàng hóa được các Nước thành viên thống nhất tại báo cáo các phiên họp thực thi của Ủy ban Hải quan và Ủy ban Thương mại trong khuôn khổ EVFTA là căn cứ để các cơ quan, tổ chức cấp C/O và cơ quan hải quan thực hiện.
+      2. Các nội dung nêu tại khoản 1 Điều này được thông báo đến các cơ quan, tổ chức cấp C/O và cơ quan hải quan thông qua cơ quan đầu mối của Ủy ban Hải quan thực hiện EVFTA.
+      Điều 42. Hiệu lực thi hành
+      1. Thông tư này có hiệu lực thi hành kể từ ngày 10 tháng 5 năm 2026.
+      2. Thông tư này bãi bỏ Thông tư số 11/2020/TT-BCT ngày 15 tháng 6 năm 2020 của Bộ trưởng Bộ Công Thương quy định quy tắc xuất xứ hàng hóa trong Hiệp định thương mại tự do giữa Việt Nam và Liên minh châu Âu và Thông tư số 41/2022/TT-BCT ngày 30 tháng 12 năm 2022 sửa đổi, bổ sung một số điều của Thông tư số 11/2020/TT-BCT ngày 15 tháng 6 năm 2020 của Bộ trưởng Bộ Công Thương quy định quy tắc xuất xứ hàng hóa trong Hiệp định thương mại tự do giữa Việt Nam và Liên minh châu Âu.

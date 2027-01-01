@@ -74,7 +74,7 @@ class GatewayToolsTest(unittest.TestCase):
         load_register(PostgresLegalRegister(cls.ingest), REGISTER + register)
         cls.client, cls.index = memory_index()
         cls.conn = gateway_connection()
-        cls.tools = bootstrap.retrieval_tools(cls.conn, lambda: (cls.index, HashEmbedder()))
+        cls.tools = bootstrap.retrieval_tools(cls.conn, lambda: (cls.index, HashEmbedder(), None))
 
     def index_new_chunks(self):
         self.assertEqual(index_documents(PostgresIndexQueue(self.ingest), self.index, HashEmbedder()).failed, 0)
@@ -193,6 +193,24 @@ class GatewayToolsTest(unittest.TestCase):
         ev = self.tools.get_evidence(one[0]["evidence_id"])
         self.assertIn("https://example.vn/03-2019", ev["citation"])
 
+    def test_reranker_puts_the_best_passages_first(self):
+        self.index_new_chunks()
+        query = "hàng hóa có xuất xứ"
+        in_order = [h["chunk_id"] for h in self.tools.search_documents(query, k=3, include_expired=True)]
+
+        class Reversed:
+            """Prefers what the index puts last."""
+            def scores(self, question, passages):
+                self.seen = question, passages
+                return list(range(len(passages)))
+        reranker = Reversed()
+        tools = bootstrap.retrieval_tools(self.conn, lambda: (self.index, HashEmbedder(), reranker))
+        hits = tools.search_documents(query, k=3, include_expired=True)
+        self.assertNotEqual([h["chunk_id"] for h in hits], in_order)
+        self.assertEqual(hits[0]["score"], len(reranker.seen[1]) - 1)
+        self.assertEqual(reranker.seen[0], query)
+        self.assertIn(hits[0]["text"], reranker.seen[1][-1])
+
     def test_legal_register(self):
         st = lambda n, d: self.conn.execute("SELECT doc.legal_status(%s, %s)", (n, d)).fetchone()[0]  # noqa: E731
         self.assertEqual(st("11/2020/TT-BCT", "2026-05-09"), "in_force")
@@ -229,7 +247,7 @@ class GatewayToolsTest(unittest.TestCase):
 
     def test_question_about_a_repealed_text_is_answered_with_its_status(self):
         self.index_new_chunks()
-        gateway = Gateway(Settings.from_env({}), connect=lambda: self.conn, search=lambda: (self.index, HashEmbedder()))
+        gateway = Gateway(Settings.from_env({}), connect=lambda: self.conn, search=lambda: (self.index, HashEmbedder(), None))
 
         class Specialist:
             def search_more(self, question, today, found, search, *, not_enough=False):

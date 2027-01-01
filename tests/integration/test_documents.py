@@ -76,7 +76,7 @@ class DocumentRunTest(unittest.TestCase):
         self.conn.rollback()
         self.assertTrue(check_documents(mine, index, {hashlib.sha256(f.read_bytes()).hexdigest(): f.name}).complete)
         with gateway_connection() as conn:
-            tools = bootstrap.retrieval_tools(conn, lambda: (index, HashEmbedder()))
+            tools = bootstrap.retrieval_tools(conn, lambda: (index, HashEmbedder(), None))
             hits = tools.search_documents("quy tắc xuất xứ cà phê rang", 3)
         self.assertIn("Cà phê nhân và cà phê rang", hits[0]["text"])
         self.assertEqual(hits[0]["section"], "Chương II > Điều 4. Cà phê")

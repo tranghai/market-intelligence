@@ -2,6 +2,7 @@
 as plain values ready for JSON."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
@@ -95,6 +96,12 @@ class WebPolicy:
     daily_quota: int
     used_today: int
     max_chars: int                    # of a page that may be read
+
+
+class Reranker(Protocol):
+    def scores(self, question: str, passages: Sequence[str]) -> list[float]:
+        """How well each passage answers the question; higher is better."""
+        ...
 
 
 class WebSearcher(Protocol):

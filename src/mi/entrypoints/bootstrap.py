@@ -32,8 +32,9 @@ from mi.harness.application.run_record import FinishedRun
 from mi.harness.domain.manifest import AgentManifest, Label
 from mi.harness.infrastructure.postgres.runs import PostgresRuns
 from mi.harness.infrastructure.postgres.security_events import record_security_event
-from mi.retrieval.application.ports import WebSearcher
+from mi.retrieval.application.ports import Reranker, WebSearcher
 from mi.retrieval.application.tools import RetrievalTools
+from mi.retrieval.application.tools import SearchParts as ModelsOfSearch
 from mi.retrieval.infrastructure.postgres.connection import connect_gateway
 from mi.retrieval.infrastructure.postgres.evidence import PostgresEvidence
 from mi.retrieval.infrastructure.postgres.metrics import PostgresMetrics
@@ -113,16 +114,25 @@ def gateway_connection(settings: Settings) -> Connection:
     return connect_gateway(settings.gateway_dsn, settings.tenant_id)
 
 
-SearchParts = Callable[[], tuple[VectorIndex, Embedder]]
+def reranker(settings: Settings) -> Reranker | None:
+    if settings.reranker == "none":
+        return None
+    if settings.reranker == "bge":
+        from mi.retrieval.infrastructure.reranking.bge_reranker import BgeReranker
+        return BgeReranker()
+    raise SystemExit(f"MI_RERANKER must be none or bge, not {settings.reranker!r}")
+
+
+SearchParts = Callable[[], ModelsOfSearch]
 
 
 def search_parts(settings: Settings) -> SearchParts:
-    """The index and the embedding model, made on the first call and kept."""
-    made: list[tuple[VectorIndex, Embedder]] = []
+    """The index, the embedding model and the reranker, made on the first call and kept."""
+    made: list[ModelsOfSearch] = []
 
-    def get() -> tuple[VectorIndex, Embedder]:
+    def get() -> ModelsOfSearch:
         if not made:
-            made.append((vector_index(settings), embedder(settings)))
+            made.append((vector_index(settings), embedder(settings), reranker(settings)))
         return made[0]
     return get
 

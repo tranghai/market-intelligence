@@ -454,6 +454,7 @@ python -m mi ingest --dataset VN_LEGAL_FTA_TEXTS --file "data\docs\fta\TT-11-202
 python -m mi index                         # embeds the new chunks and writes them to Qdrant
 python -m mi search "quy tắc xuất xứ hàng dệt may trong EVFTA"
 python -m mi compare-search                # the golden questions by meaning, by words, and by both as the agent does
+python -m mi compare-search --rerank       # also with a reranker; downloads 2.3 GB once
 ```
 
 The runner splits each text by chapter and article (tables keep their header row on every
@@ -465,6 +466,16 @@ version and queues the old chunks for deletion. A file loaded without its addres
 indexer embeds with BGE-M3 (GPU in fp16 if torch sees CUDA, otherwise CPU; the model, about
 2.3 GB, downloads on first use) and keeps no text in Qdrant: text and citations come from
 Postgres by chunk id. A scanned PDF has no text layer and is reported as `no_text`.
+
+**Single scanned pages.** Two circulars (11/2020 and 14/2026, both EVFTA) have a last page that is only a picture: the
+articles on implementation and the date they take effect. `registry/page_texts.yaml` holds the text of such a page,
+typed from the scan and compared with it by a person, for the file with that SHA-256 only. `ingest` uses it when the page
+itself gives no text, and the name of the parser in `doc.document_versions` then ends in `+typed:23`.
+
+**Reranker.** With `MI_RERANKER=bge` in `.env`, `BAAI/bge-reranker-v2-m3` reads the question together with each of the 20
+best passages and puts them in a new order. It is off by default. Turn it on when `compare-search --rerank` shows that it
+finds more on your machine and that the time of a search is worth it: without a GPU it takes seconds for each search, and
+one question makes several.
 
 `TRADE_NEWS` (RSS, excerpts of 300 characters, no article pages fetched) uses the same path once
 a feed is added to its connector config and its domain to `allow_domains`.
