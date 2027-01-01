@@ -120,12 +120,10 @@ SearchParts = Callable[[], tuple[VectorIndex, Embedder]]
 def search_parts(settings: Settings) -> SearchParts:
     """The index and the embedding model, made on the first call and kept."""
     made: list[tuple[VectorIndex, Embedder]] = []
-    making = Lock()                    # questions of a brief ask at the same time
 
     def get() -> tuple[VectorIndex, Embedder]:
-        with making:
-            if not made:
-                made.append((vector_index(settings), embedder(settings)))
+        if not made:
+            made.append((vector_index(settings), embedder(settings)))
         return made[0]
     return get
 
@@ -179,7 +177,7 @@ def brief_graph(settings: Settings, brief_id: str, web: bool, tell: Callable[[st
     from mi.harness.infrastructure.orchestration.brief_graph import BriefGraph
     from mi.harness.infrastructure.orchestration.checkpoints import kept_steps
     from mi.harness.infrastructure.tracing import langsmith_trace
-    shared = search or search_parts(settings)
+    shared = _in_turn(search or search_parts(settings))
 
     def research(question: str, today: date) -> FinishedRun:
         with question_graph(settings, web, shared) as graph:
@@ -192,6 +190,16 @@ def brief_graph(settings: Settings, brief_id: str, web: bool, tell: Callable[[st
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks, \
             kept_steps(BRIEFS_DIR / "steps.sqlite") as steps:
         yield BriefGraph(brief_id, editor, research, callbacks, tell, at_once, steps)
+
+
+def _in_turn[T](get: Callable[[], T]) -> Callable[[], T]:
+    """Questions that run together ask for the embedding model at the same time; it must load once."""
+    lock = Lock()
+
+    def locked() -> T:
+        with lock:
+            return get()
+    return locked
 
 
 def question_reader(settings: Settings, *, one_model: bool = False) -> LangChainQuestionReader:
