@@ -305,7 +305,7 @@ class WebTest(GraphTest):
         wrong, right = [Sentence("Cà phê Robusta đạt 8,4 nghìn tấn.", (1,))], [Sentence("Cà phê Arabica đạt 8,4 nghìn tấn.", (1,))]
         reply = self.ask_web(FakeModel(plan=NO_FIGURES), wrong, right, gateway=gateway)
         self.assertEqual(reply.from_web, [right[0].text])
-        self.assertIn("đoạn ghi cho Cà phê Arabica", reply.rejected[0])
+        self.assertIn("đoạn ghi cho cà phê Arabica", reply.rejected[0])
 
     def test_what_the_pages_leave_open_is_said(self):
         reply = self.ask_web(FakeModel(plan=NO_FIGURES), Draft((self.FROM_WEB,), "phần của khu vực FDI"))
