@@ -6,6 +6,7 @@ from datetime import date
 from mi.harness.application.agent import Agent, Handover
 from mi.harness.application.ports import ModelUnavailable, OutOfTime
 from mi.harness.application.reply import Reply
+from mi.harness.domain.follow_up import Note
 from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
 from mi.harness.infrastructure.orchestration.step_log import LoggedTools, note_model
 
@@ -18,8 +19,8 @@ class FakeReader:
     def __init__(self, **parts):
         self.parts, self.labels = parts, {}
 
-    def restate(self, question, earlier):
-        return question
+    def restate(self, question, earlier, notes):
+        return " ".join([question, *(n.text for n in notes)])
 
     def route(self, question, today):
         return {agent: Handover(part, self.labels.get(agent, {})) for agent, part in self.parts.items()}
@@ -145,6 +146,12 @@ class QuestionGraphTest(unittest.TestCase):
             return "chưa xong"
         with self.assertRaisesRegex(KeyError, "first"):
             self.graph(FakeReader(first=""), first=Agent((forgets,), part_of)).answer("?", TODAY)
+
+    def test_a_note_helps_to_read_a_question_but_brings_no_new_number(self):
+        graph = self.graph(FakeReader(first=""), first=answering("một"))
+        reply = graph.answer("xuất khẩu bao nhiêu?", TODAY, notes=[Note("1", "cà phê")])
+        self.assertEqual((reply.understood, reply.lines), ("xuất khẩu bao nhiêu? cà phê", ["một: xuất khẩu bao nhiêu? cà phê"]))
+        self.assertIsNone(self.graph(FakeReader(first=""), first=answering("một")).answer("?", TODAY).understood)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """The history of the chat, written and read as mi_app. The run is invented."""
 import unittest
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import psycopg
 
@@ -8,6 +9,7 @@ from integration import DB_READY, gateway_connection
 from mi.harness.application.brief import Brief, Outline, Section, SubQuestion, SummaryPoint
 from mi.harness.application.reply import Reply
 from mi.harness.application.run_record import FinishedRun, ModelUse, Step, ToolUse
+from mi.harness.infrastructure.postgres.memory import PostgresMemory
 from mi.harness.infrastructure.postgres.runs import PostgresRuns
 
 NOW = datetime(2026, 12, 29, 9, 0, tzinfo=UTC)
@@ -21,7 +23,14 @@ class RunsTest(unittest.TestCase):
         self.evidence = str(self.admin.execute("SELECT evidence_id FROM evidence.evidence_items LIMIT 1").fetchone()[0])
 
     def runs(self, name):
-        """The store of one person in a tenant of their own."""
+        conn, user = self.person(name)
+        return PostgresRuns(conn, user, provider="nim", code_version="abc", traced=False)
+
+    def memory(self, name):
+        return PostgresMemory(*self.person(name))
+
+    def person(self, name):
+        """Someone in a tenant of their own, connected."""
         tenant = self.admin.execute("INSERT INTO core.tenants (code, name) VALUES (%s, %s) ON CONFLICT (code) DO UPDATE "
                                     "SET name = EXCLUDED.name RETURNING tenant_id", (name, name)).fetchone()[0]
         user = self.admin.execute("INSERT INTO core.app_users (email) VALUES (%s) ON CONFLICT (email) DO UPDATE "
@@ -29,7 +38,7 @@ class RunsTest(unittest.TestCase):
         conn = gateway_connection()
         self.addCleanup(conn.close)
         conn.execute("SELECT set_config('app.tenant_id', %s, false)", (str(tenant),))
-        return PostgresRuns(conn, str(user), provider="nim", code_version="abc", traced=False)
+        return conn, str(user)
 
     def finished(self, question, **changes):
         steps = [Step("read", NOW, 20, [ToolUse("get_evidence", {"evidence_id": self.evidence}, 5, (self.evidence,))],
@@ -74,6 +83,30 @@ class RunsTest(unittest.TestCase):
             GROUP BY r.run_id, p.plan ORDER BY r.created_at DESC LIMIT 1""").fetchone()
         self.assertEqual(kept, ("b1", "Cà phê", ["done", "failed"], ["1.answer"], 27))
         self.assertEqual(store.latest(5), [])
+
+    def test_a_conversation_is_read_again_in_order(self):
+        store = self.runs("history-f")
+        conversation = str(uuid4())
+        for question in ("Cà phê?", "còn gạo?"):
+            store.save(self.finished(question, conversation=conversation))
+        store.save(self.finished("lỗi", conversation=conversation, reply=None, stopped="hết lượt"))
+        store.save(self.finished("chuyện khác", conversation=str(uuid4())))
+        self.assertEqual([(t.question, t.answer) for t in store.turns(conversation)],
+                         [("Cà phê?", "Cà phê giảm 5,3%."), ("còn gạo?", "Cà phê giảm 5,3%.")])
+        self.assertEqual(store.latest(4)[-1].conversation, conversation)
+
+    def test_notes_belong_to_one_person(self):
+        mine, other = self.memory("memory-a"), self.memory("memory-b")
+        for note in mine.notes():
+            mine.forget(note)
+        mine.add("tôi làm xuất khẩu cà phê")
+        kept = mine.notes()
+        self.assertEqual([n.text for n in kept], ["tôi làm xuất khẩu cà phê"])
+        self.assertEqual(other.notes(), [])
+        other.forget(kept[0])
+        self.assertEqual(mine.notes(), kept)
+        mine.forget(kept[0])
+        self.assertEqual(mine.notes(), [])
 
     def test_another_tenant_sees_nothing(self):
         self.runs("history-c").save(self.finished("Câu của người khác"))

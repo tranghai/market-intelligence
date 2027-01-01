@@ -16,6 +16,7 @@ from mi.agents.origin_rules.infrastructure.document_specialist import LangChainD
 from mi.harness.application.agent import Handover
 from mi.harness.application.policy import OverBudget, Policy
 from mi.harness.application.ports import ModelUnavailable
+from mi.harness.domain.follow_up import Note
 from mi.harness.domain.manifest import AgentManifest, Label
 from mi.harness.infrastructure.llm.model_chain import ModelChain, RestingModels
 from mi.harness.infrastructure.llm.policy_guard import PolicyGuard
@@ -156,7 +157,7 @@ class QuestionModelTest(ServerTest):
         for refusal in (429, 500, 404):
             server = self.server(refusal, '{"question":"cà phê sang Đức?"}')
             reader = LangChainQuestionReader(server.chain("agent", take_over=["b"]), SECTORS)
-            self.assertEqual(reader.restate("còn Đức?", []), "cà phê sang Đức?")
+            self.assertEqual(reader.restate("còn Đức?", [], [Note("1", "tôi làm cà phê")]), "cà phê sang Đức?")
             first, second = server.asked
             self.assertEqual((first["model"], second["model"]), ("qwen/qwen4-35b-a3b", "b"))
             self.assertEqual(first["messages"], second["messages"])

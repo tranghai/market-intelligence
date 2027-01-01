@@ -165,7 +165,7 @@ flowchart LR
   compare -->|first draft has an error| say
 ```
 
-- **understand**: only in a chat, when there were questions before. The model completes a question such as "còn sang
+- **understand**: only in a chat, when there were questions before or the person has notes. The model completes a question such as "còn sang
   Đức?". Code takes the question as typed when a number was added that nobody said, or one was lost.
 - **route**: which agents, and which industries: one or more of the labels in `config/agents/figures.yaml`, which the
   form offers the model, so that it cannot name another. A question about several industries comes with a question for
@@ -198,6 +198,19 @@ flowchart LR
   agent that has used up its budget stops. Both are written to `ops.security_events`.
 - One question may take 3 minutes. The agents do not wait for each other. When one fails, stops at its budget or runs out
   of time, the parts of the others are shown with a note on what is missing.
+
+### What is remembered
+
+| | Short term: the conversation | Long term: notes | Work in progress: a brief |
+| --- | --- | --- | --- |
+| Where | `research.research_runs`, by conversation | `research.memory_items`, by person | `data/briefs/steps.sqlite`, by brief |
+| What | each question as it was understood, and the sentences of its answer; the last three go with a question | what the person typed after `/nho`, at most 10 | every finished step of the graph |
+| Until | always there; `/mo` takes it up again | `/quen` | always there; `--resume` |
+
+Only `understand` sees conversation and notes: they help to read a question and never reach the agents as a fact, so an
+old answer cannot become the source of a new one. Code refuses a reading with a number that neither the question, the
+conversation nor a note has, and the chat shows the question as it was read. Nothing is remembered without being asked:
+a note that a model wrote by itself could carry one wrong answer into every later question.
 
 ### A brief, step by step
 

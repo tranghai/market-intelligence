@@ -73,7 +73,7 @@ class FakeModel:
         self.about_texts, self.about_figures, self.planned = about_texts, about_figures, []
         self.drafts, self.route_reply, self.plan, self.told = list(drafts), route, plan, []
 
-    def restate(self, question, earlier):
+    def restate(self, question, earlier, notes):
         return self.restated or question
 
     def route(self, question, today):

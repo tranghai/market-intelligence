@@ -11,8 +11,9 @@ from uuid import UUID
 from psycopg import Connection
 
 from mi.harness.application.brief import Brief
-from mi.harness.application.reply import Reply, shown
+from mi.harness.application.reply import Reply, as_text, shown
 from mi.harness.application.run_record import FinishedRun, ModelUse, PastRun, Step
+from mi.harness.domain.follow_up import Turn
 
 _RUN = """
 INSERT INTO research.research_runs
@@ -47,9 +48,16 @@ INSERT INTO ops.llm_usage (tenant_id, run_id, task_id, purpose, provider, model,
 VALUES (core.current_tenant(), %s, %s, 'question', %s, %s, %s, %s)"""
 
 _LATEST = """
-SELECT r.question, r.created_at, extract(epoch FROM r.finished_at - r.started_at), t.output->>'shown'
+SELECT r.question, r.created_at, extract(epoch FROM r.finished_at - r.started_at), t.output->>'shown',
+       r.scope->>'conversation'
 FROM research.research_runs r JOIN research.research_tasks t ON t.run_id = r.run_id
 WHERE r.created_by = %s AND t.agent_role = 'question' ORDER BY r.created_at DESC LIMIT %s"""
+
+# Answers kept before 1 January 2027 have no text of their own, only what was shown with its notes and sources.
+_TURNS = """
+SELECT t.objective, COALESCE(t.output->>'answer', t.output->>'shown')
+FROM research.research_runs r JOIN research.research_tasks t ON t.run_id = r.run_id
+WHERE r.created_by = %s AND r.scope->>'conversation' = %s AND t.status = 'done' ORDER BY r.created_at"""
 
 
 class PostgresRuns:
@@ -83,7 +91,8 @@ class PostgresRuns:
     def _save_task(self, run_id: Any, run: FinishedRun, section: int | None = None) -> None:
         """section: its number in a brief; a question of its own has none."""
         reply = run.reply
-        output = {"shown": shown(reply) if reply else run.stopped, "stopped": run.stopped}
+        output = {"shown": shown(reply) if reply else run.stopped, "stopped": run.stopped,
+                  "answer": as_text(reply.lines) if reply else None}
         role, objective = "section" if section else "question", reply and reply.understood or run.question
         task_id = self._one(_TASK, run_id, role, objective, json.dumps(output), "done" if reply else "failed",
                             run.started_at, run.finished_at)
@@ -99,7 +108,12 @@ class PostgresRuns:
 
     def latest(self, limit: int) -> list[PastRun]:
         rows = self._conn.execute(_LATEST, (self._user, limit)).fetchall()
-        return [PastRun(question, at, float(seconds), answer) for question, at, seconds, answer in rows]
+        return [PastRun(question, at, float(seconds), answer, conversation)
+                for question, at, seconds, answer, conversation in rows]
+
+    def turns(self, conversation: str) -> list[Turn]:
+        return [Turn(question, answer) for question, answer in
+                self._conn.execute(_TURNS, (self._user, conversation)).fetchall()]
 
     def _save_step(self, task_id: Any, number: int, step: Step) -> None:
         step_id = self._one(_STEP, task_id, number, step.name, _models(step), step.started_at, step.ms)

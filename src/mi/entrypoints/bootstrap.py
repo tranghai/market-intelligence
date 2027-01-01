@@ -26,10 +26,11 @@ from mi.entrypoints.settings import AGENTS_DIR, BRIEFS_DIR, MODELS_FILE, REPO_RO
 from mi.entrypoints.yaml_files import read_yaml
 from mi.harness.application.agent import Agent
 from mi.harness.application.policy import AllowedTools, Policy
-from mi.harness.application.ports import GatewayTools, RunStore
+from mi.harness.application.ports import GatewayTools, Memory, RunStore
 from mi.harness.application.reply import Reply
 from mi.harness.application.run_record import FinishedRun
 from mi.harness.domain.manifest import AgentManifest, Label
+from mi.harness.infrastructure.postgres.memory import PostgresMemory
 from mi.harness.infrastructure.postgres.runs import PostgresRuns
 from mi.harness.infrastructure.postgres.security_events import record_security_event
 from mi.retrieval.application.ports import WebSearcher
@@ -273,3 +274,10 @@ def run_store(settings: Settings) -> RunStore | None:
     role = settings_for("agent", settings.env)
     return PostgresRuns(gateway_connection(settings), settings.user_id, provider=role.provider,
                         code_version=code_version(), traced=bool(settings.langsmith_key))
+
+
+def memory(settings: Settings) -> Memory | None:
+    """None as for run_store."""
+    if not (settings.tenant_id and settings.user_id):
+        return None
+    return PostgresMemory(gateway_connection(settings), settings.user_id)

@@ -19,7 +19,7 @@ from mi.harness.application.agent import Agent, Handover, Task
 from mi.harness.application.ports import ModelUnavailable, OutOfTime, QuestionReader
 from mi.harness.application.reply import Reply, joined
 from mi.harness.application.run_record import FinishedRun, Step, stand_ins
-from mi.harness.domain.follow_up import Turn, is_faithful
+from mi.harness.domain.follow_up import Note, Turn, is_faithful
 from mi.harness.infrastructure.orchestration.step_log import StepLog
 from mi.harness.infrastructure.time_limit import within
 
@@ -35,6 +35,7 @@ class AgentUpdate(TypedDict, total=False):
 class State(AgentUpdate, total=False):
     question: str
     earlier: list[Turn]
+    notes: list[Note]
     today: date
     understood: str
     parts: dict[str, Handover]        # the agents the question needs, each with its part of it
@@ -61,7 +62,7 @@ class QuestionGraph:
             graph.add_node(name, self._steps_of(name, agent))
             graph.add_edge(name, "join")
         graph.add_node("join", self.join, defer=True)      # runs once, after every agent has finished
-        graph.add_conditional_edges(START, lambda state: "understand" if state["earlier"] else "route",
+        graph.add_conditional_edges(START, lambda s: "understand" if s["earlier"] or s["notes"] else "route",
                                     ["understand", "route"])
         graph.add_edge("understand", "route")
         graph.add_conditional_edges("route", lambda state: list(state["parts"]) or ["join"], [*self._agents, "join"])
@@ -80,15 +81,16 @@ class QuestionGraph:
         graph.add_edge(START, names[0])
         return graph.compile(checkpointer=False)
 
-    def answer(self, question: str, today: date, earlier: list[Turn] | None = None, limit_s: float = LIMIT_S) -> Reply:
+    def answer(self, question: str, today: date, earlier: list[Turn] | None = None, limit_s: float = LIMIT_S,
+               notes: list[Note] | None = None) -> Reply:
         """What is ready when the time is over, with a note on what is missing. Raises ModelUnavailable when nothing
         is."""
         ready: dict[str, Any] = {}
         replies: dict[str, Reply] = {}
 
         def run() -> None:
-            for update in self._graph.stream({"question": question, "earlier": earlier or [], "today": today},
-                                             {"callbacks": self._callbacks, "run_name": "question"},
+            given = {"question": question, "earlier": earlier or [], "notes": notes or [], "today": today}
+            for update in self._graph.stream(given, {"callbacks": self._callbacks, "run_name": "question"},
                                              stream_mode="updates"):
                 for changed in update.values():
                     ready.update(changed)
@@ -105,11 +107,12 @@ class QuestionGraph:
         return replace(reply, notes=[*missing, *reply.notes, *swapped], understood=ready.get("understood"),
                        labels=labels)
 
-    def run(self, conversation: str, question: str, today: date, earlier: list[Turn] | None = None) -> FinishedRun:
+    def run(self, conversation: str, question: str, today: date, earlier: list[Turn] | None = None,
+            notes: list[Note] | None = None) -> FinishedRun:
         """The answer with all it took, to be kept; a question that no model answers is a run that stopped."""
         started, reply, stopped = datetime.now(UTC), None, None
         try:
-            reply = self.answer(question, today, earlier)
+            reply = self.answer(question, today, earlier, notes=notes)
         except ModelUnavailable as exc:
             stopped = str(exc)
         return FinishedRun(conversation, question, reply, stopped, self.steps, self.tokens(), started,
@@ -126,8 +129,9 @@ class QuestionGraph:
 
     def understand(self, state: State) -> dict[str, Any]:
         """The question so that it can be read alone; as it was typed when the model adds or loses a number."""
-        alone = self._reader.restate(state["question"], state["earlier"])
-        question = alone if is_faithful(alone, state["question"], state["earlier"]) else state["question"]
+        asked, earlier, notes = state["question"], state["earlier"], state["notes"]
+        alone = self._reader.restate(asked, earlier, notes)
+        question = alone if is_faithful(alone, asked, earlier, notes) else asked
         return {"question": question, "understood": question}
 
     def route(self, state: State) -> dict[str, Any]:
