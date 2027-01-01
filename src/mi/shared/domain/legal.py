@@ -23,6 +23,10 @@ _FORMS = {"D": "ATIGA", "E": "ACFTA", "AK": "AKFTA", "VK": "VKFTA", "KV": "VKFTA
 _NAMED = re.compile(rf"\b(?:(?P<name>{'|'.join(AGREEMENTS)})|(?:mẫu|form)\s+(?P<form>{'|'.join(_FORMS)}))\b",
                     re.IGNORECASE)
 
+_HS_CODE = re.compile(r"\d\d\.?\d\d(?:\.?\d\d){0,2}")
+_HS_NAMED = re.compile(rf"\b(?:HS|nhóm)\b[\s:(]*(?:(?:mã|số|code)\s*)?"
+                       rf"((?:{_HS_CODE.pattern}(?!\d)(?:\s*(?:,|và|-|–)\s*)?)+)", re.I)
+
 
 def _number(no: str, year: str, body: str) -> str:
     return f"{int(no):02d}/{year}/{body}"
@@ -48,6 +52,12 @@ def agreements_in(question: str) -> list[str]:
     """The trade agreements a question names, by name or by their certificate ("C/O mẫu E"), in that order."""
     return list(dict.fromkeys(m["name"].upper() if m["name"] else _FORMS[m["form"].upper()]
                               for m in _NAMED.finditer(question)))
+
+
+def hs_codes_in(question: str) -> list[str]:
+    """The HS codes a question names after "HS" or "Nhóm", as digits: "mã HS 0901, 2101.11" -> 0901, 210111."""
+    return list(dict.fromkeys(code.replace(".", "") for listed in _HS_NAMED.findall(question)
+                              for code in _HS_CODE.findall(listed)))
 
 
 def relation_seen_from(doc_number: str, from_doc: str, relation: str, to_doc: str) -> tuple[str, str]:

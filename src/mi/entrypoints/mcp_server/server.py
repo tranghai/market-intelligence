@@ -67,7 +67,8 @@ def build_server(gateway: Gateway) -> FastMCP:
         time without it.
         document: a number like 14/2026/TT-BCT keeps the search to that text.
         markets: ISO3 codes from find_codes; leaves out texts that are only about other countries.
-        Up to 2 extra hits have related set: texts that amend or are amended by a hit; read them before
+        Extra hits have related set: the rows of the tables of product rules for an HS code that the query names
+        ("HS 0901" finds the row of Chapter 9), and up to 2 texts that amend or are amended by a hit. Read them before
         stating the rule."""
         return gateway.call("search_documents", query=query, k=k, dataset=dataset, as_of=as_of,
                             include_expired=include_expired, agreement=agreement, markets=markets, document=document)

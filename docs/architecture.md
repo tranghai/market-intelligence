@@ -259,7 +259,10 @@ each chunk its evidence, embeds it and writes the point. **Reading** (`retrieval
 3. **PostgreSQL decides what remains**: the text itself, whether its dataset may still be used, whether it is in force on
    the day. A text withdrawn a minute ago drops out although the index still has it.
 4. **Reranker**, if `MI_RERANKER=bge`: reads the question with each of the 20 best and orders them again.
-5. **Related texts**: one passage from each text that amends a hit.
+5. **Rules by HS code**: when the question names a code, the rows of the tables of product rules for it or for its chapter
+   come after the hits. They are found in PostgreSQL by how a row begins ("Chương 9" for HS 0901): a row is too short,
+   and worded too differently, for either index.
+6. **Related texts**: one passage from each text that amends a hit.
 
 The query is rewritten in two places, each with a limit. Code adds searches that the words of a question do not lead to
 (`lookups_beside`: chapters, certification, replaced annexes). The model of `origin_rules` may then write up to three
