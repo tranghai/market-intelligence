@@ -186,7 +186,8 @@ flowchart LR
   date and amount in a sentence must be written in a passage it names; after two drafts, sentences that still fail are
   left out. Whether a text is in force comes from the register, not from the model.
 - **web**: code decides, not a model: only when the figures or the texts are not loaded, or the passages do not answer;
-  never for a question out of scope. One search for each such part. A sentence goes through the same check as one about
+  never for a question out of scope. One search for each such part; when its excerpts do not answer, the first two pages are read for the
+  question, and that is all. A sentence goes through the same check as one about
   legal texts, except that details from the question do not count as proof. The answer says first that the loaded data
   has none, and shows the web part apart. The text of the pages is not stored, nor sent to the trace. The agent for origin rules
   cannot search the web.
@@ -233,6 +234,22 @@ What stays in the database, on purpose: tenant isolation (row-level security), w
 (`doc.legal_status`). Every program that connects gets the same answer.
 
 Not built yet: OCR (scanned PDFs are reported as `no_text`), a reranker and a scheduler.
+
+### The gateway, in the process or through MCP
+
+Agents know only the port `GatewayTools`. Two adapters stand behind it, and `MI_GATEWAY` chooses:
+
+| | `direct` (default) | `mcp` |
+| --- | --- | --- |
+| Where the tools run | in the process of the command | in a server of its own, MCP over stdin and stdout |
+| How | `entrypoints.mcp_server.gateway.Gateway` | `harness.infrastructure.mcp.gateway_client`: `langchain-mcp-adapters` 0.3.2 on `mcp` 1.30.0 |
+| Good for | one person, one machine: nothing to start, a call costs a few milliseconds less | tools that another program, team or language uses as well; database rights that the process of the agents does not have |
+| When it fails | the error of the database | `GatewayUnavailable`: that agent has no answer, the others go on, the next call starts the server again |
+
+The boundary is a protocol rather than a Python function because the same read tools serve desktop clients and the
+agents, with one description, one audit log and one budget. MCP itself grants no rights: the server connects as
+`mi_app`, and the manifest of an agent is checked before a call leaves it. The tools come from one
+server, so their names carry no prefix; a second server would need `tool_name_prefix`.
 
 ### Where new code goes
 

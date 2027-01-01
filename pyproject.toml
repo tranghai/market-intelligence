@@ -12,6 +12,7 @@ dependencies = [
   "mcp==1.30.0",
   "langchain==1.7.1",
   "langchain-core==1.9.7",
+  "langchain-mcp-adapters==0.3.2",
   "langchain-openai==1.8.11",
   "langgraph==1.3.6",
   "langgraph-checkpoint-sqlite==3.2.0",
@@ -70,12 +71,12 @@ mccabe.max-complexity = 10
 # Code nobody uses. Tests are left out: code that only a test calls is dead too.
 [tool.vulture]
 paths = ["src", "scripts", "infra"]
-ignore_decorators = ["@mcp.tool"]
+ignore_decorators = ["@mcp.tool", "@mcp.resource"]
 ignore_names = [
   "list_datasets", "find_indicators",                      # called by name in the gateway
   "may_transform", "cite_only",                            # columns of catalog.dataset_rights
   "left",                                                  # a key of the LangGraph state
-  "search_documents",                                      # called by name in the gateway, and by the model
+  "read_web_page", "search_documents",                                      # called by name in the gateway, and by the model
   "handle_*", "attrs",                                     # html.parser calls them
   "on_chat_model_start", "on_llm_end", "raise_error",       # LangChain calls and reads them
   "Visible", "DisplayAlerts", "AutomationSecurity",        # settings of Word

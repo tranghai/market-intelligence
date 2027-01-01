@@ -245,7 +245,7 @@ class GatewayToolsTest(unittest.TestCase):
         self.assertIn("https://vbpl.vn/test/old", reply.sources[0])
 
     def test_mcp_round_trip(self):
-        gateway = Gateway(Settings.from_env({"MI_GATEWAY_MAX_CALLS": "1"}), connect=lambda: self.conn)
+        gateway = Gateway(Settings.from_env({"MI_GATEWAY_MAX_CALLS": "2"}), connect=lambda: self.conn)
         mcp = build_server(gateway)
 
         async def go():
@@ -254,13 +254,14 @@ class GatewayToolsTest(unittest.TestCase):
                 res = await client.call_tool("query_metric", {"partner": ["USA"], "commodity": ["TOTAL"],
                                                               "frequency": "Y", "period_from": "2025-01-01",
                                                               "dataset": "VN_CUSTOMS_TRADE_MONTHLY"})
-                return names, res
-        names, res = asyncio.run(go())
-        self.assertEqual(names, ["find_codes", "find_indicators", "get_evidence", "list_datasets", "query_metric", "search_documents",
-                                 "search_web"])
+                return names, res, await client.read_resource("mi://datasets")
+        names, res, datasets = asyncio.run(go())
+        self.assertIn("VN_CUSTOMS_TRADE_MONTHLY", datasets.contents[0].text)
+        self.assertEqual(names, ["find_codes", "find_indicators", "get_evidence", "list_datasets", "query_metric",
+                                 "read_web_page", "search_documents", "search_web"])
         self.assertFalse(res.isError, res)
         self.assertIn("2000000", res.content[0].text)
-        self.assertEqual(gateway.budget.used, 1)
+        self.assertEqual(gateway.budget.used, 2)
         with self.assertRaisesRegex(RuntimeError, "budget used up"):
             gateway.call("list_datasets")
         n = self.admin.execute("""SELECT count(*) FROM ops.audit_events WHERE actor = 'agent:gateway'

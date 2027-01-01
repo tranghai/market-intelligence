@@ -47,7 +47,7 @@ If two answers fit, the function does two things: split it.
 - **A port belongs to the use case that needs it.** Put the `Protocol` in the block's `application/ports`, name it after what the
   use case wants (`EvidenceReader`), not after the technology (`PostgresClient`), and give it only the methods that
   are called today.
-- **Adapters are chosen in `entrypoints/bootstrap.py` and nowhere else.** No use case builds its own adapter.
+- **Adapters are chosen in `entrypoints/bootstrap.py` and nowhere else** (it asks `mcp_server/for_agents.py` for the gateway)**.** No use case builds its own adapter.
 - **Transactions belong to the use case**, through a unit of work or a port's `commit`. An adapter method commits by
   itself only when its port says so in the docstring.
 - **Rows stop at the adapter.** Return a dataclass or plain values, never a cursor, a driver type or a framework object.

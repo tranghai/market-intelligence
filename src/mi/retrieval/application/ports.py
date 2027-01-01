@@ -102,6 +102,11 @@ class WebSearcher(Protocol):
         """Raises WebSearchRefused when the search engine does not answer."""
         ...
 
+    def read(self, url: str, query: str) -> WebPage | None:
+        """The passages of one page that are about the query, from further down the page than a search goes. None: the
+        page cannot be read. Raises WebSearchRefused as search does."""
+        ...
+
 
 class WebEvidence(Protocol):
     def policy(self) -> WebPolicy | None:

@@ -503,6 +503,9 @@ security applies, and only from datasets that may be used now (`catalog.can_fetc
 | `search_documents(query, k, dataset)` | passages with title, pages, section, url and evidence id; text follows the dataset's retention |
 | `get_evidence(evidence_id)` | what the evidence supports, its source and locator, the quote where allowed, a citation line |
 | `search_web(query)` | excerpts from reviewed official sites, marked `reviewed: false`, with url and evidence id; only the address, time and fingerprint are stored |
+| `read_web_page(url, query)` | the passages about the question from one page of those sites, when the excerpt of `search_web` stops short; counts as a search of the day |
+
+A client that reads without calling a tool finds the datasets as the resource `mi://datasets`.
 
 Set `MI_GATEWAY_DSN` in `.env` to a login that acts as `mi_app` (`infra/dev_logins.sql`, `app_pw`), then:
 
@@ -511,6 +514,11 @@ python -m mi gateway-smoke                                   # the tools through
 python -m mi gateway-smoke --search "quy tắc xuất xứ hàng dệt may"
 npx @modelcontextprotocol/inspector python -m mi gateway     # try the tools by hand (needs Node.js)
 ```
+
+**Agents through MCP.** By default the agents call the gateway inside the same process. With `MI_GATEWAY=mcp` in `.env`
+they start `python -m mi gateway` as a server of its own and reach it through `langchain-mcp-adapters`, with the same
+tools, budgets and answers. `python -m mi mcp-check` shows the tools a model would see, a call that works, two that are
+refused, what happens without a server, and the time of a call both ways.
 
 Each call is written to `ops.audit_events` (tool, arguments, rows, milliseconds); a server
 process allows `MI_GATEWAY_MAX_CALLS` calls (default 200).

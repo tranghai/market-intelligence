@@ -20,7 +20,7 @@ from mi.retrieval.application.ports import (
     WebEvidence,
     WebSearcher,
 )
-from mi.retrieval.application.web import search_web
+from mi.retrieval.application.web import read_web_page, search_web
 from mi.shared.application.ports.embedding import Embedder
 from mi.shared.application.ports.vector_index import VectorIndex
 
@@ -58,3 +58,6 @@ class RetrievalTools:
 
     def search_web(self, query: str) -> list[dict[str, Any]]:
         return search_web(self.web, self.web_evidence, query)
+
+    def read_web_page(self, url: str, query: str) -> list[dict[str, Any]]:
+        return read_web_page(self.web, self.web_evidence, url, query)

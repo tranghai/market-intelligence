@@ -25,6 +25,14 @@ class OutOfTime(ModelUnavailable):
     """The time for one question is over."""
 
 
+class GatewayUnavailable(ModelUnavailable):
+    """The gateway does not answer, so neither does the agent; what others have ready is still shown."""
+
+
+class ToolFailed(RuntimeError):
+    """The gateway answered that it could not run the tool, and why."""
+
+
 class QuestionReader(Protocol):
     """Reads a question before any agent does. Every method raises ModelUnavailable."""
     out_of_scope: str                 # what the asker is told when no agent fits

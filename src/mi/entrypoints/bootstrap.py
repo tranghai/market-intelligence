@@ -145,7 +145,7 @@ def question_graph(settings: Settings, web: bool, search: SearchParts | None = N
     search: from search_parts, to load the embedding model once for many questions. on_step: told each step's name.
     one_model: no other model takes over, so that an evaluation knows which one it measures."""
     # Imported here, as in the functions below: LangChain takes seconds to load, and the other commands do not need it.
-    from mi.entrypoints.mcp_server.gateway import Gateway
+    from mi.entrypoints.mcp_server.for_agents import gateway_for_agents
     from mi.harness.infrastructure.llm.policy_guard import PolicyGuard
     from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
     from mi.harness.infrastructure.orchestration.step_log import LoggedTools
@@ -153,7 +153,7 @@ def question_graph(settings: Settings, web: bool, search: SearchParts | None = N
     models = partial(_models, settings, one_model)
     manifests = {name: agent_manifest(name) for name in (*AGENTS, WEB_AGENT)}
     most_calls = sum(m.max_tool_calls for m in manifests.values())
-    tools = TracedTools(Gateway(replace(settings, gateway_max_calls=most_calls), search=search))
+    tools = TracedTools(gateway_for_agents(settings, most_calls, search))
 
     def built[Part](name: str, build: Callable[[GatewayTools, Models], Part]) -> Part:
         policy = Policy(manifests[name], partial(_report_breach, settings))

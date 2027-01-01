@@ -19,6 +19,10 @@ class FakeSearcher:
         self.asked.append((query, domains))
         return self.pages
 
+    def read(self, url, query):
+        self.asked.append((query, url))
+        return next((p for p in self.pages if p.url == url), None)
+
 
 @unittest.skipUnless(DB_READY, "needs PGDATABASE (a built database)")
 class WebSearchTest(unittest.TestCase):
@@ -54,6 +58,16 @@ class WebSearchTest(unittest.TestCase):
         searcher = FakeSearcher(*others, PAGE)
         self.assertEqual([h["url"] for h in self.tools(searcher).search_web("q")], [PAGE.url])
         self.assertIn("vbpl.vn", searcher.asked[0][1])
+
+    def test_only_pages_of_reviewed_sites_are_read(self):
+        searcher = FakeSearcher(PAGE)
+        tools = self.tools(searcher)
+        self.assertEqual([h["text"] for h in tools.read_web_page(PAGE.url, "tháng 12")], [PAGE.text])
+        self.assertEqual(tools.read_web_page("https://www.customs.gov.vn/khong-co", "q"), [])
+        for url in ("https://customs.gov.vn.example.com/a", "http://customs.gov.vn/a", "https://localhost/a"):
+            with self.assertRaisesRegex(WebSearchRefused, "tên miền"):
+                tools.read_web_page(url, "q")
+        self.assertEqual(len(searcher.asked), 2)
 
     def test_long_text_is_cut_to_what_may_be_read(self):
         hit = self.tools(FakeSearcher(WebPage(PAGE.url, "dài", "a" * 5000))).search_web("q")[0]
