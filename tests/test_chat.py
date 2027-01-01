@@ -7,9 +7,8 @@ from unittest import mock
 
 from mi.entrypoints.cli.chat import Chat, _read
 from mi.entrypoints.settings import Settings
-from mi.harness.application.ports import OutOfTime
 from mi.harness.application.reply import Reply
-from mi.harness.application.run_record import PastRun
+from mi.harness.application.run_record import FinishedRun, PastRun
 
 
 class FakeStore:
@@ -24,20 +23,19 @@ class FakeStore:
 
 
 class FakeGraph:
-    steps = []
-
     def __init__(self):
         self.earlier = []
 
-    def answer(self, question, today, earlier):
+    def run(self, conversation, question, today, earlier):
         self.earlier.append([t.question for t in earlier])
+        reply, stopped = self.reply(question, earlier), None
         if question == "lâu":
-            raise OutOfTime("chưa trả lời xong trong 3 phút")
+            reply, stopped = None, "chưa trả lời xong trong 3 phút"
+        return FinishedRun(conversation, question, reply, stopped, [], {}, datetime.now(UTC), datetime.now(UTC))
+
+    def reply(self, question, earlier):
         return Reply([f"đáp {question}"], [], [], understood="câu đủ ý" if earlier else None,
                      labels=("MARITIME", "FNB"))
-
-    def tokens(self):
-        return {}
 
 
 class ChatTest(unittest.TestCase):

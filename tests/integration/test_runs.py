@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 import psycopg
 
 from integration import DB_READY, gateway_connection
+from mi.harness.application.brief import Brief, Outline, Section, SubQuestion, SummaryPoint
 from mi.harness.application.reply import Reply
 from mi.harness.application.run_record import FinishedRun, ModelUse, Step, ToolUse
 from mi.harness.infrastructure.postgres.runs import PostgresRuns
@@ -56,6 +57,23 @@ class RunsTest(unittest.TestCase):
         store = self.runs("history-b")
         store.save(self.finished("?", reply=None, stopped="chưa trả lời xong trong 3 phút"))
         self.assertIn("3 phút", store.latest(1)[0].answer)
+
+    def test_brief_is_kept_with_its_outline_and_sections(self):
+        outline = Outline("Cà phê", (SubQuestion("Tổng quan", "Cà phê?"), SubQuestion("Gạo", "Gạo?")))
+        sections = (Section("Tổng quan", self.finished("Cà phê?")),
+                    Section("Gạo", self.finished("Gạo?", reply=None, stopped="hết lượt")))
+        summary = (SummaryPoint("Cà phê giảm 5,3%.", (1,)),)
+        store = self.runs("history-e")
+        store.save_brief(Brief("b1", "Nông sản", outline, sections, summary, {"m": (7, 3)}, NOW, NOW + timedelta(seconds=9)))
+        kept = self.admin.execute("""
+            SELECT r.scope->>'brief', p.plan->>'title', array_agg(t.status ORDER BY t.objective),
+                   (SELECT array_agg(c.section_key) FROM research.claims c WHERE c.run_id = r.run_id),
+                   (SELECT sum(u.input_tokens) FROM ops.llm_usage u WHERE u.run_id = r.run_id)
+            FROM research.research_runs r JOIN research.research_plans p USING (run_id)
+            JOIN research.research_tasks t USING (run_id) WHERE r.question = 'Nông sản'
+            GROUP BY r.run_id, p.plan ORDER BY r.created_at DESC LIMIT 1""").fetchone()
+        self.assertEqual(kept, ("b1", "Cà phê", ["done", "failed"], ["1.answer"], 27))
+        self.assertEqual(store.latest(5), [])
 
     def test_another_tenant_sees_nothing(self):
         self.runs("history-c").save(self.finished("Câu của người khác"))

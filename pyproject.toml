@@ -14,6 +14,7 @@ dependencies = [
   "langchain-core==1.9.7",
   "langchain-openai==1.8.11",
   "langgraph==1.3.6",
+  "langgraph-checkpoint-sqlite==3.2.0",
   "langsmith==0.18.3",
   "openai==3.76.1",
   "pydantic==2.14.4",
@@ -100,7 +101,7 @@ forbidden_modules = ["mi.harness"]
 name = "Agents: none imports another; what they share is in evidence"
 type = "layers"
 containers = ["mi.agents"]
-layers = ["figures | origin_rules | official_web | intake", "evidence"]
+layers = ["figures | origin_rules | official_web | intake | report", "evidence"]
 
 [[tool.importlinter.contracts]]
 name = "Layers in each block: infrastructure -> application -> domain"

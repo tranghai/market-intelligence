@@ -10,14 +10,13 @@ a new conversation, /thoat ends."""
 from __future__ import annotations
 
 import argparse
-from datetime import UTC, date, datetime
+from datetime import date
 from uuid import uuid4
 
 from mi.entrypoints import bootstrap
 from mi.entrypoints.settings import Settings
-from mi.harness.application.ports import ModelUnavailable, RunStore
+from mi.harness.application.ports import RunStore
 from mi.harness.application.reply import Reply, as_text, shown
-from mi.harness.application.run_record import FinishedRun
 from mi.harness.domain.follow_up import Turn
 from mi.shared.infrastructure.llm.roles import LLMConfigError
 
@@ -64,23 +63,19 @@ class Chat:
         self._conversation, self._turns = str(uuid4()), []
 
     def ask(self, question: str) -> None:
-        started, reply, stopped = datetime.now(UTC), None, None
         try:
             with bootstrap.question_graph(self._settings, self._web, self._search, _tell) as graph:
-                try:
-                    reply = graph.answer(question, date.today(), self._turns[-REMEMBERED:])
-                    self._show(question, reply)
-                except ModelUnavailable as exc:
-                    stopped = str(exc)
-                    print(f"\nKhông trả lời được: {exc}.")
-                finished = datetime.now(UTC)
+                run = graph.run(self._conversation, question, date.today(), self._turns[-REMEMBERED:])
+                if run.reply:
+                    self._show(question, run.reply)
+                else:
+                    print(f"\nKhông trả lời được: {run.stopped}.")
         except LLMConfigError as exc:
             print(f"DỪNG: {exc}")
             return
-        print(f"\n({(finished - started).total_seconds():.0f} giây)")
+        print(f"\n({run.seconds:.0f} giây)")
         if self._store:
-            self._store.save(FinishedRun(self._conversation, question, reply, stopped, graph.steps, graph.tokens(),
-                                         started, finished))
+            self._store.save(run)
 
     def _show(self, question: str, reply: Reply) -> None:
         if reply.understood and reply.understood != question:

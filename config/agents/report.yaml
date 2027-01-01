@@ -1,0 +1,5 @@
+# Plans a brief and writes its summary; the other agents answer the questions in between
+model_role: agent
+tools: [list_datasets]
+max_tool_calls: 1
+max_tokens: 40000      # for one brief: the outline and two drafts of the summary

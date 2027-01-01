@@ -5,6 +5,8 @@ Install it with `pip install -e .[embed]`; it brings torch. The model (about 2.3
 Face on first use. It runs on the GPU in fp16 when torch sees CUDA, otherwise on the CPU."""
 from __future__ import annotations
 
+from threading import Lock
+
 from mi.shared.application.ports.embedding import Vectors
 
 
@@ -24,11 +26,13 @@ class BgeM3Embedder:
         folder = model_path or _downloaded(self.name)
         if folder:
             logging.disable_progress_bar()             # seconds, not minutes, once the model is here
+        self._one_at_a_time = Lock()                   # the tokenizer fails when two threads use it
         self.model = BGEM3FlagModel(folder or self.name, use_fp16=torch.cuda.is_available())
 
     def embed(self, texts: list[str]) -> list[Vectors]:
-        res = self.model.encode(texts, batch_size=self.batch_size, max_length=self.max_length,
-                                return_dense=True, return_sparse=True, return_colbert_vecs=False)
+        with self._one_at_a_time:
+            res = self.model.encode(texts, batch_size=self.batch_size, max_length=self.max_length,
+                                    return_dense=True, return_sparse=True, return_colbert_vecs=False)
         out = []
         for dense, weights in zip(res["dense_vecs"], res["lexical_weights"]):
             by_index = {int(k): float(v) for k, v in weights.items()}

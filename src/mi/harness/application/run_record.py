@@ -50,6 +50,10 @@ class FinishedRun:
     started_at: datetime
     finished_at: datetime
 
+    @property
+    def seconds(self) -> float:
+        return (self.finished_at - self.started_at).total_seconds()
+
 
 @dataclass(frozen=True)
 class PastRun:
