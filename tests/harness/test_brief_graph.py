@@ -131,6 +131,27 @@ class BriefGraphTest(unittest.TestCase):
         self.assertIn("1. Hải quan\n2. nguồn a\n3. nguồn b\n", text)
         self.assertIn("Nguồn: [1], [3]", text)
 
+    def test_the_reader_is_told_which_questions_have_an_answer(self):
+        """The coffee brief of 1 January 2027 said 3 of 5 where 2 were answered."""
+        replies = {"đủ": Reply(["Có số."], [], []), "một phần": Reply(["Có ý."], ["Chưa trả lời được: tiêu chí."], [], partial=True),
+                   "web": Reply([], ["Chưa có số."], [], from_web=["Theo trang web."]), "không": Reply([], ["Chưa có số."], [])}
+
+        def research(question, today):
+            now = datetime.now(UTC)
+            return FinishedRun("b", question, replies[question], None, [], {}, now, now)
+        brief = self.brief(FakeEditor(*replies), research)
+        said = ("1/4 câu hỏi được trả lời đủ từ dữ liệu đã nạp; 1 câu mới trả lời được một phần (mục 2); "
+                "1 câu chỉ có thông tin từ web (mục 3); 1 câu chưa trả lời được (mục 4).")
+        self.assertEqual((brief.answered, brief.coverage), (1, said))
+        self.assertIn(said, as_markdown(brief))
+
+    def test_the_caveat_of_a_figure_follows_the_sentence_of_the_summary(self):
+        class Editor(FakeEditor):
+            def summary(self, topic, sections):
+                return (SummaryPoint("Cảng biển đạt 1,248 tỷ tấn.", (1,), "Không so với năm 2025."),)
+        self.assertIn("- Cảng biển đạt 1,248 tỷ tấn. (mục 1) Lưu ý: Không so với năm 2025.\n",
+                      as_markdown(self.brief(Editor("a"), Answers())))
+
     def test_a_question_graph_runs_inside_a_brief(self):
         """Its steps hold things that cannot be kept, such as a lock, so only the brief is."""
         class Reader:

@@ -33,11 +33,10 @@ def compare_trade(gateway: GatewayTools, question: TradeQuestion) -> Answer:
     months = 12 if question.against_whole_year else new.period.months
     old = asked_for(old_rows, months, question.month)
     notes, written = notes_on(question, new, old), _claims(question, new, old)
-    if question.owners:
-        by_owner = _owner_claims(question, (rows, new), (old_rows, old))
-        written += by_owner
-        if not by_owner:
-            notes.append("Không có số theo khu vực FDI và trong nước cho phần này; dữ liệu chỉ có ở mức cả nước.")
+    by_owner = _owner_claims(question, (rows, new), (old_rows, old))
+    written += by_owner
+    if question.owners and not by_owner:
+        notes.append("Không có số theo khu vực FDI và trong nước cho phần này; dữ liệu chỉ có ở mức cả nước.")
     if question.share and (part := _share_claim(gateway, question, new)):
         written.append(part)
     if question.against_whole_year and old:
@@ -45,7 +44,8 @@ def compare_trade(gateway: GatewayTools, question: TradeQuestion) -> Answer:
     claims = [c for c in written if not unbacked(c)]
     if len(claims) < len(written):
         notes.append(f"Đã bỏ {len(written) - len(claims)} ý có số không khớp với nguồn.")
-    return Answer(claims, notes, citations(gateway, claims))
+    partial = bool(question.against and old is None or question.owners and not by_owner)
+    return Answer(claims, notes, citations(gateway, claims), partial=partial)
 
 
 def _claims(q: TradeQuestion, new: Figures, old: Figures | None) -> list[Claim]:

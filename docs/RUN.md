@@ -585,7 +585,8 @@ python -m mi compare-parallel                      # is it faster side by side? 
 ```
 
 The model plans 3 to 6 questions from what is loaded, the agents answer up to three at a time (`--at-once`), and the
-brief is a Markdown file in `data/briefs` with a summary, a section for each question and numbered sources. Press Ctrl+C
+brief is a Markdown file in `data/briefs` with a summary, a section for each question and numbered sources. It begins
+with how many questions the loaded data answers in full, in part, or not at all. Press Ctrl+C
 or lose the connection, and `--resume` goes on with the steps that were not finished. On a brief that is complete it
 asks again only the questions without an answer.
 

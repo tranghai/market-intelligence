@@ -10,6 +10,7 @@ from mi.agents.figures.application.compare_trade import compare_trade
 from mi.agents.figures.application.ports import FiguresModel
 from mi.agents.figures.application.rank_trade import rank_trade
 from mi.agents.figures.application.sector_figures import HOME
+from mi.agents.figures.application.trade_balance import balance
 from mi.agents.figures.application.trade_figures import Answer
 from mi.agents.figures.domain.sector_question import Indicator, SectorPlan, SectorQuestion, sector_question
 from mi.agents.figures.domain.trade_question import (
@@ -20,6 +21,7 @@ from mi.agents.figures.domain.trade_question import (
     TradeQuestion,
     missing_figures,
     trade_questions,
+    with_flows_of,
     with_owners_of,
     with_period_of,
 )
@@ -44,7 +46,9 @@ def plan_trade(gateway: GatewayTools, model: FiguresModel, task: Task) -> list[T
         raise NotLoaded(f"Hệ thống chưa có {missing}. Hiện trả lời được trị giá, lượng, giá bình quân, xếp hạng và tỷ "
                         "trọng theo mặt hàng, thị trường, cho một tháng hay cộng dồn từ đầu năm, so cùng kỳ, và phần "
                         "của khu vực FDI.")
-    return trade_questions(with_owners_of(with_period_of(plan, question), question), goods, markets, task.today.year)
+    for as_worded in (with_period_of, with_owners_of, with_flows_of):
+        plan = as_worded(plan, question)
+    return trade_questions(plan, goods, markets, task.today.year)
 
 
 def about(task: Task, labels: list[str]) -> str:
@@ -79,13 +83,16 @@ def _codes(found: dict[str, list[dict[str, Any]]]) -> dict[str, set[str]]:
 
 
 def read_trade(gateway: GatewayTools, questions: list[TradeQuestion | Ranking]) -> Answer:
-    return joined([_ranked(gateway, q) if isinstance(q, Ranking) else compare_trade(gateway, q) for q in questions])
+    read = {q: _ranked(gateway, q) if isinstance(q, Ranking) else compare_trade(gateway, q) for q in questions}
+    balances = [balance(q, read[q], read[imports]) for q in questions
+                if isinstance(q, TradeQuestion) and q.flow == "X" and (imports := replace(q, flow="M")) in read]
+    return joined([*read.values(), *balances])
 
 
 def joined(answers: list[Answer]) -> Answer:
     return Answer([c for a in answers for c in a.claims], list(dict.fromkeys(n for a in answers for n in a.notes)),
                   list(dict.fromkeys(s for a in answers for s in a.sources)),
-                  any(a.is_list for a in answers))
+                  any(a.is_list for a in answers), any(a.partial for a in answers))
 
 
 def _ranked(gateway: GatewayTools, ranking: Ranking) -> Answer:

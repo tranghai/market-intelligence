@@ -36,7 +36,7 @@ class Published:
 
 
 def read_sectors(gateway: GatewayTools, q: SectorQuestion, this_year: int) -> Answer:
-    claims, notes = [], []
+    claims, notes, partial = [], [], False
     for indicator in q.indicators:
         for geo, country in q.countries.items():
             if geo not in indicator.geos:
@@ -45,9 +45,10 @@ def read_sectors(gateway: GatewayTools, q: SectorQuestion, this_year: int) -> An
             chosen, missing = _asked_for(_published(gateway, indicator, geo, q, this_year), q, this_year)
             claims += [_claim(indicator, where, p) for p in chosen]
             notes += [f"{indicator.name}{where}: {text}" for text in missing]
+            partial = partial or not chosen
             if len({p.publisher for p in chosen}) > 1:
                 notes.append(f"{indicator.name}: mỗi nguồn đếm một cách, không cộng hay so nguồn này với nguồn kia.")
-    return Answer(claims, notes, citations(gateway, claims), is_list=True)
+    return Answer(claims, notes, citations(gateway, claims), is_list=True, partial=partial)
 
 
 def _published(gateway: GatewayTools, indicator: Indicator, geo: str, q: SectorQuestion, this_year: int
@@ -116,7 +117,7 @@ def _claim(indicator: Indicator, where: str, p: Published) -> Claim:
         remarks.insert(0, "Số ước tính")
     fact = Fact(p.growth if p.value is None else p.value, "as published", (p.period,), p.evidence_ids)
     source = "; ".join([p.publisher, *remarks])
-    return Claim(f"- {indicator.name}{where}, {p.period}: {', '.join(parts)} ({source}).", (fact,))
+    return Claim(f"- {indicator.name}{where}, {p.period}: {', '.join(parts)} ({source}).", (fact,), caveat=p.note or "")
 
 
 def _written(value: Decimal, indicator: Indicator) -> str:

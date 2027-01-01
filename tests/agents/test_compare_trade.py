@@ -3,6 +3,8 @@ import unittest
 from calendar import monthrange
 from dataclasses import replace
 
+from mi.agents.evidence.domain.claims import unbacked
+from mi.agents.figures.application.answer_from_figures import read_trade
 from mi.agents.figures.application.compare_trade import compare_trade
 from mi.agents.figures.domain.trade_question import TradeQuestion
 
@@ -97,6 +99,40 @@ class CompareTradeTest(unittest.TestCase):
     def test_cars_are_counted_in_pieces(self):
         got = compare_trade(FakeGateway(row(2026, 11, 10**8, pieces=24695)), replace(COFFEE, against=None))
         self.assertIn("24.695 chiếc", got.claims[-1].text)
+
+
+class BothFlowsTest(unittest.TestCase):
+    EXPORTS = replace(COFFEE, commodity="TOTAL", commodity_name="Tất cả hàng hóa")
+
+    def read(self, *rows):
+        """Rows of both flows; the gateway gives only those of the flow asked for."""
+        class ByFlow(FakeGateway):
+            def call(self, tool, **args):
+                got = super().call(tool, **args)
+                return got if tool == "get_evidence" else {"rows": [r for r in got["rows"] if r["flow"] == args["flow"]]}
+        return read_trade(ByFlow(*rows), [self.EXPORTS, replace(self.EXPORTS, flow="M")])
+
+    def test_exports_imports_and_what_lies_between_them(self):
+        """Section 1 of the four-sector brief of 1 January 2027 gave exports alone."""
+        got = self.read(*(row(year, 11, usd * 10**9, commodity="TOTAL") | {"flow": flow, "evidence_id": f"{flow}{year}"}
+                          for year, flow, usd in ((2026, "X", 500), (2026, "M", 520), (2025, "X", 400), (2025, "M", 385))))
+        exports, imports, between = [c.text for c in got.claims]
+        self.assertIn("xuất khẩu tất cả hàng hóa 11 tháng đầu năm 2026: 500,00 tỷ USD, tăng 25,0%", exports)
+        self.assertIn("nhập khẩu tất cả hàng hóa 11 tháng đầu năm 2026: 520,00 tỷ USD, tăng 35,1%", imports)
+        self.assertEqual(between, "Cán cân thương mại tất cả hàng hóa: 11 tháng đầu năm 2026 nhập siêu 20,00 tỷ USD, "
+                                  "11 tháng đầu năm 2025 xuất siêu 15,00 tỷ USD.")
+        self.assertEqual((unbacked(got.claims[2]), got.is_list, got.partial), ([], True, False))
+        self.assertEqual(got.as_written()[between], ("X2026", "M2026", "X2025", "M2025"))
+
+    def test_without_imports_the_answer_is_partial_and_says_so(self):
+        got = self.read(row(2026, 11, 5 * 10**9, commodity="TOTAL") | {"flow": "X"}, row(2025, 11, 4 * 10**9, commodity="TOTAL") | {"flow": "X"})
+        self.assertEqual((len(got.claims), got.partial), (1, True))
+        self.assertIn("Chưa có số liệu 2026 của nhập khẩu tất cả hàng hóa.", got.notes)
+
+    def test_different_months_have_no_balance(self):
+        got = self.read(row(2026, 11, 5 * 10**9, commodity="TOTAL") | {"flow": "X"}, row(2026, 10, 4 * 10**9, commodity="TOTAL") | {"flow": "M"})
+        self.assertEqual((len(got.claims), got.partial), (2, True))
+        self.assertIn("khác kỳ", " ".join(got.notes))
 
 
 if __name__ == "__main__":

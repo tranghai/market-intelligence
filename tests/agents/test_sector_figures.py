@@ -77,6 +77,7 @@ class SectorFiguresTest(unittest.TestCase):
         self.assertIn("mỗi nguồn đếm một cách", reply.notes[0])
         self.assertEqual(reply.evidence[reply.lines[0]], (f"{TEU}-Cục Hàng hải-2026-11-30", "TEU_GROWTH-Cục Hàng hải-2026-11-30"))
         self.assertEqual(len(reply.sources), 3)
+        self.assertEqual(reply.caveats, {reply.lines[1]: "Chỉ các cảng hội viên."})
 
     def test_a_period_nobody_has_gives_way_to_the_nearest_of_that_year_and_says_so(self):
         reply = self.lines(AskedPeriod(2026, months=10))
@@ -133,6 +134,7 @@ class SeveralIndustriesTest(unittest.TestCase):
         reply, _ = reply_to("?", ("EXPORT", "MARITIME"), GOOD, gateway=FakeGateway())
         self.assertEqual(reply.lines, [GOOD[0].text])
         self.assertIn("Không có chỉ số ngành nào khớp với câu hỏi. Đang có: Container qua cảng.", reply.notes[-1])
+        self.assertTrue(reply.partial)
         reply, _ = reply_to("?", ("EXPORT", "MARITIME"), plan=NO_FIGURES, sectors=SectorPlan((TEU,)))
         self.assertEqual((len(reply.lines), reply.not_loaded), (2, False))
 

@@ -21,6 +21,10 @@ _NUMBER = re.compile(r"(?:(?P<way>tăng|giảm|cao hơn|thấp hơn)\s+)?(?P<num
 
 # Words that give a reason. The figures say what changed, never why.
 _CAUSE = re.compile(r"(?<!\w)(?:do|vì|nhờ|bởi|khiến|nguyên nhân|dẫn đến|kéo theo)(?!\w)", re.I)
+# "Nội dung này không có trong các dữ liệu hiện có": a remark on the passages, which answers nothing.
+_LACKING = re.compile(r"(?:không|chưa) (?:có|nằm|được nêu|thấy|tìm thấy) (?:ở |trong )(?:các |những )?"
+                      r"(?:dữ liệu|tài liệu|văn bản (?:hiện có|đã cho)|đoạn|trích đoạn)"
+                      r"|(?:không|chưa) có (?:số liệu|dữ liệu)|(?:không|chưa) đủ để trả lời", re.I)
 
 
 @dataclass(frozen=True)
@@ -28,6 +32,7 @@ class Claim:
     text: str
     facts: tuple[Fact, ...]
     names: tuple[str, ...] = ()       # names from the data that the text repeats; numbers in them are no figures
+    caveat: str = ""                  # what to say wherever its figures are repeated
 
 
 @dataclass(frozen=True)
@@ -35,6 +40,13 @@ class Sentence:
     """A sentence a model wrote, and the claims or passages it says it rests on, counted from 1."""
     text: str
     claims: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class Draft:
+    """What a model wrote from passages."""
+    sentences: tuple[Sentence, ...]
+    missing: str = ""                 # the part of the question that the passages do not answer, in its words
 
 
 def write(fact: Fact) -> str:
@@ -57,6 +69,10 @@ def unbacked(claim: Claim) -> list[str]:
 def causes(text: str) -> list[str]:
     """The words in the text that give a reason."""
     return _CAUSE.findall(text)
+
+
+def says_what_is_missing(text: str) -> bool:
+    return _LACKING.search(text) is not None
 
 
 def _is_backed(m: re.Match[str], facts: tuple[Fact, ...]) -> bool:

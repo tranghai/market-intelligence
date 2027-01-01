@@ -1,6 +1,7 @@
 """A brief on a topic: an outline of questions, the answer to each, and a summary of the answers."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -30,11 +31,17 @@ class Section:
         """The checked statements; what comes from the web is not among them."""
         return as_text(self.run.reply.lines) if self.run.reply else ""
 
+    @property
+    def caveats(self) -> Mapping[str, str]:
+        """As in Reply."""
+        return self.run.reply.caveats if self.run.reply else {}
+
 
 @dataclass(frozen=True)
 class SummaryPoint:
     text: str
     sections: tuple[int, ...]         # the sections it rests on, counted from 1
+    caveat: str = ""                  # what the sections say about its figures and the text leaves out
 
 
 @dataclass(frozen=True)
@@ -50,8 +57,22 @@ class Brief:
 
     @property
     def answered(self) -> int:
-        """Sections with a statement from the loaded data."""
-        return sum(bool(s.text) for s in self.sections)
+        """Questions that the loaded data answers in full."""
+        return sum(bool(s.text) and not s.run.reply.partial for s in self.sections)
+
+    @property
+    def coverage(self) -> str:
+        """How many questions got which kind of answer, in one sentence."""
+        numbered = list(enumerate(self.sections, 1))
+        partly = [n for n, s in numbered if s.text and s.run.reply.partial]
+        from_web = [n for n, s in numbered if not s.text and s.run.reply and s.run.reply.from_web]
+        nothing = [n for n, s in numbered if not s.text and n not in from_web]
+        said = [f"{self.answered}/{len(numbered)} câu hỏi được trả lời đủ từ dữ liệu đã nạp"]
+        said += [f"{len(places)} câu {what} (mục {', '.join(map(str, places))})"
+                 for places, what in ((partly, "mới trả lời được một phần"), (from_web, "chỉ có thông tin từ web"),
+                                      (nothing, "chưa trả lời được"))
+                 if places]
+        return f"{'; '.join(said)}."
 
     @property
     def tokens_in_all(self) -> int:
@@ -66,10 +87,11 @@ class TopicRefused(ValueError):
 def as_markdown(brief: Brief) -> str:
     """The brief as a person reads it. Sources are numbered once, in the order they appear."""
     numbers: dict[str, int] = {}
-    written = f"Lập ngày {brief.finished_at.astimezone():%d/%m/%Y}."
+    written = f"Lập ngày {brief.finished_at.astimezone():%d/%m/%Y}. {brief.coverage}"
     parts = [f"# {brief.outline.title}", f"Đề tài: {brief.topic}", written]
     if brief.summary:
-        points = (f"- {p.text} (mục {', '.join(map(str, p.sections))})" for p in brief.summary)
+        points = (f"- {p.text} (mục {', '.join(map(str, p.sections))})" + (f" Lưu ý: {p.caveat}" if p.caveat else "")
+                  for p in brief.summary)
         parts.append("\n".join(["## Tóm tắt\n", *points]))
     parts += [_section(number, section, numbers) for number, section in enumerate(brief.sections, 1)]
     if numbers:

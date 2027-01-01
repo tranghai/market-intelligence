@@ -105,7 +105,7 @@ class QuestionGraph:
                    for preferred, model in stand_ins(self.steps)]
         labels = tuple(dict.fromkeys(label for h in ready.get("parts", {}).values() for label in h.labels))
         return replace(reply, notes=[*missing, *reply.notes, *swapped], understood=ready.get("understood"),
-                       labels=labels)
+                       labels=labels, partial=reply.partial or bool(missing))
 
     def run(self, conversation: str, question: str, today: date, earlier: list[Turn] | None = None,
             notes: list[Note] | None = None) -> FinishedRun:
@@ -148,7 +148,8 @@ class QuestionGraph:
         if not answered:
             raise ModelUnavailable("; ".join(dict.fromkeys(map(str, failures.values()))))
         reply = joined([state["replies"][name] for name in answered])
-        return {"reply": replace(reply, notes=[*map(_missing, failures.values()), *reply.notes])}
+        return {"reply": replace(reply, notes=[*map(_missing, failures.values()), *reply.notes],
+                                 partial=reply.partial or bool(failures))}
 
     def fallback(self, state: State) -> dict[str, Any]:
         found = [self._fallback(state["parts"][name].part) for name in self._agents

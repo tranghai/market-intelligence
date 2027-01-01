@@ -48,7 +48,8 @@ class Drafting:
     def reply(self, trade: dict[str, tuple[str, ...]], rejected: list[str]) -> Reply:
         """trade: the statements about foreign trade, each with its evidence."""
         both, lines = joined([self.trade, self.sectors]), trade | self.sectors.as_written()
-        return Reply(list(lines), both.notes, both.sources, rejected, evidence=lines, not_loaded=not lines)
+        return Reply(list(lines), both.notes, both.sources, rejected, evidence=lines, not_loaded=not lines,
+                     caveats=self.sectors.caveats(), partial=both.partial)
 
 
 def figures_agent(gateway: GatewayTools, model: FiguresModel) -> Agent:
@@ -83,7 +84,8 @@ class _Steps:
         trade = read_trade(self._gateway, to_read.trade)
         sectors = (read_sectors(self._gateway, to_read.sectors, task.today.year) if to_read.sectors
                    else Answer([], [], []))
-        so_far = Drafting(trade, replace(sectors, notes=[*sectors.notes, *to_read.notes]))
+        so_far = Drafting(trade, replace(sectors, notes=[*sectors.notes, *to_read.notes],
+                                          partial=sectors.partial or bool(to_read.notes)))
         return so_far.reply(trade.as_written(), []) if trade.is_list or not trade.claims else so_far
 
     def write(self, task: Task, so_far: Drafting) -> Drafting:

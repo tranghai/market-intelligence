@@ -16,6 +16,9 @@ LISTED = 5                            # when the question names no number
 Owner = Literal["fdi", "domestic"]
 _OWNER_WORDS: dict[Owner, str] = {"fdi": r"\bFDI\b|vốn đầu tư nước ngoài",
                                 "domestic": r"(?:khu vực|doanh nghiệp) trong nước"}
+# "Xuất khẩu, nhập khẩu và cán cân": a model can name one flow only.
+_BOTH_FLOWS = re.compile(r"xuất(?: khẩu)?(?:\s*[,/-]\s*|\s+(?:và|hay|với)\s+|\s+)nhập khẩu|cán cân|(?:xuất|nhập) siêu"
+                         r"|(?:thâm hụt|thặng dư) thương mại", re.I)
 Order = Literal["value", "growth", "fall"]
 
 Missing = Literal["nothing", "province", "company", "half_month", "quarter", "partner_report", "forecast", "not_listed",
@@ -66,7 +69,7 @@ class Ranking:
 @dataclass(frozen=True)
 class TradePlan:
     """What a model read in a question. Nothing in it is trusted before trade_questions."""
-    flow: str
+    flow: str                         # X exports, M imports, XM both
     commodities: tuple[str, ...]
     partners: tuple[str, ...]
     year: int
@@ -102,10 +105,10 @@ def trade_questions(plan: TradePlan, commodities: Mapping[str, str], partners: M
     spans = [(None, plan.month)] * bool(plan.month) + [(months, None)] * bool(plan.months or not plan.month)
     if len(pairs) * len(spans) > MAX_QUESTIONS:
         raise PlanRejected(f"Mỗi lần chỉ trả lời được tối đa {MAX_QUESTIONS} cặp mặt hàng và thị trường.")
-    asked = [TradeQuestion(c, commodities[c], p, partners[p], plan.flow, plan.year, plan.against, first, month,
+    asked = [TradeQuestion(c, commodities[c], p, partners[p], flow, plan.year, plan.against, first, month,
                            plan.against_whole_year and plan.against is not None, plan.owners,
                            plan.share and (p != WORLD[0] or len(partners) == 1))
-             for c, p in pairs for first, month in spans]
+             for c, p in pairs for first, month in spans for flow in plan.flow]
     return asked if plan.rank == "none" else _rankings(plan, asked)
 
 
@@ -132,6 +135,11 @@ def with_owners_of(plan: TradePlan, question: str) -> TradePlan:
     """The foreign-invested or domestic part, when the question names it and the model left it out."""
     named = [owner for owner, words in _OWNER_WORDS.items() if re.search(words, question, re.I)]
     return replace(plan, owners=tuple(dict.fromkeys([*plan.owners, *named])))
+
+
+def with_flows_of(plan: TradePlan, question: str) -> TradePlan:
+    """Both flows, when the question names both or what lies between them. A list keeps the flow it was asked for."""
+    return replace(plan, flow="XM") if plan.rank == "none" and _BOTH_FLOWS.search(question) else plan
 
 
 def _check_codes(plan: TradePlan, commodities: Mapping[str, str], partners: Mapping[str, str]) -> None:

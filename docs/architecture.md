@@ -131,7 +131,7 @@ the table above.
 | `retrieval.application.tools` | the tools agents read with | `NameReader`, `MetricReader`, `PassageReader`, `EvidenceReader`, `VectorIndex`, `Embedder` |
 | `retrieval.application.golden_check` | expected answers against what an agent can read | the gateway's tools |
 | `retrieval.application.compare_searches` | what one way of searching finds of the texts and articles an answer rests on | the gateway's tools |
-| `agents.figures.application.compare_trade` | one commodity or market in a period, alone or against another year, its share, and the part of foreign-invested companies, in checked statements | `GatewayTools` |
+| `agents.figures.application.compare_trade` | one commodity or market in a period, alone or against another year, its share, and the part of foreign-invested companies, in checked statements; `trade_balance` sets exports against imports when the question names both | `GatewayTools` |
 | `agents.figures.application.rank_trade` | the largest markets or groups of goods, those that grew most or fell, as a checked list | `GatewayTools` |
 | `agents.figures.application.figures_agent` | the steps of the agent for figures; `answer_from_figures` has what they do: from a question to figures, and the check of what a model wrote about them | `GatewayTools`, `FiguresModel` |
 | `agents.figures.application.sector_figures` | published figures of the other industries, one line for each source and period | `GatewayTools` |
@@ -188,7 +188,8 @@ flowchart LR
 - **web**: code decides, not a model: only when the figures or the texts are not loaded, or the passages do not answer;
   never for a question out of scope. One search for each such part; when its excerpts do not answer, the first two pages are read for the
   question, and that is all. A sentence goes through the same check as one about
-  legal texts, except that details from the question do not count as proof. The answer says first that the loaded data
+  legal texts, except that details from the question do not count as proof, and an amount must stand under the same name as
+  in the page (`evidence.domain.names`). The answer says first that the loaded data
   has none, and shows the web part apart. The text of the pages is not stored, nor sent to the trace. The agent for origin rules
   cannot search the web.
 - **models**: `harness.infrastructure.llm.model_chain` asks the model in `.env` first and those in `config/models.yaml`
@@ -232,11 +233,16 @@ flowchart LR
 ```
 
 - **plan**: `agents/report` asks the gateway what is loaded and until when, and the model writes 3 to 6 questions from
-  that. No question on the topic means a refusal, not a brief from the model's memory.
+  that. Code (`outline_check`) finds questions about trade that the Customs tables cannot answer, such as one kind of
+  coffee, month by month, or the EU as a whole; the model plans once more, and what still cannot be answered is left
+  out. No question on the topic means a refusal, not a brief from the model's memory.
 - **Send** and not fixed edges: how many branches there are is known only after the plan. A semaphore limits how
   many run together (3), because a free key refuses more than about 40 requests a minute.
 - **summarize** waits for every branch (`defer`). Each sentence names the sections it rests on; code refuses a number,
-  text, direction or reason that they do not have. What came from the web is not given to the summary.
+  text, direction or reason that they do not have, and adds the remark that a published figure has in its section. What
+  came from the web is not given to the summary.
+- **Coverage**: the brief says how many questions the loaded data answers in full, in part, or not at all
+  (`Reply.partial`, set by the agents; `Brief.coverage`).
 - **Checkpoints**: one SQLite file on the machine of the user (`data/briefs`, not in git). `--resume` goes on after a
   stop, and asks again only the questions without an answer. PostgreSQL would hold them without row-level security: the
   tables of LangGraph have no tenant. The finished brief is in PostgreSQL, under the tenant (`research_runs`, its plan in

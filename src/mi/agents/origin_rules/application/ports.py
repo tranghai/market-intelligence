@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import date
 from typing import Protocol
 
-from mi.agents.evidence.domain.claims import Sentence
+from mi.agents.evidence.domain.claims import Draft
 
 
 class DocumentSpecialist(Protocol):
@@ -17,6 +17,6 @@ class DocumentSpecialist(Protocol):
         not_enough: the passages found did not answer the question."""
         ...
 
-    def write(self, question: str, passages: str, problems: list[str]) -> list[Sentence]:
-        """The answer from the passages only; empty when they do not answer the question."""
+    def write(self, question: str, passages: str, problems: list[str]) -> Draft:
+        """The answer from the passages only; no sentences when they do not answer the question."""
         ...

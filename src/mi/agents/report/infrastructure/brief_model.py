@@ -33,14 +33,17 @@ class SummaryReply(BaseModel):
 
 
 class LangChainBriefModel:
-    def __init__(self, models: ModelChain, sectors: Mapping[str, Label]):
-        """sectors: the industries that questions can be about."""
+    def __init__(self, models: ModelChain, sectors: Mapping[str, Label], most_pairs: int):
+        """sectors: the industries that questions can be about. most_pairs: of goods and markets in one question."""
         self._models = models
-        self._outline = OUTLINE.format(sectors="\n".join(f"  - {s.name}: {s.covers}." for s in sectors.values()))
+        self._outline = OUTLINE.format(sectors="\n".join(f"  - {s.name}: {s.covers}." for s in sectors.values()),
+                                       most=most_pairs)
 
-    def outline(self, topic: str, today: date, coverage: Sequence[str]) -> Outline:
-        reply = ask(self._models, OutlineReply, self._outline,
-                    "\n".join([f"Hôm nay: {today}", tag("coverage", "\n".join(coverage)), tag("topic", topic)]))
+    def outline(self, topic: str, today: date, coverage: Sequence[str], problems: Sequence[str]) -> Outline:
+        parts = [f"Hôm nay: {today}", tag("coverage", "\n".join(coverage)), tag("topic", topic)]
+        if problems:
+            parts.append(tag("problems", "\n".join(problems)))
+        reply = ask(self._models, OutlineReply, self._outline, "\n".join(parts))
         return Outline(reply.title, tuple(SubQuestion(p.heading, p.question) for p in reply.parts))
 
     def summary(self, topic: str, sections: Sequence[Section], problems: Sequence[str]) -> list[SummaryPoint]:
