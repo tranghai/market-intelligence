@@ -5,7 +5,7 @@
          -> ...
 
 Only the outline tells how many questions there are, so each goes to a branch of its own while the graph runs (Send).
-at_once limits how many run together; with 1 they run one after the other, and so do the agents inside each question.
+at_once limits how many run together; with 1 they run one after the other.
 
 Every finished step is kept under the id of the brief, when there is a checkpointer. A brief that stopped goes on from
 there, and one that is complete but for some questions asks only those again."""
@@ -14,6 +14,7 @@ from __future__ import annotations
 import operator
 from collections.abc import Callable
 from datetime import UTC, date, datetime
+from threading import Semaphore
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.callbacks import BaseCallbackHandler, UsageMetadataCallbackHandler
@@ -56,7 +57,10 @@ class BriefGraph:
         """tell: told in a few words how far the brief is."""
         self._editor, self._research, self._tell = editor, research, tell
         self._id, self._callbacks = brief_id, callbacks
-        self._config = {"run_name": "brief", "max_concurrency": at_once, "configurable": {"thread_id": brief_id}}
+        # Not max_concurrency: LangGraph saves a finished step under the same limit, so the saving would wait for the
+        # questions still in the queue, and a program that is killed would lose answers it already had.
+        self._places = Semaphore(at_once)
+        self._config = {"run_name": "brief", "configurable": {"thread_id": brief_id}}
         graph = StateGraph(State)
         graph.add_node("plan", self._plan)
         graph.add_node("research", self._answer)
@@ -95,7 +99,8 @@ class BriefGraph:
         return {"outline": outline}
 
     def _answer(self, branch: Branch) -> dict[str, Any]:
-        run = self._research(branch["part"].question, branch["today"])
+        with self._places:
+            run = self._research(branch["part"].question, branch["today"])
         self._tell(f"{'xong' if run.reply else 'chưa trả lời được'} câu {branch['number']} ({run.seconds:.0f} giây)")
         return {"sections": {branch["number"]: Section(branch["part"].heading, run)}}
 

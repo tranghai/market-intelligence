@@ -1,4 +1,5 @@
-"""How long the questions of a brief take side by side and one by one: the same questions, several times each way."""
+"""How long the questions of a brief take side by side and one by one: the same questions, several times each way.
+Inside one question nothing differs: its agents run side by side both ways."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
