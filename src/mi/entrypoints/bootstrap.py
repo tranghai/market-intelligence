@@ -1,7 +1,6 @@
 """Puts the parts together: the only module that opens connections and chooses adapters."""
 from __future__ import annotations
 
-import subprocess
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import replace
@@ -22,7 +21,8 @@ from mi.data_pipeline.infrastructure.http.polite_fetcher import PoliteFetcher
 from mi.data_pipeline.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
 from mi.data_pipeline.infrastructure.sources import connector_for
 from mi.data_pipeline.infrastructure.storage.local import LocalStore
-from mi.entrypoints.settings import AGENTS_DIR, BRIEFS_DIR, MODELS_FILE, REPO_ROOT, RawStoreSettings, Settings
+from mi.entrypoints.code_version import code_version
+from mi.entrypoints.settings import AGENTS_DIR, BRIEFS_DIR, MODELS_FILE, RawStoreSettings, Settings
 from mi.entrypoints.yaml_files import read_yaml
 from mi.harness.application.agent import Agent
 from mi.harness.application.policy import AllowedTools, Policy
@@ -97,15 +97,6 @@ def dataset_runner(conn: Connection, store: ObjectStore, settings: Settings,
     return DatasetRunner(uow=PostgresUnitOfWork(conn), store=store, connector_for=connector_for,
                          http_client=http_client, secret_for=settings.secret,
                          embedding_model=embedding_model(settings), code_version=code_version())
-
-
-def code_version() -> str | None:
-    """The commit a run was made with."""
-    try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"],  # noqa: S607 - a fixed command
-                              capture_output=True, text=True, timeout=5, cwd=REPO_ROOT).stdout.strip() or None
-    except (OSError, subprocess.SubprocessError):
-        return None
 
 
 def gateway_connection(settings: Settings) -> Connection:
@@ -286,6 +277,5 @@ def run_store(settings: Settings) -> RunStore | None:
 
 def memory(settings: Settings) -> Memory | None:
     """None as for run_store."""
-    if not (settings.tenant_id and settings.user_id):
-        return None
-    return PostgresMemory(gateway_connection(settings), settings.user_id)
+    known = settings.tenant_id and settings.user_id
+    return PostgresMemory(gateway_connection(settings), settings.user_id) if known else None
