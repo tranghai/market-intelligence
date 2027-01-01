@@ -3,11 +3,14 @@ the tenant of the connection; the user is given."""
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
 from psycopg import Connection
 
+from mi.harness.application.brief import Brief
 from mi.harness.application.reply import Reply, shown
 from mi.harness.application.run_record import FinishedRun, ModelUse, PastRun, Step
 
@@ -18,7 +21,9 @@ VALUES (core.current_tenant(), %s, %s, %s, %s::research.run_state, %s, %s, %s, %
 
 _TASK = """
 INSERT INTO research.research_tasks (run_id, agent_role, objective, output, status, started_at, finished_at)
-VALUES (%s, 'question', %s, %s, %s, %s, %s) RETURNING task_id"""
+VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING task_id"""
+
+_PLAN = "INSERT INTO research.research_plans (run_id, version_no, plan) VALUES (%s, 1, %s)"
 
 _STEP = """
 INSERT INTO research.agent_steps (task_id, step_no, node_name, summary, started_at, duration_ms)
@@ -44,7 +49,7 @@ VALUES (core.current_tenant(), %s, %s, 'question', %s, %s, %s, %s)"""
 _LATEST = """
 SELECT r.question, r.created_at, extract(epoch FROM r.finished_at - r.started_at), t.output->>'shown'
 FROM research.research_runs r JOIN research.research_tasks t ON t.run_id = r.run_id
-WHERE r.created_by = %s ORDER BY r.created_at DESC LIMIT %s"""
+WHERE r.created_by = %s AND t.agent_role = 'question' ORDER BY r.created_at DESC LIMIT %s"""
 
 
 class PostgresRuns:
@@ -53,21 +58,44 @@ class PostgresRuns:
         self._version, self._trace = code_version, "langsmith" if traced else None
 
     def save(self, run: FinishedRun) -> None:
-        done = run.reply is not None
         scope = {"conversation": run.conversation, "understood": run.reply.understood if run.reply else None,
                  "labels": run.reply.labels if run.reply else []}
         with self._conn.transaction():
-            run_id = self._one(_RUN, self._user, run.question, json.dumps(scope), "COMPLETED" if done else "FAILED",
-                               self._trace, self._version, run.started_at, run.finished_at)
-            output = {"shown": shown(run.reply) if run.reply else run.stopped, "stopped": run.stopped}
-            task_id = self._one(_TASK, run_id, scope["understood"] or run.question, json.dumps(output),
-                                "done" if done else "failed", run.started_at, run.finished_at)
-            for number, step in enumerate(run.steps, 1):
-                self._save_step(task_id, number, step)
-            if run.reply:
-                self._save_sentences(run_id, task_id, run.reply)
-            for model, (read, written) in run.tokens.items():
-                self._conn.execute(_TOKENS, (run_id, task_id, self._provider, model, read, written))
+            run_id = self._save_run(run.question, scope, run.reply is not None, run.started_at, run.finished_at)
+            self._save_task(run_id, run)
+
+    def save_brief(self, brief: Brief) -> None:
+        """One run with the outline as its plan and a task for each section. A brief that was resumed is a run more."""
+        plan = {"title": brief.outline.title, "parts": [asdict(p) for p in brief.outline.parts]}
+        scope = {"brief": brief.id, "summary": [asdict(p) for p in brief.summary]}
+        with self._conn.transaction():
+            run_id = self._save_run(brief.topic, scope, any(s.run.reply for s in brief.sections), brief.started_at,
+                                    brief.finished_at)
+            self._conn.execute(_PLAN, (run_id, json.dumps(plan)))
+            for number, section in enumerate(brief.sections, 1):
+                self._save_task(run_id, section.run, number)
+            self._save_tokens(run_id, None, brief.tokens)
+
+    def _save_run(self, question: str, scope: dict[str, Any], done: bool, began: datetime, ended: datetime) -> Any:
+        return self._one(_RUN, self._user, question, json.dumps(scope), "COMPLETED" if done else "FAILED", self._trace,
+                         self._version, began, ended)
+
+    def _save_task(self, run_id: Any, run: FinishedRun, section: int | None = None) -> None:
+        """section: its number in a brief; a question of its own has none."""
+        reply = run.reply
+        output = {"shown": shown(reply) if reply else run.stopped, "stopped": run.stopped}
+        role, objective = "section" if section else "question", reply and reply.understood or run.question
+        task_id = self._one(_TASK, run_id, role, objective, json.dumps(output), "done" if reply else "failed",
+                            run.started_at, run.finished_at)
+        for number, step in enumerate(run.steps, 1):
+            self._save_step(task_id, number, step)
+        if reply:
+            self._save_sentences(run_id, task_id, reply, f"{section}." if section else "")
+        self._save_tokens(run_id, task_id, run.tokens)
+
+    def _save_tokens(self, run_id: Any, task_id: Any, tokens: dict[str, tuple[int, int]]) -> None:
+        for model, (read, written) in tokens.items():
+            self._conn.execute(_TOKENS, (run_id, task_id, self._provider, model, read, written))
 
     def latest(self, limit: int) -> list[PastRun]:
         rows = self._conn.execute(_LATEST, (self._user, limit)).fetchall()
@@ -79,12 +107,13 @@ class PostgresRuns:
             self._conn.execute(_TOOL, (step_id, use.tool, json.dumps(use.arguments, default=str),
                                        json.dumps(use.evidence_ids), "error" if use.error else "ok", use.error, use.ms))
 
-    def _save_sentences(self, run_id: Any, task_id: Any, reply: Reply) -> None:
-        """What code checked is supported; a web page nobody reviewed is not checked."""
+    def _save_sentences(self, run_id: Any, task_id: Any, reply: Reply, place: str) -> None:
+        """place: the section of a brief. What code checked is supported; a web page nobody reviewed is not checked."""
         for section, lines, support in (("answer", reply.lines, "supported"), ("web", reply.from_web, "not_checked")):
             for line in lines:
                 evidence = reply.evidence.get(line, ())
-                claim_id = self._one(_CLAIM, run_id, task_id, line, section, support if evidence else "not_checked")
+                claim_id = self._one(_CLAIM, run_id, task_id, line, place + section,
+                                     support if evidence else "not_checked")
                 for evidence_id in evidence:
                     self._conn.execute(_CLAIM_EVIDENCE, (claim_id, evidence_id, support))
 

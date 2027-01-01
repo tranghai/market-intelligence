@@ -9,7 +9,7 @@ from __future__ import annotations
 import operator
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.callbacks import BaseCallbackHandler, UsageMetadataCallbackHandler
@@ -18,7 +18,7 @@ from langgraph.graph import END, START, StateGraph
 from mi.harness.application.agent import Agent, Handover, Task
 from mi.harness.application.ports import ModelUnavailable, OutOfTime, QuestionReader
 from mi.harness.application.reply import Reply, joined
-from mi.harness.application.run_record import Step, stand_ins
+from mi.harness.application.run_record import FinishedRun, Step, stand_ins
 from mi.harness.domain.follow_up import Turn, is_faithful
 from mi.harness.infrastructure.orchestration.step_log import StepLog
 from mi.harness.infrastructure.time_limit import within
@@ -69,7 +69,7 @@ class QuestionGraph:
             graph.add_node("fallback", self._log.timed(self._fallback.__name__, self.fallback))
             graph.add_conditional_edges("join", lambda state: "fallback" if state["reply"].not_loaded else END,
                                         ["fallback", END])
-        return graph.compile()
+        return graph.compile(checkpointer=False)           # inside a brief only the brief is kept
 
     def _steps_of(self, name: str, agent: Agent) -> Any:
         graph = StateGraph(State, output_schema=AgentUpdate)
@@ -78,7 +78,7 @@ class QuestionGraph:
             graph.add_node(step.__name__, self._log.timed(step.__name__, _with_task(name, step)))
             graph.add_conditional_edges(step.__name__, _unless_ended(name, following), [following, END])
         graph.add_edge(START, names[0])
-        return graph.compile()
+        return graph.compile(checkpointer=False)
 
     def answer(self, question: str, today: date, earlier: list[Turn] | None = None, limit_s: float = LIMIT_S) -> Reply:
         """What is ready when the time is over, with a note on what is missing. Raises ModelUnavailable when nothing
@@ -104,6 +104,16 @@ class QuestionGraph:
         labels = tuple(dict.fromkeys(label for h in ready.get("parts", {}).values() for label in h.labels))
         return replace(reply, notes=[*missing, *reply.notes, *swapped], understood=ready.get("understood"),
                        labels=labels)
+
+    def run(self, conversation: str, question: str, today: date, earlier: list[Turn] | None = None) -> FinishedRun:
+        """The answer with all it took, to be kept; a question that no model answers is a run that stopped."""
+        started, reply, stopped = datetime.now(UTC), None, None
+        try:
+            reply = self.answer(question, today, earlier)
+        except ModelUnavailable as exc:
+            stopped = str(exc)
+        return FinishedRun(conversation, question, reply, stopped, self.steps, self.tokens(), started,
+                           datetime.now(UTC))
 
     @property
     def steps(self) -> list[Step]:

@@ -1,10 +1,12 @@
 """What the harness needs from outside, and the errors it understands."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 from typing import Any, Protocol
 
 from mi.harness.application.agent import Handover
+from mi.harness.application.brief import Brief, Outline, Section, SummaryPoint
 from mi.harness.application.run_record import FinishedRun, PastRun
 from mi.harness.domain.follow_up import Turn
 
@@ -36,10 +38,24 @@ class QuestionReader(Protocol):
         ...
 
 
+class Editor(Protocol):
+    """Plans a brief and sums it up. Both methods raise ModelUnavailable."""
+
+    def outline(self, topic: str, today: date) -> Outline:
+        """Raises TopicRefused when the loaded data answers no question on the topic."""
+        ...
+
+    def summary(self, topic: str, sections: Sequence[Section]) -> tuple[SummaryPoint, ...]:
+        """Empty when nothing was written that the sections prove."""
+        ...
+
+
 class RunStore(Protocol):
     """The runs of one person."""
 
     def save(self, run: FinishedRun) -> None: ...
+
+    def save_brief(self, brief: Brief) -> None: ...
 
     def latest(self, limit: int) -> list[PastRun]:
         """The newest first."""

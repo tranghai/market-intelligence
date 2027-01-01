@@ -34,7 +34,7 @@ class SettingsTest(unittest.TestCase):
 class ManifestTest(unittest.TestCase):
     def test_every_manifest_belongs_to_an_agent_and_names_real_tools_and_models(self):
         names = {path.stem for path in AGENTS_DIR.iterdir()}
-        self.assertEqual(names, {*bootstrap.AGENTS, "official_web"})
+        self.assertEqual(names, {*bootstrap.AGENTS, "official_web", "report"})
         for manifest in map(bootstrap.agent_manifest, names):
             self.assertIn(manifest.model_role, ROLES)
             self.assertEqual([t for t in manifest.tools if not hasattr(RetrievalTools, t)], [], manifest.name)

@@ -5,7 +5,9 @@ import subprocess
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import replace
+from datetime import date
 from functools import cache, partial
+from threading import Lock
 from typing import TYPE_CHECKING, Any
 
 from psycopg import Connection
@@ -20,12 +22,13 @@ from mi.data_pipeline.infrastructure.http.polite_fetcher import PoliteFetcher
 from mi.data_pipeline.infrastructure.postgres.unit_of_work import PostgresUnitOfWork
 from mi.data_pipeline.infrastructure.sources import connector_for
 from mi.data_pipeline.infrastructure.storage.local import LocalStore
-from mi.entrypoints.settings import AGENTS_DIR, MODELS_FILE, REPO_ROOT, RawStoreSettings, Settings
+from mi.entrypoints.settings import AGENTS_DIR, BRIEFS_DIR, MODELS_FILE, REPO_ROOT, RawStoreSettings, Settings
 from mi.entrypoints.yaml_files import read_yaml
 from mi.harness.application.agent import Agent
 from mi.harness.application.policy import AllowedTools, Policy
 from mi.harness.application.ports import GatewayTools, RunStore
 from mi.harness.application.reply import Reply
+from mi.harness.application.run_record import FinishedRun
 from mi.harness.domain.manifest import AgentManifest, Label
 from mi.harness.infrastructure.postgres.runs import PostgresRuns
 from mi.harness.infrastructure.postgres.security_events import record_security_event
@@ -50,6 +53,7 @@ if TYPE_CHECKING:
     from mi.evaluation.infrastructure.answer_judge import LangChainJudge
     from mi.evaluation.infrastructure.ragas_scores import RagasJudge
     from mi.harness.infrastructure.llm.model_chain import ModelChain, RestingModels
+    from mi.harness.infrastructure.orchestration.brief_graph import BriefGraph
     from mi.harness.infrastructure.orchestration.question_graph import QuestionGraph
 
 Models = Callable[..., "ModelChain"]    # of one role; think: whether they reason before they answer
@@ -159,6 +163,42 @@ def question_graph(settings: Settings, web: bool, search: SearchParts | None = N
     fallback = built(WEB_AGENT, _official_web) if web else None
     with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks:
         yield QuestionGraph(question_reader(settings, one_model=one_model), agents, fallback, callbacks, on_step)
+
+
+@contextmanager
+def brief_graph(settings: Settings, brief_id: str, web: bool, tell: Callable[[str], None], *, at_once: int,
+                search: SearchParts | None = None) -> Iterator[BriefGraph]:
+    """One brief, kept under its id from step to step. at_once: how many of its questions are answered together."""
+    from mi.agents.report.application.brief_editor import BriefEditor
+    from mi.agents.report.infrastructure.brief_model import LangChainBriefModel
+    from mi.entrypoints.mcp_server.gateway import Gateway
+    from mi.harness.infrastructure.llm.policy_guard import PolicyGuard
+    from mi.harness.infrastructure.orchestration.brief_graph import BriefGraph
+    from mi.harness.infrastructure.orchestration.checkpoints import kept_steps
+    from mi.harness.infrastructure.tracing import langsmith_trace
+    shared = _in_turn(search or search_parts(settings))
+
+    def research(question: str, today: date) -> FinishedRun:
+        with question_graph(settings, web, shared) as graph:
+            return graph.run(brief_id, question, today)
+    manifest = agent_manifest("report")
+    policy = Policy(manifest, partial(_report_breach, settings))
+    model = _models(settings, False, manifest.model_role, think=False, guards=[PolicyGuard(policy)])
+    tools = AllowedTools(Gateway(settings, search=shared), policy)
+    editor = BriefEditor(tools, LangChainBriefModel(model, industries()))
+    with langsmith_trace(settings.langsmith_key, settings.langsmith_project) as callbacks, \
+            kept_steps(BRIEFS_DIR / "steps.sqlite") as steps:
+        yield BriefGraph(brief_id, editor, research, callbacks, tell, at_once, steps)
+
+
+def _in_turn[T](get: Callable[[], T]) -> Callable[[], T]:
+    """Questions that run together ask for the embedding model at the same time; it must load once."""
+    lock = Lock()
+
+    def locked() -> T:
+        with lock:
+            return get()
+    return locked
 
 
 def question_reader(settings: Settings, *, one_model: bool = False) -> LangChainQuestionReader:

@@ -13,6 +13,7 @@ MODELS_FILE = REPO_ROOT / "config" / "models.yaml"
 GOLDEN_DIR = REPO_ROOT / "evals" / "golden"
 COSTS_FILE = REPO_ROOT / "evals" / "costs.yaml"
 LOGS_DIR = REPO_ROOT / "logs"
+BRIEFS_DIR = REPO_ROOT / "data" / "briefs"
 
 
 def load_dotenv(path: str | Path = ".env") -> None:
