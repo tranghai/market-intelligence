@@ -20,15 +20,19 @@ _PIECE = re.compile(rf"(?P<amount>{_AMOUNT.pattern})|(?P<comma>,)|(?P<stop>\.(?=
 _VERBS = frozenset(("đạt", "tăng", "giảm", "chiếm", "ước", "thu", "lên", "xuống", "gấp"))
 _CONNECTING = frozenset(("và", "còn", "trong", "nhưng", "với", "so"))
 # Words that name no goods, country or company.
-_PLAIN = frozenset("""
-biệt bình bằng bộ bởi cho chung chỉ chủ các có cùng cũng cơ cả cộng cụ cục của dự giai giá gần gồm hai hay hiện hoặc
-hàng hóa hơn khi khiến khoảng khá khác không khẩu khối kim kinh kết kể kỳ loại là lũy lượng lượt lại lần lẻ lớn mà mại
-mạnh mặt mỗi một mới mức nam nay ngoài ngoái ngành ngày người ngược ngạch nhiều nhóm như nhưng nhất nhập nhẹ nhờ những
-nào này năm nước nửa phần phẩm qua quân quý ra riêng rất rồi sang sau siêu so suất sơ sản số theo tháng thêm thì
-thương thấp thế thị thống thời thứ thực tiếp toàn trong trên trước trường trị trọng tuy tên tình tích tính tương tại
-tế tệ tốc tổng tới từ từng tỷ việt và vào vì vẫn về với vụ xuất xếp yếu đang đoạn đây đã đó được đầu đến đều để đối
-đồng động
-""".split())
+_PLAIN = frozenset((
+    "biệt", "bình", "bằng", "bộ", "bởi", "cho", "chung", "chỉ", "chủ", "các", "có", "cùng", "cũng", "cơ", "cả",
+    "cộng", "cụ", "cục", "của", "dự", "giai", "giá", "gần", "gồm", "hai", "hay", "hiện", "hoặc", "hàng", "hóa", "hơn",
+    "khi", "khiến", "khoảng", "khá", "khác", "không", "khẩu", "khối", "kim", "kinh", "kết", "kể", "kỳ", "loại", "là",
+    "lũy", "lượng", "lượt", "lại", "lần", "lẻ", "lớn", "mà", "mại", "mạnh", "mặt", "mỗi", "một", "mới", "mức", "nam",
+    "nay", "ngoài", "ngoái", "ngành", "ngày", "người", "ngược", "ngạch", "nhiều", "nhóm", "như", "nhưng", "nhất",
+    "nhập", "nhẹ", "nhờ", "những", "nào", "này", "năm", "nước", "nửa", "phần", "phẩm", "qua", "quân", "quý", "ra",
+    "riêng", "rất", "rồi", "sang", "sau", "siêu", "so", "suất", "sơ", "sản", "số", "theo", "tháng", "thêm", "thì",
+    "thương", "thấp", "thế", "thị", "thống", "thời", "thứ", "thực", "tiếp", "toàn", "trong", "trên", "trước",
+    "trường", "trị", "trọng", "tuy", "tên", "tình", "tích", "tính", "tương", "tại", "tế", "tệ", "tốc", "tổng", "tới",
+    "từ", "từng", "tỷ", "việt", "và", "vào", "vì", "vẫn", "về", "với", "vụ", "xuất", "xếp", "yếu", "đang", "đoạn",
+    "đây", "đã", "đó", "được", "đầu", "đến", "đều", "để", "đối", "đồng", "động",
+))
 
 
 @dataclass(frozen=True)
