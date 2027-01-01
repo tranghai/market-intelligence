@@ -1,5 +1,5 @@
 # Reviewed official sites, when the loaded data has no answer
 model_role: worker
-tools: [search_web, get_evidence]
-max_tool_calls: 15      # two parts of a question: one search and 5 sources for each
+tools: [search_web, read_web_page, get_evidence]
+max_tool_calls: 16      # two parts of a question: one search, 2 pages and 5 sources for each
 max_tokens: 20000

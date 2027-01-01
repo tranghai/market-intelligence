@@ -41,6 +41,7 @@ class FakeGateway:
         self.codes = {"commodities": [{"code": c, "name": n} for c, n in goods.items()],
                       "partners": [{"code": c, "name": n} for c, n in markets.items()]}
         self.tools, self.searched, self.pages = [], [], [WEB_PAGE]
+        self.read, self.whole_pages = [], []
 
     def call(self, tool, **args):
         self.tools.append(tool)
@@ -49,6 +50,9 @@ class FakeGateway:
         if tool == "search_web":
             self.searched.append(args["query"])
             return self.pages
+        if tool == "read_web_page":
+            self.read.append(args["url"])
+            return self.whole_pages
         if tool == "search_documents":
             self.searched.append(args["query"])
             return [legal_hit("p14", "14/2026/TT-BCT", "Điều 5. Hàng hóa có xuất xứ")]
@@ -293,6 +297,14 @@ class WebTest(GraphTest):
             reply = self.ask_web(FakeModel(plan=NO_FIGURES), wrong, wrong)
             self.assertEqual((reply.from_web, reply.sources), ([], []))
         self.assertIn("không thấy câu trả lời", reply.notes[-1])
+
+    def test_the_page_itself_is_read_when_its_excerpt_does_not_answer(self):
+        gateway = FakeGateway()
+        gateway.pages = [WEB_PAGE | {"text": "Đồng Nai công bố số liệu.", "url": f"https://moit.gov.vn/{n}"} for n in "abc"]
+        gateway.whole_pages = [WEB_PAGE | {"evidence_id": "w2"}]
+        reply = self.ask_web(FakeModel(plan=NO_FIGURES), [], [self.FROM_WEB], gateway=gateway)
+        self.assertEqual((reply.from_web, reply.sources), ([self.FROM_WEB.text], ["Hải quan w2"]))
+        self.assertEqual(gateway.read, ["https://moit.gov.vn/a", "https://moit.gov.vn/b"])
 
     def test_year_of_the_question_is_not_proof_of_the_year_of_the_page(self):
         reply = self.ask_web(FakeModel(plan=NO_FIGURES), *[[Sentence("Năm 2025 Đồng Nai xuất khẩu 23,5 tỷ USD.", (1,))]] * 2,

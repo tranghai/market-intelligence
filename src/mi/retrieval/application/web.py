@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
-from mi.retrieval.application.ports import WebEvidence, WebPage, WebSearcher
+from mi.retrieval.application.ports import WebEvidence, WebPage, WebPolicy, WebSearcher
 
 MAX_PAGES = 5
 MAX_QUERY = 300
@@ -20,6 +20,21 @@ class WebSearchRefused(RuntimeError):
 
 
 def search_web(searcher: WebSearcher | None, evidence: WebEvidence, query: str) -> list[dict[str, Any]]:
+    searcher, policy = _allowed(searcher, evidence)
+    return _as_hits(evidence, policy, searcher.search(query[:MAX_QUERY], list(policy.domains), MAX_PAGES))
+
+
+def read_web_page(searcher: WebSearcher | None, evidence: WebEvidence, url: str, query: str) -> list[dict[str, Any]]:
+    """Empty when the page cannot be read. Counts as a search of the day."""
+    searcher, policy = _allowed(searcher, evidence)
+    if not _is_on(url, policy.domains):
+        raise WebSearchRefused("trang không thuộc các tên miền đã duyệt")
+    page = searcher.read(url, query[:MAX_QUERY])
+    return _as_hits(evidence, policy, [page] if page else [])
+
+
+def _allowed(searcher: WebSearcher | None, evidence: WebEvidence) -> tuple[WebSearcher, WebPolicy]:
+    """What may be used now; the use is counted."""
     policy = evidence.policy()
     if policy is None:
         raise WebSearchRefused("nguồn WEB_SEARCH chưa được duyệt trong database")
@@ -28,10 +43,13 @@ def search_web(searcher: WebSearcher | None, evidence: WebEvidence, query: str) 
     if policy.used_today >= policy.daily_quota:
         raise WebSearchRefused(f"đã dùng hết {policy.daily_quota} lượt tìm web hôm nay")
     evidence.record_search()
+    return searcher, policy
+
+
+def _as_hits(evidence: WebEvidence, policy: WebPolicy, pages: list[WebPage]) -> list[dict[str, Any]]:
     now = datetime.now(UTC)
-    pages = [p for p in searcher.search(query[:MAX_QUERY], list(policy.domains), MAX_PAGES)
-             if p.text.strip() and _is_on(p.url, policy.domains)]
-    return [_kept(evidence, WebPage(p.url, p.title, p.text[:policy.max_chars]), now) for p in pages]
+    return [_kept(evidence, WebPage(p.url, p.title, p.text[:policy.max_chars]), now) for p in pages
+            if p.text.strip() and _is_on(p.url, policy.domains)]
 
 
 def _kept(evidence: WebEvidence, page: WebPage, now: datetime) -> dict[str, Any]:

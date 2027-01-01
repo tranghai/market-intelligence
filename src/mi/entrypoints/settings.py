@@ -53,6 +53,7 @@ class Settings:
     tenant_id: str
     user_id: str                      # whose runs the chat keeps
     gateway_max_calls: int
+    gateway_over_mcp: bool            # agents reach the gateway as a server of its own
     qdrant_url: str
     qdrant_collection: str
     embedder: str                     # bge-m3, or hash for tests
@@ -70,6 +71,7 @@ class Settings:
             gateway_dsn=env.get("MI_GATEWAY_DSN") or None, tenant_id=env.get("MI_TENANT_ID", ""),
             user_id=env.get("MI_USER_ID", ""),
             gateway_max_calls=int(env.get("MI_GATEWAY_MAX_CALLS", "200")),
+            gateway_over_mcp=env.get("MI_GATEWAY", "direct").lower() == "mcp",
             qdrant_url=env.get("MI_QDRANT_URL", "http://localhost:6333"),
             qdrant_collection=env.get("MI_QDRANT_COLLECTION", "mi_chunks"),
             embedder=env.get("MI_EMBEDDER", "bge-m3"), embed_model_path=env.get("MI_EMBED_MODEL_PATH") or None,

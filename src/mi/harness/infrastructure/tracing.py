@@ -14,6 +14,7 @@ from langsmith.anonymizer import create_anonymizer
 
 from mi.harness.application.ports import GatewayTools
 
+_WEB_TOOLS = {"search_web", "read_web_page"}
 FLUSH_S = 15                          # without a connection the answer must not wait for its trace
 
 cover_private_text = create_anonymizer([
@@ -50,7 +51,7 @@ class TracedTools:
 
         def run(**given: Any) -> Any:
             found.append(self._gateway.call(tool, **given))
-            return [{"title": p["title"], "url": p["url"]} for p in found[0]] if tool == "search_web" else found[0]
+            return [{"title": p["title"], "url": p["url"]} for p in found[0]] if tool in _WEB_TOOLS else found[0]
         traced = StructuredTool.from_function(run, name=tool, description="Retrieval Gateway", infer_schema=False,
                                               args_schema={"type": "object", "properties": {}})
         traced.invoke(args)

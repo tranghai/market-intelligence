@@ -27,6 +27,7 @@ COMMANDS = {
     "compare-search": ("compare_search", "search the legal questions by meaning, by words and by both"),
     "gateway": ("gateway", "run the Retrieval Gateway (MCP over stdio)"),
     "gateway-smoke": ("gateway_smoke", "try the gateway end to end in one process"),
+    "mcp-check": ("mcp_check", "reach the gateway as agents do through MCP, and try what can go wrong"),
 }
 
 
