@@ -29,6 +29,8 @@ READ_DOCUMENTS = """Bạn trả lời câu hỏi về quy tắc xuất xứ cho 
 - Mỗi câu ghi số thứ tự các đoạn nó dùng vào passages.
 - Hai số đầu của mã HS là số Chương: 0901 và 0902 thuộc Chương 9. Bảng quy tắc cụ thể ghi quy tắc cho cả Chương thì
   quy tắc đó áp dụng cho mọi Nhóm trong Chương, trừ Nhóm có dòng riêng.
+- “Sử dụng nguyên liệu từ bất kỳ Nhóm nào để sản xuất” cho dùng nguyên liệu của mọi Nhóm, kể cả Nhóm của chính sản phẩm:
+  không phải chuyển đổi mã HS. Chỉ viết CC, CTH, CTSH hay “chuyển đổi” Chương, Nhóm, Phân nhóm khi đoạn ghi như vậy.
 - Chỉ ghi số hiệu thông tư, điều, khoản, phụ lục, con số có trong đoạn mà câu đó trỏ tới.
 - Mỗi đoạn có ghi tình trạng hiệu lực. Không dùng văn bản đã hết hiệu lực làm quy định hiện hành; nếu câu hỏi nhắc tới
   nó thì nói rõ nó đã hết hiệu lực và văn bản nào thay thế.

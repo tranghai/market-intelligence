@@ -17,6 +17,14 @@ _SERIES = re.compile(r"(?:theo|từng|mỗi|hàng|qua các|giữa các) (?:từn
 _MONTHS = re.compile(r"\btháng\b", re.I)
 # Capital letters that name no goods or market.
 _KNOWN = re.compile(r"\b(?:Việt Nam|FDI|USD|HS|FOB|CIF|Cục Hải quan|Hải quan)\b")
+# What may follow the name of a group of goods. Any other word makes it one kind of these goods: "cà phê rang".
+_AFTER_GOODS = frozenset((
+    "biến", "bao", "bị", "các", "cả", "chiếm", "chính", "có", "còn", "cộng", "của", "cùng", "đạt", "đầu", "đến",
+    "được", "đứng", "gần", "giá", "giảm", "giữa", "hai", "hàng", "hay", "hiện", "hoặc", "kim", "là", "lớn", "lượng",
+    "mỗi", "mua", "nào", "này", "năm", "nhập", "nhất", "nhiều", "như", "ở", "qua", "ra", "riêng", "sang", "so",
+    "tại", "tăng", "thay", "theo", "thế", "thị", "thuộc", "thương", "tính", "tổng", "tới", "trên", "trị", "trong",
+    "trung", "từ", "từng", "tháng", "tỷ", "và", "vào", "về", "việt", "với", "xếp", "xuất", "nguyên",
+))
 _NAME = re.compile(r"[^\W\d_]+(?: [^\W\d_]+)*")
 
 
@@ -31,6 +39,8 @@ def cannot_be_answered(question: str, goods: Sequence[str], markets: Sequence[st
         found.append("hỏi theo từng tháng hay quý; chỉ hỏi được N tháng đầu năm cộng dồn, hoặc một tháng")
     if unknown := _names_besides(question, [*goods, *markets]):
         found.append(f"dữ liệu không có {', '.join(unknown)}; chỉ có nhóm hàng của Hải quan và từng nước")
+    if kinds := _kinds_of(question, goods):
+        found.append(f"dữ liệu không chia nhỏ nhóm hàng như {', '.join(kinds)}; hãy hỏi cả nhóm hàng")
     if max(len(goods), 1) * max(len(markets), 1) > most_pairs:
         found.append(f"nêu tên quá {most_pairs} cặp mặt hàng và thị trường; hãy hỏi những nhóm hàng hay thị trường lớn "
                      "nhất")
@@ -38,6 +48,17 @@ def cannot_be_answered(question: str, goods: Sequence[str], markets: Sequence[st
         found.append(f"năm {until.year} mới có số đến tháng {until.month}; hãy hỏi “{until.month} tháng đầu năm "
                      f"{until.year}”")
     return found
+
+
+def _kinds_of(question: str, goods: Sequence[str]) -> list[str]:
+    """ "cà phê rang", "cà phê giải caffeine": the name of a group and the words that narrow it. Names with a
+    capital letter are left to _names_besides."""
+    found = []
+    for name in goods:
+        for m in re.finditer(rf"\b{re.escape(name)} (?P<next>[^\W\d_]+)(?: [^\W\d_]+)?", question, re.I):
+            if m["next"].islower() and m["next"] not in _AFTER_GOODS:
+                found.append(m[0])
+    return list(dict.fromkeys(found))
 
 
 def _names_besides(question: str, known: Sequence[str]) -> list[str]:

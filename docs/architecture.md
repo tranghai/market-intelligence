@@ -172,7 +172,8 @@ flowchart LR
   each, and one that needs both agents is split in two. Code uses a part only when it keeps the names and numbers of the
   question; otherwise that agent reads the whole question.
 - **plan**: for foreign trade the model fills in a `TradePlan`, or names what the question needs that the data does not
-  have; code ignores a reason that the question does not give (`missing_figures`). `trade_questions` refuses codes, markets and years that
+  have; code ignores a reason that the question does not give (`missing_figures`), and reads the question itself when no
+  word of it is left over (`plain_question`). `trade_questions` refuses codes, markets and years that
   the question does not name. For the other industries it fills in one `SectorPlan`, from the indicators of the
   industries the question was given; `sector_question` checks it. Each plan is made from the question about its industry
   alone, as long as that keeps every number. An industry that cannot be read does not stop another.
@@ -180,10 +181,12 @@ flowchart LR
   would only copy it. So do figures of the other industries: one line for each source, with its growth only where that
   source gives one (`ref.indicators.growth_of`), because agencies revise the year before and count differently.
 - **check**: every number, unit and direction in the draft must match a figure of the claims it names, and no sentence
-  may give a reason. After two drafts with an error, the statements written by code are shown instead.
+  may give a reason. Each part of the question that has a claim (`Claim.part`), such as the foreign-invested and the
+  domestic companies, needs a figure in the draft. After two drafts with an error, the statements written by code are shown instead.
 - **documents**: an agent that has one tool, `search_documents`, and may use it for two more turns.
   When the passages do not answer, the agent has to search once more. Every document number, article,
-  date and amount in a sentence must be written in a passage it names; after two drafts, sentences that still fail are
+  date and amount in a sentence must be written in a passage it names, and so must a change of tariff classification
+  (`evidence.domain.tariff_shift`); after two drafts, sentences that still fail are
   left out. Whether a text is in force comes from the register, not from the model.
 - **web**: code decides, not a model: only when the figures or the texts are not loaded, or the passages do not answer;
   never for a question out of scope. One search for each such part; when its excerpts do not answer, the first two pages are read for the

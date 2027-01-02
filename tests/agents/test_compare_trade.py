@@ -3,8 +3,8 @@ import unittest
 from calendar import monthrange
 from dataclasses import replace
 
-from mi.agents.evidence.domain.claims import unbacked
-from mi.agents.figures.application.answer_from_figures import read_trade
+from mi.agents.evidence.domain.claims import Sentence, unbacked
+from mi.agents.figures.application.answer_from_figures import problems, read_trade
 from mi.agents.figures.application.compare_trade import compare_trade
 from mi.agents.figures.domain.trade_question import TradeQuestion
 
@@ -133,6 +133,34 @@ class BothFlowsTest(unittest.TestCase):
         got = self.read(row(2026, 11, 5 * 10**9, commodity="TOTAL") | {"flow": "X"}, row(2026, 10, 4 * 10**9, commodity="TOTAL") | {"flow": "M"})
         self.assertEqual((len(got.claims), got.partial), (2, True))
         self.assertIn("khác kỳ", " ".join(got.notes))
+
+
+class LeftOutTest(unittest.TestCase):
+    """Golden question EXP-12: twice the model wrote about all companies and the domestic ones, and left out the foreign ones."""
+
+    def setUp(self):
+        rows = [row(2026, 11, 560 * 10**9, commodity="TOTAL"), row(2026, 11, 460 * 10**9, commodity="TOTAL", ownership="fdi"),
+                row(2025, 11, 430 * 10**9, commodity="TOTAL"), row(2025, 11, 330 * 10**9, commodity="TOTAL", ownership="fdi")]
+        self.owners = TradeQuestion("TOTAL", "Tất cả hàng hóa", "WLD", "Thế giới", "X", 2026, 2025, 11, owners=("fdi", "domestic"))
+        self.whole, self.fdi, self.domestic = compare_trade(FakeGateway(*rows), self.owners).claims
+
+    def told(self, *numbers):
+        claims = [self.whole, self.fdi, self.domestic]
+        return " ".join(problems([Sentence(claims[n - 1].text, (n,)) for n in numbers], claims))
+
+    def test_an_owner_asked_about_cannot_be_left_out(self):
+        self.assertIn("bỏ sót phần được hỏi: xuất khẩu tất cả hàng hóa của khu vực FDI", self.told(1, 3))
+        self.assertEqual(self.told(2, 3), "")
+
+    def test_a_claim_named_but_not_told_is_left_out_too(self):
+        draft = [Sentence(self.domestic.text, (2, 3))]
+        self.assertIn("khu vực FDI", problems(draft, [self.whole, self.fdi, self.domestic])[0])
+
+    def test_each_period_asked_about_needs_a_figure(self):
+        january, both = replace(COFFEE, against=None, month=1), replace(COFFEE, against=None, months=2)
+        claims = read_trade(FakeGateway(row(2026, 1, 10**8, month=1), row(2026, 2, 3 * 10**8)), [january, both]).claims
+        self.assertIn("tháng 1/2026", problems([Sentence(claims[1].text, (2,))], claims)[0])
+        self.assertEqual(problems([Sentence(c.text, (n,)) for n, c in enumerate(claims, 1)], claims), [])
 
 
 if __name__ == "__main__":

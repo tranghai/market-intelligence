@@ -39,8 +39,8 @@ class FakeGateway:
     """Coffee: 1.200 million USD in 11 months of 2026, 1.500 million in the same months of 2025."""
 
     def __init__(self, goods=GOODS, markets=MARKETS):
-        self.codes = {"commodities": [{"code": c, "name": n} for c, n in goods.items()],
-                      "partners": [{"code": c, "name": n} for c, n in markets.items()]}
+        self.codes = {"commodities": [{"code": c, "name": n, "matched": n.lower()} for c, n in goods.items()],
+                      "partners": [{"code": c, "name": n, "matched": n} for c, n in markets.items()]}
         self.tools, self.searched, self.pages = [], [], [WEB_PAGE]
         self.read, self.whole_pages = [], []
 
@@ -170,6 +170,13 @@ class QuestionGraphTest(GraphTest):
             self.assertEqual((reply.lines, reply.not_loaded), ([], True), question)
         reply = self.ask(FakeModel(plan=replace(PLAN, missing="forecast", year=2028)), question="Xuất khẩu năm 2028?")
         self.assertIn("chưa có dự báo", reply.notes[0])
+
+    def test_a_plain_question_is_not_refused_because_the_model_sees_a_gap(self):
+        answer = Sentence("Xuất khẩu cà phê sang Đức 11 tháng đầu năm 2026 đạt 1.200,0 triệu USD.", (1,))
+        for missing in ("other", "not_listed"):
+            model = FakeModel([answer], plan=replace(NO_FIGURES, missing=missing, commodities=()))
+            reply = self.ask(model, question="Xuất khẩu cà phê sang Đức 11 tháng năm 2026 là bao nhiêu?")
+            self.assertEqual(reply.lines, [answer.text], missing)
 
     def test_a_draft_that_says_figures_are_missing_is_sent_back(self):
         model = FakeModel([GOOD[0], Sentence("Dữ liệu không cung cấp mức tăng của khu vực FDI.", (1,))], GOOD)

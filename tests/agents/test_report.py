@@ -87,6 +87,8 @@ class CannotBeAnsweredTest(unittest.TestCase):
         for question, goods, markets, said in (
                 ("Lượng xuất khẩu của cà phê Robusta và cà phê Arabica 11 tháng đầu năm 2026?", ["cà phê"], [], "Robusta, Arabica"),
                 ("Giá bình quân xuất khẩu cà phê theo tháng trong 11 tháng đầu năm 2026, tháng nào cao nhất?", ["cà phê"], [], "từng tháng"),
+                ("Trị giá xuất khẩu của các nhóm cà phê (cà phê không rang, cà phê giải caffeine) 11 tháng năm 2026?", ["cà phê"], [],
+                 "cà phê không rang, cà phê giải caffeine"),
                 ("11 tháng đầu năm 2026, xuất khẩu điện tử, dệt may, gỗ, thủy sản, nông sản?",
                  ["điện tử", "dệt may", "gỗ", "thủy sản"], [], "quá 3 cặp"),
                 ("11 tháng đầu năm 2026, xuất khẩu sang Trung Quốc, EU, ASEAN?", [], ["Trung Quốc"], "EU, ASEAN"),
@@ -101,6 +103,7 @@ class CannotBeAnsweredTest(unittest.TestCase):
                 ("Xuất khẩu, nhập khẩu và cán cân thương mại 11 tháng đầu năm 2026?", [], []),
                 ("Khu vực FDI chiếm bao nhiêu phần trăm xuất khẩu tháng 11/2026?", [], []),
                 ("Xuất khẩu cà phê cả năm 2025?", ["cà phê"], []),
+                ("Nhập khẩu xăng dầu các loại và ô tô nguyên chiếc 11 tháng năm 2026?", ["xăng dầu", "ô tô"], []),
                 ("Quy tắc xuất xứ cho cà phê (mã HS 0901) xuất khẩu sang EU theo EVFTA?", ["cà phê"], []),
                 ("Năm 2026, tổng GMV trên 4 sàn Shopee, TikTok Shop, Lazada, Tiki?", [], [])):
             self.assertEqual(self.why_not(question, goods, markets), "", question)
