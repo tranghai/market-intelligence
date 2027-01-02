@@ -2,8 +2,10 @@
 import tempfile
 import unittest
 from datetime import date
+from pathlib import Path
 
 import psycopg
+import yaml
 
 from integration import DB_READY, approve, gateway_connection, ingest_connection, run_dataset
 from mi.agents.figures.application.figures_agent import figures_agent
@@ -65,6 +67,62 @@ class SectorFiguresTest(unittest.TestCase):
         self.assertIn("PORT_CONTAINER_TEU", reader.offered)
         self.assertFalse([code for code, i in reader.offered.items() if "GROWTH" in code or "MARITIME" not in i.sectors])
         self.assertEqual(reader.offered["PORT_CONTAINER_TEU"].growth, "PORT_CONTAINER_GROWTH")
+
+
+@unittest.skipUnless(DB_READY, "needs PGDATABASE (a built database)")
+class CorrectedFileTest(unittest.TestCase):
+    """The file is the whole list. Invented numbers."""
+
+    def setUp(self):
+        self.admin, self.ingest = psycopg.connect(), ingest_connection()
+        self.addCleanup(self.admin.close)
+        self.addCleanup(self.ingest.close)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        approve(self.admin, "VN_IPOS_FNB_FIGURES")
+        self.load(self.figure())
+
+    def figure(self, indicator="FNB_STORE_COUNT", written="300", quote="có 300 quán", **more):
+        return {"indicator": indicator, "period": 2031, "written": written, "quote": quote, **more}
+
+    def load(self, *figures, **page):
+        file = self.folder / "figures.yaml"
+        file.write_text(yaml.safe_dump({"VN_IPOS_FNB_FIGURES": [
+            {"url": "https://example.invalid/a", "printed_by": "x", "figures": list(figures), **page}]}),
+            encoding="utf-8")
+        s = run_dataset(self.ingest, "VN_IPOS_FNB_FIGURES", LocalStore(str(self.folder)), {"files": [str(file)]})
+        self.assertTrue(s.ok, s)
+        return s.rows_new, s.rows_revised, s.rows_unchanged, s.rows_retired
+
+    def latest(self):
+        return self.admin.execute(
+            """SELECT i.indicator_code, o.value::int, o.source_locator->>'note', a.source_url, e.locator->>'note'
+               FROM obs.indicator_observations o JOIN ref.indicators i USING (indicator_id)
+               JOIN catalog.source_datasets d ON d.dataset_id = o.dataset_id
+               JOIN ingest.raw_assets a ON a.raw_asset_id = o.raw_asset_id
+               JOIN evidence.evidence_items e ON e.target_id = o.observation_id
+               WHERE d.dataset_code = 'VN_IPOS_FNB_FIGURES' AND o.is_latest""").fetchall()
+
+    def test_the_same_file_again_changes_nothing(self):
+        self.assertEqual(self.load(self.figure()), (0, 0, 1, 0))
+
+    def test_a_corrected_note_or_page_replaces_the_row(self):
+        self.assertEqual(self.load(self.figure(note="Số ước tính.")), (0, 1, 0, 0))
+        self.assertEqual(self.load(self.figure(note="Số ước tính."), url="https://example.invalid/b"), (0, 1, 0, 0))
+        self.assertEqual(self.latest(), [
+            ("FNB_STORE_COUNT", 300, "Số ước tính.", "https://example.invalid/b", "Số ước tính.")])
+
+    def test_a_moved_figure_leaves_its_old_place_and_can_come_back(self):
+        self.assertEqual(self.load(self.figure("FNB_REVENUE"))[-1], 1)
+        self.assertEqual([row[0] for row in self.latest()], ["FNB_REVENUE"])
+        self.assertEqual(self.load(self.figure()), (0, 1, 0, 1))
+        self.assertEqual([row[0] for row in self.latest()], ["FNB_STORE_COUNT"])
+
+    def test_a_line_that_cannot_be_read_withdraws_nothing(self):
+        self.load(self.figure(), self.figure("FNB_REVENUE"))
+        self.assertEqual(self.load(self.figure("FNB_REVENUE"), self.figure(written="301")), (0, 0, 1, 0))
+        self.assertEqual(len(self.latest()), 2)
 
 
 if __name__ == "__main__":

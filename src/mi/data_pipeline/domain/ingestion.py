@@ -89,6 +89,7 @@ class RunSummary:
     rows_new: int = 0
     rows_revised: int = 0
     rows_unchanged: int = 0
+    rows_retired: int = 0
     rows_skipped: int = 0
     docs_new: int = 0                 # documents with a new version (new or changed text)
     docs_unchanged: int = 0
