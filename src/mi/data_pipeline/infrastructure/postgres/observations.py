@@ -39,7 +39,8 @@ LEFT JOIN LATERAL (SELECT geo_id FROM ref.geographies
 ORDER BY p.ind_sys, p.ind_code, p.geo_sys, p.geo_code, p.period_start, p.period_end, p.seq DESC;
 
 CREATE TEMP TABLE _if ON COMMIT DROP AS
-SELECT r.*, cur.observation_id AS cur_id, cur.period_start AS cur_ps, cur.value AS cur_value, cur.revision_no AS cur_rev,
+SELECT r.*, cur.observation_id AS cur_id, cur.period_start AS cur_ps, cur.value AS cur_value,
+       cur.revision_no AS cur_rev,
        (cur.observation_id IS NULL OR NOT cur.is_latest OR cur.value IS DISTINCT FROM r.value
         OR (%(whole_list)s AND (cur.source_locator IS DISTINCT FROM r.locator
                                 OR cur.source_url IS DISTINCT FROM a.source_url))) AS changed
