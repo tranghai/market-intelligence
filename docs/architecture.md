@@ -189,7 +189,8 @@ flowchart LR
   never for a question out of scope. One search for each such part; when its excerpts do not answer, the first two pages are read for the
   question, and that is all. A sentence goes through the same check as one about
   legal texts, except that details from the question do not count as proof, and an amount must stand under the same name as
-  in the page (`evidence.domain.names`). The answer says first that the loaded data
+  in the page (`evidence.domain.names`), for the same period and as the same kind of figure: a share is no growth
+  (`evidence.domain.measures`). The answer says first that the loaded data
   has none, and shows the web part apart. The text of the pages is not stored, nor sent to the trace. The agent for origin rules
   cannot search the web.
 - **models**: `harness.infrastructure.llm.model_chain` asks the model in `.env` first and those in `config/models.yaml`

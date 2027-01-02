@@ -10,11 +10,10 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from mi.agents.evidence.domain.clauses import AMOUNT, clauses
 from mi.agents.evidence.domain.passages import Passage
 
-_AMOUNT = re.compile(r"(?P<number>\d+(?:[.,]\d+)*)\s*(?P<unit>%|(?:nghìn|triệu|tỷ|tỉ|tấn|kg|USD|EUR)(?!\w))"
-                     r"(?:\s*(?:tấn|USD|EUR|đồng|TEU)(?!\w)(?:/tấn)?)?", re.I)
-_PIECE = re.compile(rf"(?P<amount>{_AMOUNT.pattern})|(?P<comma>,)|(?P<stop>\.(?=\s|$)|[;:\n•|])"
+_PIECE = re.compile(rf"(?P<amount>{AMOUNT.pattern})|(?P<comma>,)|(?P<stop>\.(?=\s|$)|[;:\n•|])"
                     r"|(?P<word>[^\W\d_]+)", re.I)
 # After these come how much or how it moved, no longer whose amount it is.
 _VERBS = frozenset(("đạt", "tăng", "giảm", "chiếm", "ước", "thu", "lên", "xuống", "gấp"))
@@ -65,6 +64,7 @@ def _owner_instead(amount: _Amount, place: _Amount, known: list[_Amount]) -> str
 
 
 def _amounts(text: str) -> list[_Amount]:
+    text = "\n".join(clauses(text))
     found: list[_Amount] = []
     name: tuple[str, ...] = ()
     subject = _Subject()
@@ -110,7 +110,7 @@ class _Subject:
 def _right_after(text: str) -> list[str]:
     """The name in "8,4 nghìn tấn cà phê Arabica và ...": up to the next mark, connecting word, verb or number."""
     words = []
-    for token in re.findall(r"[^\W\d_]+|\S", text[:80]):
+    for token in re.findall(r"[^\W\d_]+|\S", text[:80].partition("\n")[0]):
         if not token.isalpha() or token.lower() in _VERBS | _CONNECTING:
             break
         if token.lower() not in _PLAIN:
