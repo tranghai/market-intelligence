@@ -30,6 +30,13 @@ class ReviewedFiguresTest(unittest.TestCase):
             bad = parse(page(written, "ước đạt 864,4 triệu tấn"))
             self.assertEqual((bad.indicators, bad.skipped[0]["reason"]), ([], "number_not_in_quote"), written)
 
+    def test_date_of_the_page_is_kept_when_it_shows_one(self):
+        figure = {"indicator": "PORT_CARGO_TONNES", "period": 2024, "written": "864", "quote": "864 triệu tấn"}
+        page = {"url": "https://a", "printed_by": "x", "figures": [figure]}
+        self.assertNotIn("published", parse(page).indicators[0].locator)
+        dated = parse({**page, "published": date(2024, 12, 26)}).indicators[0]
+        self.assertEqual(dated.locator["published"], "2024-12-26")
+
     def test_registry_file(self):
         """Every figure is written in its sentence, once for each indicator and period of a dataset."""
         for dataset, pages in read_yaml(REGISTRY_DIR / "sector_figures.yaml").items():

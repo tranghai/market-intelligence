@@ -45,7 +45,8 @@ class HttpClientFactory(Protocol):
 
 class SourceConnector(Protocol):
     """One kind of source. It never decides whether a dataset may be fetched: the use case asks the catalog.
-    A source that needs a key has a secret_ref such as "env:COMTRADE_API_KEY", used when the catalog names none."""
+    A source that needs a key has a secret_ref such as "env:COMTRADE_API_KEY", used when the catalog names none.
+    A source that gives its whole dataset every time has whole_list = True: what it leaves out is withdrawn."""
 
     def fetch(self, ctx: FetchContext, http: HttpClient) -> Iterator[RawRecord]:
         """Yield raw records newer than ctx.cursor. Every request goes through http, so the access policy applies."""

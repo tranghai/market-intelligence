@@ -46,6 +46,7 @@ class LoadResult:
     new: int = 0
     revised: int = 0
     unchanged: int = 0
+    retired: int = 0                  # no longer in a source that lists everything it has
     skipped: list[dict[str, Any]] = field(default_factory=list)         # codes not in ref.*: reported, not guessed
     revision_jumps: list[dict[str, Any]] = field(default_factory=list)  # old and new value of each revised row
 

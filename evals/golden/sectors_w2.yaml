@@ -36,6 +36,13 @@ questions:
       - {dataset: VN_PORT_FIGURES, indicator: PORT_CONTAINER_TEU, start: 2025-01-01, end: 2025-12-31, value: 34360000}
       - {dataset: VN_PORT_FIGURES, indicator: ALL_PORTS_CARGO_TONNES, start: 2025-01-01, end: 2025-12-31, value: 1170000000}
       - {dataset: VN_PORT_FIGURES, indicator: ALL_PORTS_CARGO_TONNES, start: 2026-01-01, end: 2026-09-30, value: 944180000}
+  - id: MAR-05
+    sector: MARITIME
+    question: "Hàng hóa qua riêng cảng biển và qua tất cả cảng năm 2026 là bao nhiêu?"
+    answer: "Riêng cảng biển: 8 tháng 699,783 triệu tấn, tăng 12% (Bộ Xây dựng); chưa có số cả năm. Tất cả cảng: cả năm ước 1,248 tỷ tấn, tăng 14%."
+    checks:
+      - {dataset: VN_PORT_FIGURES, indicator: PORT_CARGO_TONNES, start: 2026-01-01, end: 2026-08-31, value: 699783000}
+      - {dataset: VN_PORT_FIGURES, indicator: ALL_PORTS_CARGO_TONNES, start: 2026-01-01, end: 2026-12-31, value: 1248000000}
   - id: ECO-01
     sector: ECOMMERCE
     question: "Doanh thu thương mại điện tử bán lẻ Việt Nam năm 2025 và 2026?"

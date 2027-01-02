@@ -1,6 +1,7 @@
 # Figures for maritime, e-commerce and food service that an agency gives in a sentence (loader: sources/figures.py).
 # One entry per page. written: the number as the sentence prints it (Vietnamese form); times: what one printed unit is.
 # published is left out where the page did not show it to me: the release then has the day of loading.
+# The file is the whole list: a loaded figure that is changed or taken out here is changed or withdrawn by the next load.
 # period: "2025", "2026-11" or "2026-01..2026-11". note: what a reader must know before comparing.
 # Read by Claude on 29 and 30/12/2026. APPROVE by opening each page: the figures count only after a person has checked them.
 
@@ -30,8 +31,10 @@ VN_PORT_FIGURES:
     printed_by: Thương Trường
     published: 2026-12-20
     figures:
-      - {indicator: PORT_CARGO_TONNES, period: 2026, written: "1.248", times: 1000000, quote: "ước đạt 1.248 triệu tấn", note: "Số ước tính. Bài ghi là cảng biển, nhưng gần bằng số 11 tháng gồm cả cảng thủy nội địa và không khớp 960 triệu tấn của 2025: không so hai năm từ hai số này."}
-      - {indicator: PORT_CARGO_GROWTH, period: 2026, written: "14", quote: "tăng 14% so với cùng kỳ năm 2025"}
+      # The page says seaports. Filed under all ports because the same agency gave 944.18 million tonnes for 9 months and
+      # 1.14 billion for 11 months with the inland ports, while seaports alone had 699.783 million after 8 months.
+      - {indicator: ALL_PORTS_CARGO_TONNES, period: 2026, written: "1.248", times: 1000000, quote: "ước đạt 1.248 triệu tấn", note: "Số ước tính. Nguồn ghi là cảng biển, nhưng số này nối tiếp số 9 tháng và 11 tháng, vốn gồm cả cảng thủy nội địa."}
+      - {indicator: ALL_PORTS_CARGO_GROWTH, period: 2026, written: "14", quote: "tăng 14% so với cùng kỳ năm 2025"}
       - {indicator: PORT_CONTAINER_TEU, period: 2026, written: "36,9", times: 1000000, quote: "ước đạt 36,9 triệu TEUs", note: Số ước tính.}
       - {indicator: PORT_CONTAINER_GROWTH, period: 2026, written: "9,2", quote: "36,9 triệu TEUs, tăng 9,2%"}
       - {indicator: INLAND_PORT_CARGO_TONNES, period: 2026, written: "172,95", times: 1000000, quote: "ước đạt 172,95 triệu tấn", note: Số ước tính. Không gồm cảng do các Sở Xây dựng quản lý.}
@@ -56,6 +59,12 @@ VN_PORT_FIGURES:
       - {indicator: ALL_PORTS_CARGO_GROWTH, period: 2026-01..2026-09, written: "18", quote: "trong 9 tháng ước đạt 944,18 triệu tấn, tăng 18%"}
       - {indicator: PORT_CONTAINER_TEU, period: 2026-01..2026-09, written: "27,54", times: 1000000, quote: "Sản lượng container đạt 27,54 triệu TEU, tăng khoảng 9%", note: "Số ước tính."}
       - {indicator: PORT_CONTAINER_GROWTH, period: 2026-01..2026-09, written: "9", quote: "Sản lượng container đạt 27,54 triệu TEU, tăng khoảng 9%"}
+  - url: https://moc.gov.vn/vn/tin-tuc/1212/97545/9-thang-nam-2026-van-tai-hanh-khach-hang-hoa-tang-truong-tich-cuc.aspx
+    printed_by: Bộ Xây dựng
+    published: 2026-10-16
+    figures:
+      - {indicator: PORT_CARGO_TONNES, period: 2026-01..2026-08, written: "699,783", times: 1000000, quote: "khối lượng hàng hóa thông qua cảng biển trong 8 tháng đầu năm 2026 đạt 699,783 triệu tấn", note: "Chỉ cảng biển, số của Bộ Xây dựng."}
+      - {indicator: PORT_CARGO_GROWTH, period: 2026-01..2026-08, written: "12", quote: "đạt 699,783 triệu tấn, tăng 12% so với cùng kỳ"}
 
 VN_VPA_CONTAINER_FIGURES:
   - url: https://www.vpa.org.vn/vn/san-luong-container-thang-11-2026-dat-268-trieu-teu-tang-171-so-voi-cung-ky/

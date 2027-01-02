@@ -85,6 +85,8 @@ def run(args: argparse.Namespace, settings: Settings) -> int:
 def print_summary(s: RunSummary) -> None:
     print(f"{s.state:16} {s.dataset_code}: fetched {s.records_fetched} files ({s.raw_new} new), "
           f"rows new {s.rows_new}, revised {s.rows_revised}, unchanged {s.rows_unchanged}, skipped {s.rows_skipped}")
+    if s.rows_retired:
+        print(f"  {s.rows_retired} rows are no longer in the file: kept as history, not used in answers")
     if s.docs_new or s.docs_unchanged:
         print(f"  documents new or changed {s.docs_new}, unchanged {s.docs_unchanged}, "
               f"chunks {s.chunks_new} (index them with: python -m mi index)")

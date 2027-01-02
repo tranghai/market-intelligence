@@ -413,7 +413,7 @@ when MinIO or Qdrant is not running, and stop before any download when that fail
 
 ## Figures of the other industries
 
-Maritime, e-commerce and food service (migrations 0021 to 0024). The assistant answers from them, also in one question:
+Maritime, e-commerce and food service (migrations 0021 to 0025). The assistant answers from them, also in one question:
 `python -m mi ask "Năm 2025, container qua cảng và doanh số các sàn tăng bao nhiêu?"`. It first says which industries it
 took the question for.
 
@@ -436,6 +436,9 @@ figures, open `db/checks/sectors.sql`: ten queries, each runs alone.
 A new figure: add its page, sentence and number to `registry/sector_figures.yaml` and run the dataset again. A number that
 its sentence does not have is skipped. Growth is stored as published: do not divide two published totals, because the
 agencies revise the base year and change what they count.
+
+To correct a note, page or date, or to move or take out a figure, change the file and run the dataset again. The old row
+stays in the database as history and is not used in answers. When a line of the file is skipped, nothing is withdrawn.
 
 ## Documents: FTA texts into doc.* and Qdrant
 

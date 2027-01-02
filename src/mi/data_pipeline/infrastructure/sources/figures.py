@@ -35,6 +35,8 @@ def months_of(period: str) -> tuple[date, date, str]:
 
 
 class ReviewedFiguresConnector:
+    whole_list = True                 # the file is the dataset: a figure taken out of it is withdrawn
+
     def fetch(self, ctx: FetchContext, http: HttpClient) -> Iterator[RawRecord]:
         for file in ctx.config.get("files") or []:
             pages = yaml.safe_load(Path(file).read_text(encoding="utf-8")).get(ctx.dataset_code) or []
@@ -53,6 +55,8 @@ class ReviewedFiguresConnector:
                 continue
             start, end, frequency = months_of(str(f["period"]))
             locator = {"quote": f["quote"], "printed_by": page["printed_by"], "note": f.get("note")}
+            if page.get("published"):
+                locator["published"] = page["published"]
             out.indicators.append(IndicatorPoint(
                 indicator=("code", f["indicator"]), geo=VNM, period_start=start, period_end=end, frequency=frequency,
                 value=vn_number(f["written"]) * Decimal(f.get("times", 1)), reference_period=str(f["period"]),

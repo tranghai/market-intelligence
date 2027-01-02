@@ -102,7 +102,9 @@ class DatasetRunner:
             return self._finish(run_id, summary, "FAILED", "HTTP_ERROR", str(exc)[:500])
 
         try:
-            loaded = self._load(dataset, run_id, fetched)
+            # A file with a line that could not be read is not the whole list: nothing is withdrawn because of it.
+            whole_list = getattr(connector, "whole_list", False) and not fetched.skipped
+            loaded = self._load(dataset, run_id, fetched, whole_list)
         except Exception as exc:  # noqa: BLE001 - the run must record why it failed
             return self._finish(run_id, summary, "FAILED", "LOAD_ERROR", f"{type(exc).__name__}: {exc}"[:500])
         return self._keep_or_reject(dataset, run_id, ctx, connector, fetched, loaded, summary)
@@ -149,10 +151,10 @@ class DatasetRunner:
                        http_status=record.http_status)
         return asset_id, is_new
 
-    def _load(self, dataset: DatasetConfig, run_id: Any, fetched: _Fetched) -> _Loaded:
+    def _load(self, dataset: DatasetConfig, run_id: Any, fetched: _Fetched, whole_list: bool) -> _Loaded:
         indicators, trades = fetched.items("indicators"), fetched.items("trades")
         out = _Loaded(
-            self.uow.observations.load_indicators(dataset.dataset_id, run_id, indicators),
+            self.uow.observations.load_indicators(dataset.dataset_id, run_id, indicators, whole_list=whole_list),
             self.uow.observations.load_trades(dataset.dataset_id, run_id, trades),
             load_documents(self.uow.documents, dataset, fetched.items("documents"), self.embedding_model), [], [])
         kinds = []
@@ -176,6 +178,7 @@ class DatasetRunner:
         summary.rows_new = sum(r.new for r in numbers)
         summary.rows_revised = sum(r.revised for r in numbers)
         summary.rows_unchanged = sum(r.unchanged for r in numbers)
+        summary.rows_retired = loaded.indicators.retired
         summary.rows_skipped = len(skipped)
         summary.docs_new = loaded.documents.new_versions
         summary.docs_unchanged = loaded.documents.unchanged
@@ -195,7 +198,7 @@ class DatasetRunner:
             detail = f"all {len(skipped)} rows were skipped; see quarantine_records"
         if error_code:
             self.uow.rollback()
-            summary.rows_new = summary.rows_revised = 0
+            summary.rows_new = summary.rows_revised = summary.rows_retired = 0
             state = "QUARANTINED"
         else:
             self.uow.commit()

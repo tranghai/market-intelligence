@@ -52,7 +52,10 @@ class ObservationStore(Protocol):
     """Numbers with their releases, revisions and evidence. items: (point, raw asset id, release date)."""
 
     def load_indicators(self, dataset_id: Any, run_id: Any,
-                        items: list[tuple[IndicatorPoint, Any, date]]) -> LoadResult: ...
+                        items: list[tuple[IndicatorPoint, Any, date]], *, whole_list: bool) -> LoadResult:
+        """whole_list: items are all the dataset has, so what is missing is withdrawn and a correction of a sentence,
+        note, date or page counts as a change."""
+        ...
 
     def load_trades(self, dataset_id: Any, run_id: Any, items: list[tuple[TradePoint, Any, date]]) -> LoadResult: ...
 

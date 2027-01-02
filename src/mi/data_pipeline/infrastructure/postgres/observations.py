@@ -4,6 +4,8 @@ Rules, the same as the export baseline loader (db/loaders/vn_export_baseline):
   * a grain is (dataset, indicator or flow keys, period); one row per grain is is_latest;
   * a value that did not change adds nothing;
   * a changed value adds revision_no + 1 and turns the old row's is_latest off;
+  * a whole list (see SourceConnector) also replaces a row whose sentence, note, date or page was corrected, and
+    turns is_latest off for the rows that left the list;
   * values are rounded to the stored scale (6 decimals for indicators, cents for trade values,
     grams for weights) before they are compared, so a source that sends more decimals than the
     column keeps (World Bank percentages, Comtrade values) does not read as revised on every run;
@@ -37,25 +39,29 @@ LEFT JOIN LATERAL (SELECT geo_id FROM ref.geographies
 ORDER BY p.ind_sys, p.ind_code, p.geo_sys, p.geo_code, p.period_start, p.period_end, p.seq DESC;
 
 CREATE TEMP TABLE _if ON COMMIT DROP AS
-SELECT r.*, cur.observation_id AS cur_id, cur.period_start AS cur_ps, cur.value AS cur_value, cur.revision_no AS cur_rev
+SELECT r.*, cur.observation_id AS cur_id, cur.period_start AS cur_ps, cur.value AS cur_value, cur.revision_no AS cur_rev,
+       (cur.observation_id IS NULL OR NOT cur.is_latest OR cur.value IS DISTINCT FROM r.value
+        OR (%(whole_list)s AND (cur.source_locator IS DISTINCT FROM r.locator
+                                OR cur.source_url IS DISTINCT FROM a.source_url))) AS changed
 FROM _ir r
+JOIN ingest.raw_assets a ON a.raw_asset_id = r.raw_asset_id
 LEFT JOIN LATERAL (
-  SELECT o.observation_id, o.period_start, o.value, o.revision_no FROM obs.indicator_observations o
+  SELECT o.observation_id, o.period_start, o.value, o.revision_no, o.is_latest, o.source_locator, oa.source_url
+  FROM obs.indicator_observations o
+  JOIN ingest.raw_assets oa ON oa.raw_asset_id = o.raw_asset_id
   WHERE o.dataset_id = %(ds)s AND o.indicator_id = r.indicator_id AND o.geo_id = r.geo_id
     AND o.class_id IS NULL AND o.facility_id IS NULL AND o.company_id IS NULL
     AND o.dimensions = '{}'::jsonb AND o.period_start = r.period_start AND o.period_end = r.period_end
-    AND o.is_latest
   ORDER BY o.revision_no DESC LIMIT 1) cur ON true
 WHERE r.indicator_id IS NOT NULL AND r.geo_id IS NOT NULL AND r.unit IS NOT NULL;
 
 INSERT INTO obs.dataset_releases (dataset_id, release_date, reference_period, raw_asset_id, run_id)
 SELECT DISTINCT ON (release_date, ref_period) %(ds)s, release_date, ref_period, raw_asset_id, %(run)s
-FROM _if WHERE cur_id IS NULL OR cur_value IS DISTINCT FROM value
+FROM _if WHERE changed
 ON CONFLICT (dataset_id, release_date, reference_period) DO NOTHING;
 
 UPDATE obs.indicator_observations o SET is_latest = false
-FROM _if f WHERE o.observation_id = f.cur_id AND o.period_start = f.cur_ps
-  AND f.cur_value IS DISTINCT FROM f.value;
+FROM _if f WHERE o.observation_id = f.cur_id AND o.period_start = f.cur_ps AND f.changed;
 
 INSERT INTO obs.indicator_observations
   (dataset_id, indicator_id, geo_id, period_start, period_end, frequency, value, unit_code,
@@ -65,8 +71,14 @@ SELECT %(ds)s, f.indicator_id, f.geo_id, f.period_start, f.period_end, f.frequen
 FROM _if f
 JOIN obs.dataset_releases rel
   ON rel.dataset_id = %(ds)s AND rel.release_date = f.release_date AND rel.reference_period = f.ref_period
-WHERE f.cur_id IS NULL OR f.cur_value IS DISTINCT FROM f.value;
+WHERE f.changed;
 """
+
+_RETIRE_MISSING_SQL = """
+UPDATE obs.indicator_observations o SET is_latest = false
+WHERE o.dataset_id = %(ds)s AND o.is_latest
+  AND NOT EXISTS (SELECT 1 FROM _ir r WHERE r.indicator_id = o.indicator_id AND r.geo_id = o.geo_id
+                  AND r.period_start = o.period_start AND r.period_end = o.period_end)"""
 
 _TRADE_SQL = """
 CREATE TEMP TABLE _tr ON COMMIT DROP AS
@@ -149,7 +161,7 @@ class PostgresObservations:
         self._conn = conn
 
     def load_indicators(self, dataset_id: UUID, run_id: UUID,
-                        items: list[tuple[IndicatorPoint, UUID, date]]) -> LoadResult:
+                        items: list[tuple[IndicatorPoint, UUID, date]], *, whole_list: bool) -> LoadResult:
         """items: (point, raw_asset_id, release_date). Runs inside the caller's transaction."""
         res = LoadResult()
         if not items:
@@ -163,7 +175,9 @@ class PostgresObservations:
                     cp.write_row((seq, p.indicator[0], p.indicator[1], p.geo[0], p.geo[1], p.period_start,
                                   p.period_end, p.frequency, p.value, p.reference_period, p.unit_code,
                                   json.dumps(p.locator), asset, rel_date))
-            _run_script(cur, _IND_SQL, {"ds": dataset_id, "run": run_id})
+            _run_script(cur, _IND_SQL, {"ds": dataset_id, "run": run_id, "whole_list": whole_list})
+            if whole_list:
+                res.retired = cur.execute(_RETIRE_MISSING_SQL, {"ds": dataset_id}).rowcount
             cur.execute("""SELECT ind_sys, ind_code, geo_sys, geo_code, period_start::text,
                                   indicator_id IS NULL, geo_id IS NULL, unit IS NULL
                            FROM _ir WHERE indicator_id IS NULL OR geo_id IS NULL OR unit IS NULL""")
@@ -172,8 +186,8 @@ class PostgresObservations:
                 res.skipped.append({"reason": reason, "indicator": f"{ind_sys}:{ind_code}",
                                     "geo": f"{geo_sys}:{geo_code}", "period_start": ps})
             cur.execute("""SELECT count(*) FILTER (WHERE cur_id IS NULL),
-                                  count(*) FILTER (WHERE cur_id IS NOT NULL AND cur_value IS DISTINCT FROM value),
-                                  count(*) FILTER (WHERE cur_id IS NOT NULL AND cur_value = value) FROM _if""")
+                                  count(*) FILTER (WHERE cur_id IS NOT NULL AND changed),
+                                  count(*) FILTER (WHERE NOT changed) FROM _if""")
             res.new, res.revised, res.unchanged = cur.fetchone()
             cur.execute("""SELECT ind_code, geo_code, period_start::text, cur_value, value FROM _if
                            WHERE cur_id IS NOT NULL AND cur_value IS DISTINCT FROM value""")
