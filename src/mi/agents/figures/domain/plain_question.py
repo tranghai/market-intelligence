@@ -21,7 +21,8 @@ _OTHER_WORDS = re.compile(r"\b(?:tổng|kim ngạch|trị giá|giá trị|lượ
 
 def plain_plan(question: str, goods: Mapping[str, str], markets: Mapping[str, str],
                this_year: int) -> TradePlan | None:
-    """None when a word is left over, which may ask for more, and for a year still to come. goods, markets: code to the name the question uses."""
+    """None when a word is left over, which may ask for more, and for a year still to come.
+    goods, markets: code to the name the question uses."""
     rest = " ".join(re.sub(r"[^\w\s/]", " ", question).split())
     for name in sorted([*goods.values(), *markets.values()], key=len, reverse=True):
         rest = re.sub(rf"(?:\b(?:từ|sang) )?\b{re.escape(name)}\b", " ", rest, flags=re.I)
