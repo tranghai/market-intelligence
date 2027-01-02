@@ -19,8 +19,9 @@ _OTHER_WORDS = re.compile(r"\b(?:tổng|kim ngạch|trị giá|giá trị|lượ
                           r"bao nhiêu)\b", re.I)
 
 
-def plain_plan(question: str, goods: Mapping[str, str], markets: Mapping[str, str]) -> TradePlan | None:
-    """None when a word is left over, which may ask for more. goods, markets: code to the name the question uses."""
+def plain_plan(question: str, goods: Mapping[str, str], markets: Mapping[str, str],
+               this_year: int) -> TradePlan | None:
+    """None when a word is left over, which may ask for more, and for a year still to come. goods, markets: code to the name the question uses."""
     rest = " ".join(re.sub(r"[^\w\s/]", " ", question).split())
     for name in sorted([*goods.values(), *markets.values()], key=len, reverse=True):
         rest = re.sub(rf"(?:\b(?:từ|sang) )?\b{re.escape(name)}\b", " ", rest, flags=re.I)
@@ -34,7 +35,7 @@ def plain_plan(question: str, goods: Mapping[str, str], markets: Mapping[str, st
     if rest.strip() or not flows or max(len(first), len(month), len(whole)) > 1 or whole and (first or month):
         return None
     years = {int(p["year"]) for found in periods for p in found}
-    if len(years) != 1:
+    if len(years) != 1 or max(years) > this_year:
         return None
     return TradePlan("XM" if len(flows) > 1 else "X" if "xuất" in flows else "M", tuple(goods) or ALL_GOODS[:1],
                      tuple(markets) or WORLD[:1], *years, months=int(first[0]["number"]) if first else None,

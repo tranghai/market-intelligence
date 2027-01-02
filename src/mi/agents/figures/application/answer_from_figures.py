@@ -44,7 +44,8 @@ def plan_trade(gateway: GatewayTools, model: FiguresModel, task: Task) -> list[T
     markets = dict([WORLD]) | {c["code"]: c["name"] for c in codes["partners"]}
     plan = model.plan_trade(question, goods, markets, task.today)
     missing = missing_figures(plan, question, task.today.year)
-    if missing and (plain := plain_plan(question, *(_matched(codes[kind]) for kind in ("commodities", "partners")))):
+    if missing and (plain := plain_plan(question, _matched(codes["commodities"]), _matched(codes["partners"]),
+                                        task.today.year)):
         plan, missing = plain, None                    # the model saw a gap where there is none
     if missing:
         raise NotLoaded(f"Hệ thống chưa có {missing}. Hiện trả lời được trị giá, lượng, giá bình quân, xếp hạng và tỷ "
