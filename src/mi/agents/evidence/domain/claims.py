@@ -33,6 +33,7 @@ class Claim:
     facts: tuple[Fact, ...]
     names: tuple[str, ...] = ()       # names from the data that the text repeats; numbers in them are no figures
     caveat: str = ""                  # what to say wherever its figures are repeated
+    part: str = ""                    # the part of the question it answers; an answer needs a claim for each part
 
 
 @dataclass(frozen=True)

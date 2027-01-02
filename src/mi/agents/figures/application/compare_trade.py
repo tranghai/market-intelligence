@@ -33,6 +33,8 @@ def compare_trade(gateway: GatewayTools, question: TradeQuestion) -> Answer:
     months = 12 if question.against_whole_year else new.period.months
     old = asked_for(old_rows, months, question.month)
     notes, written = notes_on(question, new, old), _claims(question, new, old)
+    if not question.owners:                            # otherwise the whole is only there to compare with
+        written = [replace(c, part=f"{subject(question)} {new.period}") for c in written]
     by_owner = _owner_claims(question, (rows, new), (old_rows, old))
     written += by_owner
     if question.owners and not by_owner:
@@ -93,7 +95,8 @@ def _owner_claims(q: TradeQuestion, now: tuple[list[Figures], Figures],
         claim = _statement(what, new, old, (q.commodity_name.lower(),))
         part = share(new, now[1].value)
         text = f"{claim.text[:-1]}; chiếm {write(part)} cả nước."
-        claims.append(replace(claim, text=text, facts=(*claim.facts, part)))
+        claims.append(replace(claim, text=text, facts=(*claim.facts, part),
+                              part=f"{subject(q)} của {OWNERS[owner]} {new.periods[0]}"))
     return claims
 
 
@@ -116,4 +119,5 @@ def _share_claim(gateway: GatewayTools, q: TradeQuestion, new: Figures) -> Claim
         return None
     part = share(new.value, total.value)
     text = f"Trị giá {subject(q)} {new.period} chiếm {write(part)} của {subject(whole)} ({write(total.value)})."
-    return Claim(text, (new.value, total.value, part), (q.commodity_name.lower(), whole.commodity_name.lower()))
+    return Claim(text, (new.value, total.value, part), (q.commodity_name.lower(), whole.commodity_name.lower()),
+                 part=f"tỷ trọng của {subject(q)} {new.period}")

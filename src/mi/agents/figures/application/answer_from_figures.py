@@ -12,6 +12,7 @@ from mi.agents.figures.application.rank_trade import rank_trade
 from mi.agents.figures.application.sector_figures import HOME
 from mi.agents.figures.application.trade_balance import balance
 from mi.agents.figures.application.trade_figures import Answer
+from mi.agents.figures.domain.plain_question import plain_plan
 from mi.agents.figures.domain.sector_question import Indicator, SectorPlan, SectorQuestion, sector_question
 from mi.agents.figures.domain.trade_question import (
     ALL_GOODS,
@@ -29,7 +30,7 @@ from mi.harness.application.agent import Task
 from mi.harness.application.ports import GatewayTools
 
 _LACKING = re.compile(r"(?:không|chưa) (?:cung cấp|có (?:số|dữ liệu|thông tin))|thiếu (?:số|dữ liệu)", re.I)
-_AMOUNT = re.compile(r"\d\s*(?:%|tỷ|triệu|nghìn|USD|tấn|chiếc)", re.I)
+_AMOUNT = re.compile(r"\d+(?:[.,]\d+)*\s*(?:%|tỷ|triệu|nghìn|USD|tấn|chiếc)", re.I)
 
 
 def plan_trade(gateway: GatewayTools, model: FiguresModel, task: Task) -> list[TradeQuestion | Ranking]:
@@ -42,7 +43,11 @@ def plan_trade(gateway: GatewayTools, model: FiguresModel, task: Task) -> list[T
     goods = {c["code"]: c["name"] for c in codes["commodities"]} or dict([ALL_GOODS])
     markets = dict([WORLD]) | {c["code"]: c["name"] for c in codes["partners"]}
     plan = model.plan_trade(question, goods, markets, task.today)
-    if missing := missing_figures(plan, question, task.today.year):
+    missing = missing_figures(plan, question, task.today.year)
+    if missing and (plain := plain_plan(question, _matched(codes["commodities"]), _matched(codes["partners"]),
+                                        task.today.year)):
+        plan, missing = plain, None                    # the model saw a gap where there is none
+    if missing:
         raise NotLoaded(f"Hệ thống chưa có {missing}. Hiện trả lời được trị giá, lượng, giá bình quân, xếp hạng và tỷ "
                         "trọng theo mặt hàng, thị trường, cho một tháng hay cộng dồn từ đầu năm, so cùng kỳ, và phần "
                         "của khu vực FDI.")
@@ -76,6 +81,10 @@ def question_about_figures(question: str, proposed: str) -> str:
 
 def _numbers(question: str) -> set[str]:
     return set(re.findall(r"\d+", question))
+
+
+def _matched(codes: list[dict[str, Any]]) -> dict[str, str]:
+    return {c["code"]: c["matched"] for c in codes}
 
 
 def _codes(found: dict[str, list[dict[str, Any]]]) -> dict[str, set[str]]:
@@ -125,4 +134,11 @@ def problems(draft: list[Sentence], claims: list[Claim]) -> list[str]:
             found.append(f"Câu “{sentence.text}” nói là thiếu số liệu. Hệ thống tự ghi phần thiếu; hãy viết từ các ý.")
         if why := causes(sentence.text):
             found.append(f"Câu “{sentence.text}” nêu nguyên nhân mà các ý không có: {', '.join(why)}.")
-    return found
+    return found + [f"Bài viết bỏ sót phần được hỏi: {part}." for part in _left_out(draft, claims)]
+
+
+def _left_out(draft: list[Sentence], claims: list[Claim]) -> list[str]:
+    """The parts of the question whose claims are there, and of which no sentence gives an amount."""
+    told = {claim.part for sentence in draft for n, claim in enumerate(claims, 1)
+            if n in sentence.claims and any(amount in sentence.text for amount in _AMOUNT.findall(claim.text))}
+    return [part for part in dict.fromkeys(c.part for c in claims if c.part) if part not in told]

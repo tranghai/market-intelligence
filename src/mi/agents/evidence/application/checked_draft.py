@@ -13,6 +13,7 @@ from mi.agents.evidence.domain.passages import (
     loosened_limits,
     not_written,
 )
+from mi.agents.evidence.domain.tariff_shift import shifts_not_in
 
 MAX_DRAFTS = 2
 
@@ -72,5 +73,6 @@ def _problem(sentence: Sentence, given: str, passages: list[Passage], also: Chec
     cited = [passages[n - 1] for n in sentence.claims]
     absent = [*not_written(sentence.text, cited, given), *agreements_not_in(sentence.text, cited),
               *denials_not_in(sentence.text, cited), *loosened_limits(sentence.text, cited),
+              *shifts_not_in(sentence.text, cited, given),
               *(also(sentence.text, cited) if also else [])]
     return f"có chi tiết không nằm trong đoạn nó trỏ tới: {', '.join(absent)}." if absent else None
