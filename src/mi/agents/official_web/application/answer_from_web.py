@@ -1,13 +1,15 @@
 """The way out when the loaded data has no answer: a few pages from reviewed sites, shown apart from everything else.
 
 Nothing here reaches a calculation: the model only writes, and every number must stand in the excerpt it names, under
-the same name. The excerpts are gone once the answer is written; the page itself is linked."""
+the same name, for the same period, and as the same kind of figure. The excerpts are gone once the answer is written;
+the page itself is linked."""
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any
 
 from mi.agents.evidence.application.checked_draft import Checked, checked_draft, evidence_of
+from mi.agents.evidence.domain.measures import mismeasured
 from mi.agents.evidence.domain.names import misnamed
 from mi.agents.evidence.domain.passages import Passage
 from mi.agents.official_web.application.ports import WebWriter
@@ -55,4 +57,8 @@ def _write(writer: WebWriter, question: str, pages: list[dict[str, Any]]) -> tup
     if not passages:                                   # neither page could be read
         return Checked([], [], None), []
     # The year in the question proves nothing about the page: the period must be in the excerpt as well.
-    return checked_draft(writer.write_from_web, question, passages, also=misnamed), passages
+    return checked_draft(writer.write_from_web, question, passages, also=_misread), passages
+
+
+def _misread(sentence: str, passages: list[Passage]) -> list[str]:
+    return [*misnamed(sentence, passages), *mismeasured(sentence, passages)]

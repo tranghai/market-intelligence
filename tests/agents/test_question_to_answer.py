@@ -307,6 +307,14 @@ class WebTest(GraphTest):
         self.assertEqual(reply.from_web, [right[0].text])
         self.assertIn("đoạn ghi cho cà phê Arabica", reply.rejected[0])
 
+    def test_share_written_as_growth_is_refused(self):
+        gateway = FakeGateway()
+        gateway.pages = [WEB_PAGE | {"text": "EU chiếm 40,8% kim ngạch cà phê."}]
+        wrong, right = [Sentence("Cà phê sang EU tăng 40,8%.", (1,))], [Sentence("EU chiếm 40,8% kim ngạch cà phê.", (1,))]
+        reply = self.ask_web(FakeModel(plan=NO_FIGURES), wrong, right, gateway=gateway)
+        self.assertEqual(reply.from_web, [right[0].text])
+        self.assertIn("tỷ trọng, không phải mức tăng", reply.rejected[0])
+
     def test_what_the_pages_leave_open_is_said(self):
         reply = self.ask_web(FakeModel(plan=NO_FIGURES), Draft((self.FROM_WEB,), "phần của khu vực FDI"))
         self.assertEqual((reply.from_web, reply.notes[-1]), ([self.FROM_WEB.text], "Chưa trả lời được: phần của khu vực FDI."))

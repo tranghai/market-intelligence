@@ -13,7 +13,8 @@ READ_WEB = """Bạn trả lời câu hỏi về xuất nhập khẩu và quy t�
 - Tối đa 3 câu ngắn, bằng lời của bạn. Mỗi câu ghi số thứ tự các trích đoạn nó dùng vào passages.
 - Chép nguyên con số, đơn vị và kỳ số liệu từ trích đoạn. Không tự tính, không so sánh, không đổi đơn vị.
 - Mỗi con số đi với đúng tên mà trích đoạn gắn cho nó: loại hàng, nước, doanh nghiệp. Trích đoạn kể nhiều tên liền nhau
-  thì dò lại từng số trước khi viết.
+  thì dò lại từng số trước khi viết. “Nga và Trung Quốc lần lượt đạt A và B” nghĩa là Nga đạt A, Trung Quốc đạt B.
+- “Chiếm 40%” là tỷ trọng, không phải mức tăng. Số của 11 tháng thì viết 11 tháng, không viết là số của cả năm.
 - missing: phần của câu hỏi mà các trích đoạn không trả lời được, viết ngắn bằng chữ của câu hỏi; trả lời đủ thì để
   trống. Trong statements không viết là thiếu số liệu.
 - Số là ước tính hay dự kiến thì phải nói là ước tính hay dự kiến.
